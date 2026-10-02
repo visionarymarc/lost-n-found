@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function member(orgId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid));
+    }
+
+    function text(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength
+        && value.matches('[\\s\\S]*[^\\s][\\s\\S]*');
+    }
+
+    function validItem(d) {
+      return d.keys().hasAll(['type', 'title', 'description', 'category', 'location',
+          'occurredAt', 'createdBy', 'createdAt', 'updatedAt', 'status', 'acceptedClaimId'])
+        && d.keys().hasOnly(['type', 'title', 'description', 'category', 'location',
+          'occurredAt', 'createdBy', 'createdAt', 'updatedAt', 'status', 'acceptedClaimId'])
+        && d.type in ['lost', 'found']
+        && text(d.title, 120) && text(d.description, 2000) && text(d.location, 200)
+        && d.category in ['electronics', 'clothing', 'keys', 'bags', 'identification', 'other']
+        && d.occurredAt is timestamp && d.occurredAt <= request.time
+        && d.createdBy is string && d.createdAt is timestamp
+        && d.updatedAt == request.time
+        && d.status in ['open', 'resolved', 'archived']
+        && (d.acceptedClaimId == null || d.acceptedClaimId is string);
+    }
+
+    match /organizations/{orgId} {
+      // Organizations and membership are provisioned by a trusted administrator.
+      allow get: if member(orgId);
+      match /members/{uid} {
+        allow get: if member(orgId) && request.auth.uid == uid;
+      }
+
+      match /items/{itemId} {
+        function claimAccepted(claimId) {
+          let claim = getAfter(/databases/$(database)/documents/organizations/$(orgId)/items/$(itemId)/claims/$(claimId)).data;
+          return claim.status == 'accepted' && claim.updatedAt == request.time;
+        }
+
+        allow read: if member(orgId);
+        allow create: if member(orgId) && validItem(request.resource.data)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.status == 'open'
+          && request.resource.data.acceptedClaimId == null;
+        allow update: if member(orgId) && resource.data.createdBy == request.auth.uid
+          && validItem(request.resource.data)
+          && resource.data.status == 'open'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'description', 'category', 'location', 'occurredAt', 'updatedAt',
+            'status', 'acceptedClaimId'])
+          && (
+            (request.resource.data.acceptedClaimId == null
+              && request.resource.data.status in ['open', 'archived'])
+            || (request.resource.data.status == 'resolved'
+              && request.resource.data.acceptedClaimId is string
+              && claimAccepted(request.resource.data.acceptedClaimId))
+          );
+
+        match /claims/{claimantId} {
+          function item() {
+            return get(/databases/$(database)/documents/organizations/$(orgId)/items/$(itemId)).data;
+          }
+          function itemAfter() {
+            return getAfter(/databases/$(database)/documents/organizations/$(orgId)/items/$(itemId)).data;
+          }
+          // Claim evidence is visible only to its author and the report's author.
+          allow read: if member(orgId)
+            && (request.auth.uid == claimantId || request.auth.uid == item().createdBy);
+          allow create: if member(orgId) && request.auth.uid == claimantId
+            && request.auth.uid != item().createdBy && item().status == 'open'
+            && request.resource.data.keys().hasAll(['message', 'status', 'createdAt', 'updatedAt'])
+            && request.resource.data.keys().hasOnly(['message', 'status', 'createdAt', 'updatedAt'])
+            && text(request.resource.data.message, 2000)
+            && request.resource.data.status == 'pending'
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.updatedAt == request.time;
+          allow update: if member(orgId) && item().status == 'open'
+            && resource.data.status == 'pending'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && request.resource.data.updatedAt == request.time
+            && (
+              (request.auth.uid == claimantId && request.resource.data.status == 'withdrawn')
+              || (request.auth.uid == item().createdBy
+                && (request.resource.data.status == 'rejected'
+                  || (request.resource.data.status == 'accepted'
+                    && itemAfter().status == 'resolved'
+                    && itemAfter().acceptedClaimId == claimantId
+                    && itemAfter().updatedAt == request.time)))
+            );
+        }
+      }
+    }
+    // All other paths and deletes are denied by default.
+  }
+}
