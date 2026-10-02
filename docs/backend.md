@@ -17,7 +17,6 @@ settings connect to emulators and require no real Firebase project. Run:
 
 ```bash
 npm run emulators
-# In another terminal:
 npm run seed:emulators
 npm --workspace lostnfound-website run dev
 ```
@@ -47,12 +46,12 @@ building before querying. No production deployment is performed by tests.
 
 ## Organization access and data model
 
-| Path | Purpose |
-| --- | --- |
-| `organizations/{orgId}` | Organization metadata, e.g. `{ name: "Campus" }` |
-| `organizations/{orgId}/members/{authUid}` | Administrator-provisioned membership, e.g. `{ role: "member" }` |
-| `organizations/{orgId}/items/{itemId}` | Lost/found report |
-| `organizations/{orgId}/items/{itemId}/claims/{claimantUid}` | Private recovery evidence and decision |
+| Path                                                        | Purpose                                                         |
+| ----------------------------------------------------------- | --------------------------------------------------------------- |
+| `organizations/{orgId}`                                     | Organization metadata, e.g. `{ name: "Campus" }`                |
+| `organizations/{orgId}/members/{authUid}`                   | Administrator-provisioned membership, e.g. `{ role: "member" }` |
+| `organizations/{orgId}/items/{itemId}`                      | Lost/found report                                               |
+| `organizations/{orgId}/items/{itemId}/claims/{claimantUid}` | Private recovery evidence and decision                          |
 
 A trusted administrator creates organization and membership documents through
 the Firebase console or an Admin SDK. Use the user's actual Firebase Auth UID.
@@ -75,26 +74,31 @@ Wait for `useAuth()` from `src/context/auth.ts` to finish loading and show a
 signed-in user, then obtain a service for that user:
 
 ```ts
-import { getLostFoundService } from './services'
+import { getLostFoundService } from "./services";
 
-const backend = getLostFoundService()
-const itemId = await backend.createItem('campus', {
-  type: 'found',
-  title: 'Blue backpack',
-  description: 'Found near the library entrance.',
-  category: 'bags',
-  location: 'Library',
-  occurredAt: new Date('2026-01-01'),
-})
+const backend = getLostFoundService();
+const itemId = await backend.createItem("campus", {
+  type: "found",
+  title: "Blue backpack",
+  description: "Found near the library entrance.",
+  category: "bags",
+  location: "Library",
+  occurredAt: new Date("2026-01-01"),
+});
 
-const page = await backend.listItems('campus', {
-  type: 'found', status: 'open', pageSize: 20,
-})
+const page = await backend.listItems("campus", {
+  type: "found",
+  status: "open",
+  pageSize: 20,
+});
 const nextPage = page.cursor
-  ? await backend.listItems('campus', {
-      type: 'found', status: 'open', pageSize: 20, cursor: page.cursor,
+  ? await backend.listItems("campus", {
+      type: "found",
+      status: "open",
+      pageSize: 20,
+      cursor: page.cursor,
     })
-  : undefined
+  : undefined;
 ```
 
 Recreate the service after switching users. Firebase Auth and rules determine the
@@ -102,19 +106,19 @@ real permissions; supplying a different UID to the underlying service does not
 grant that user's privileges. Service calls reject on errors; handle validation
 messages and Firebase errors such as `permission-denied` in the UI.
 
-| Method | Behavior |
-| --- | --- |
-| `getOrganization(orgId)` | Read a known organization if a member |
-| `createItem(orgId, input)` | Create an open report; returns its ID |
-| `getItem(orgId, itemId)` | Read a report or return `null` if absent |
-| `listItems(orgId, options)` | Newest first; optional type/status filters, 1–100 results per page |
-| `updateItem(orgId, itemId, details)` | Replace editable details on an open report; type/author stay immutable |
-| `archiveItem(orgId, itemId)` | Close an open report without a recovery claim |
-| `submitClaim(orgId, itemId, message)` | Submit recovery evidence; one claim per user per report |
-| `getMyClaim(orgId, itemId)` | Read the signed-in user's claim or `null` |
-| `listClaims(orgId, itemId)` | Report author reads all claims |
-| `withdrawClaim(orgId, itemId)` | Claimant withdraws a pending claim |
-| `rejectClaim(orgId, itemId, claimantId)` | Report author rejects a pending claim |
+| Method                                   | Behavior                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------ |
+| `getOrganization(orgId)`                 | Read a known organization if a member                                    |
+| `createItem(orgId, input)`               | Create an open report; returns its ID                                    |
+| `getItem(orgId, itemId)`                 | Read a report or return `null` if absent                                 |
+| `listItems(orgId, options)`              | Newest first; optional type/status filters, 1–100 results per page       |
+| `updateItem(orgId, itemId, details)`     | Replace editable details on an open report; type/author stay immutable   |
+| `archiveItem(orgId, itemId)`             | Close an open report without a recovery claim                            |
+| `submitClaim(orgId, itemId, message)`    | Submit recovery evidence; one claim per user per report                  |
+| `getMyClaim(orgId, itemId)`              | Read the signed-in user's claim or `null`                                |
+| `listClaims(orgId, itemId)`              | Report author reads all claims                                           |
+| `withdrawClaim(orgId, itemId)`           | Claimant withdraws a pending claim                                       |
+| `rejectClaim(orgId, itemId, claimantId)` | Report author rejects a pending claim                                    |
 | `acceptClaim(orgId, itemId, claimantId)` | Report author accepts a pending claim and resolves the report atomically |
 
 Pass all editable details to `updateItem` (title, description, category, location,
