@@ -5,5 +5,23 @@
   "allowScripts": {
     "@firebase/util@1.15.3": true,
     "protobufjs@7.6.6": true
-  }
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase-tools": "^15.32.1",
+    "tsx": "^4.23.15"
+  },
+  "name": "lost-n-found-backend",
+  "private": true,
+  "workspaces": [
+    "lostnfound-website"
+  ],
+  "scripts": {
+    "test": "firebase emulators:exec --project demo-lost-n-found --only firestore \"tsx --test tests/*.test.ts\"",
+    "emulators": "firebase emulators:start --project demo-lost-n-found --only auth,firestore",
+    "build": "npm --workspace lostnfound-website run build",
+    "lint": "npm --workspace lostnfound-website run lint",
+    "seed:emulators": "node scripts/seed-emulators.mjs"
+  },
+  "type": "module"
 }

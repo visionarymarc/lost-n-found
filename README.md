@@ -21,10 +21,10 @@ A community-focused lost and found web application for campuses and organization
 | Institution | Farmingdale State College |
 | Instructor | Dr. Mary Villani |
 | Semester | Fall 2026 |
-| Current stage | Planning and system design |
+| Current stage | Backend implementation; frontend scaffolding |
 | Development approach | Agile / Scrum |
 | Default branch | `main` |
-| Technology stack | To be selected by the team |
+| Technology stack | React / TypeScript / Vite, Firebase Auth, Cloud Firestore |
 
 ## 💡 Project overview
 
@@ -34,7 +34,7 @@ The application is planned around individual campuses and organizations, helping
 
 This repository is the team's official home for source code, technical documentation, and implementation history throughout the semester.
 
-> **Project status:** The application is not implemented yet. Features below describe the intended direction; detailed behavior will be refined through the team's user stories and sprint planning.
+> **Project status:** The Firebase backend supports organization-scoped lost/found reports and private recovery claims, with access rules and emulator tests. The frontend is still a starter scaffold. Marketplace policy and implementation remain future work. See the [backend guide](docs/backend.md) for setup and integration.
 
 ## ✨ Planned features
 
@@ -70,7 +70,7 @@ Task ownership will be recorded with the team's user stories and sprint assignme
 | Sprint tracking and burndown | Team tracking file — link to be added |
 | Implementation tasks and bugs | [GitHub Issues](https://github.com/visionarymarc/lost-n-found/issues) |
 | Code review | [Pull requests](https://github.com/visionarymarc/lost-n-found/pulls) |
-| Setup and technical documentation | To be added as implementation decisions are finalized |
+| Setup and technical documentation | [Backend setup, data model, and service API](docs/backend.md) |
 
 Access to shared documents is managed separately from repository access.
 
@@ -111,7 +111,33 @@ git clone https://github.com/visionarymarc/lost-n-found.git
 cd lost-n-found
 ```
 
-Application installation, environment configuration, and run commands will be documented once the technology stack is selected. There is no runnable application or authentication/token implementation in the repository yet.
+Use Node.js 22.12+ or 24 LTS and Java 21+ for the Firestore emulator. Install from the repository root:
+
+```bash
+npm ci
+# For a new local setup only; preserve an existing .env:
+cp -n lostnfound-website/.env.example lostnfound-website/.env
+npm test
+npm run build
+npm run lint
+```
+
+Start local Firebase services with `npm run emulators`. In another terminal, run
+`npm run seed:emulators`, then `npm --workspace lostnfound-website run dev`.
+The example environment uses emulators; real Firebase settings belong in the
+ignored local `.env`. The root lockfile manages both npm workspaces and tests.
+
+Implemented backend features:
+
+- Organization membership checks enforced by Firestore security rules.
+- Validated lost/found reports with author-only editing and archiving.
+- Newest-first listings with type/status filters and cursor pagination.
+- Private recovery claims, withdrawal/rejection, and atomic acceptance.
+- Local emulator setup, demo seeding, integration tests, and deployable indexes.
+
+See [docs/backend.md](docs/backend.md) for the service API, membership provisioning,
+real-project deployment, and the remaining scope. Pushing this code does not deploy
+Firebase rules or indexes; those must be deployed before using the live backend.
 
 ---
 
