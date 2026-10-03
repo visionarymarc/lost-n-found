@@ -1,5 +1,5 @@
 // Logo used throughout the landing page
-export function Logo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+export default function Logo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   // Change the logo text/icon size depending on where it is used
   const textSize =
     size === 'lg' ? 'text-4xl' :

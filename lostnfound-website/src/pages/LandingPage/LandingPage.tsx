@@ -1,6 +1,6 @@
-import { Card } from "../components/Card"
-import { LandingNavbar } from "../components/LandingNavbar"
-import { Logo } from "../components/Logo"
+import Card from "../../components/Card"
+import LandingNavbar from "./components/LandingNavbar"
+import Logo from "../../components/Logo"
 
 // US-00 - Landing Page
 function LandingPage() {
@@ -34,39 +34,12 @@ function LandingPage() {
       <section className="py-20 px-6 bg-[var(--card)]">
         <div className="max-w-5xl mx-auto">
           <h2 className="text-3xl font-serif text-center text-[var(--foreground)] mb-12">
-            Designed for universities
+            Designed for organizations
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className="p-7">
-              <div className="text-3xl mb-4">🏛️</div>
-              <h3 className="font-serif text-xl text-[var(--foreground)] mb-2">
-                Organization-based
-              </h3>
-              <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">
-                Each participating institution has its own secure, private
-                Lost&Found environment.
-              </p>
-            </Card>
-            <Card className="p-7">
-              <div className="text-3xl mb-4">🔍</div>
-              <h3 className="font-serif text-xl text-[var(--foreground)] mb-2">
-                Centralized search
-              </h3>
-              <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">
-                Users can search a unified inventory of reported
-                lost and found items.
-              </p>
-            </Card>
-            <Card className="p-7">
-              <div className="text-3xl mb-4">🔒</div>
-              <h3 className="font-serif text-xl text-[var(--foreground)] mb-2">
-                Secure & verified
-              </h3>
-              <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">
-                Only authorized organization representatives can register
-                their institution on the platform.
-              </p>
-            </Card>
+            <Card icon="🏛️" title="Organization-based" description="Each participating organization has its own secure, private Lost&Found environment." cardPadding="p-7" />
+            <Card icon="🔍" title="Centralized search" description="Users can search a unified inventory of reported lost and found items." cardPadding="p-7" />
+            <Card icon="🔒" title="Secure & verified" description="Only authorized organization representatives can register their institution on the platform" cardPadding="p-7" />
           </div>
         </div>
       </section>
@@ -80,9 +53,7 @@ function LandingPage() {
             Authorized representatives can register their organization and
             get their portal up and running today.
           </p>
-          <button
-            className="px-8 py-3 rounded-[var(--radius)] bg-[var(--accent)] text-white font-semibold text-sm hover:bg-[#b07a20] transition-colors shadow-md"
-          >
+          <button className="px-8 py-3 rounded-[var(--radius)] bg-[var(--accent)] text-white font-semibold text-sm hover:bg-[#b07a20] transition-colors shadow-md">
             Register Your Organization
           </button>
         </div>
