@@ -45,8 +45,8 @@ export default function Logo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
         />
       </svg>
       {/* Lost&Found text */}
-      <span className={`${textSize} font-serif text-[var(--primary)] leading-none tracking-tight`}>
-        Lost<span className="text-[var(--accent)]">&</span>Found
+      <span className={`${textSize} font-serif text-primary leading-none tracking-tight`}>
+        Lost<span className="text-accent">&</span>Found
       </span>
     </div>
   )
