@@ -1,7 +1,7 @@
-import Logo from "../../../components/Logo";
+import Logo from "./Logo";
 
 // Navigation bar at the top of the landing page
-export default function LandingNavbar() {
+export default function LoginNavbar() {
   return (
     <header className="w-full bg-card border-b border-border sticky top-0 z-50">
       <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">

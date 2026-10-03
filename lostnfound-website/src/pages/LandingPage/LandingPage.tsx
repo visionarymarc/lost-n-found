@@ -1,5 +1,5 @@
 import Card from "../../components/Card"
-import LandingNavbar from "./components/LandingNavbar"
+import LoginNavbar from "../../components/LoginNavbar"
 import Logo from "../../components/Logo"
 import Footer from "../../components/Footer"
 
@@ -8,7 +8,7 @@ function LandingPage() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Navigation */}
-      <LandingNavbar />
+      <LoginNavbar />
       {/* Hero Section */}
       <section className="flex-1 flex flex-col items-center justify-center text-center px-6 py-24 bg-linear-to-b from-[#e8edf8] to-[#f8f9fc]">
         <div className="mb-8">
