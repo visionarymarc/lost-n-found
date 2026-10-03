@@ -1,3 +1,5 @@
+import { Card } from "../components/Card"
+
 // Logo used throughout the landing page
 function Logo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   // Change the logo text/icon size depending on where it is used
@@ -91,25 +93,6 @@ function NavBar() {
   )
 }
 
-
-// Reusable card used in the feature section
-function Card({
-  children,
-  className = ''
-}: {
-  children: React.ReactNode
-  className?: string
-}) {
-  return (
-    <div
-      className={`bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-sm ${className}`}
-    >
-      {children}
-    </div>
-  )
-}
-
-
 // US-00 - Landing Page
 function LandingPage() {
   return (
@@ -131,7 +114,7 @@ function LandingPage() {
         </h1>
 
         <p className="text-lg text-[var(--muted-foreground)] max-w-xl leading-relaxed mb-10">
-          LostNFound is your university&apos;s centralized platform for
+          Lost&Found is your organization&apos;s centralized platform for
           managing lost and found items — fast, organized, and built for
           campus communities.
         </p>
@@ -174,7 +157,7 @@ function LandingPage() {
 
               <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">
                 Each participating institution has its own secure, private
-                LostNFound environment.
+                Lost&Found environment.
               </p>
             </Card>
 
@@ -187,7 +170,7 @@ function LandingPage() {
               </h3>
 
               <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">
-                Students and staff can search a unified inventory of reported
+                Users can search a unified inventory of reported
                 lost and found items.
               </p>
             </Card>
@@ -217,12 +200,12 @@ function LandingPage() {
         <div className="max-w-3xl mx-auto text-center">
 
           <h2 className="text-3xl font-serif text-white mb-4">
-            Bringing LostNFound to your institution?
+            Bringing Lost&Found to your organization?
           </h2>
 
           <p className="text-[#a8bcf0] mb-8 leading-relaxed">
             Authorized representatives can register their organization and
-            get their campus portal up and running today.
+            get their portal up and running today.
           </p>
 
           <button
@@ -243,7 +226,7 @@ function LandingPage() {
           <Logo size="sm" />
 
           <p className="text-xs text-[var(--muted-foreground)]">
-            © {new Date().getFullYear()} LostNFound. All rights reserved.
+            © {new Date().getFullYear()} Lost&Found. All rights reserved.
           </p>
 
         </div>
@@ -254,5 +237,5 @@ function LandingPage() {
 }
 
 
-// Allow App.tsx to import this page
+// Allows App.tsx to import this page
 export default LandingPage
