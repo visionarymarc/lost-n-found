@@ -2,12 +2,14 @@ import { useState, type FormEvent } from "react";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import {doc, serverTimestamp, setDoc} from "firebase/firestore";
 import { auth, db } from "../../firebase/config";
+import {useNavigate} from "react-router-dom"
 
 export default function UserSignup() {
     const [email, setEmail] = useState("");
     const [firstName, setFirstName] = useState("");
     const [lastName, setLastName] = useState("");
     const [password, setPassword] = useState("");
+    const navigate = useNavigate();
 
     async function handleSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -67,6 +69,9 @@ export default function UserSignup() {
             />
 
             <button type="submit">Sign Up</button>
+
+            <button onClick={() => navigate("/")}
+                    style={{ marginLeft: "10px" }}>Back to Home</button>
         </form>
     );
 }
