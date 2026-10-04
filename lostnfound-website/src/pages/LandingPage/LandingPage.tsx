@@ -2,9 +2,11 @@ import Card from "../../components/Card"
 import LoginNavbar from "../../components/LoginNavbar"
 import Logo from "../../components/Logo"
 import Footer from "../../components/Footer"
+import {useNavigate} from "react-router-dom"
 
 // US-00 - Landing Page
 function LandingPage() {
+    const navigate = useNavigate();
   return (
     <div className="min-h-screen flex flex-col">
       {/* Navigation */}
@@ -23,7 +25,8 @@ function LandingPage() {
           campus communities.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <button className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md">
+          <button className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md"
+                  onClick={() => navigate("/signup")}>
             Sign Up
           </button>
           <button className="px-8 py-3 rounded-(--radius) bg-white text-primary font-semibold text-sm border border-border hover:border-primary transition-colors">
