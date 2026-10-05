@@ -43,7 +43,7 @@ function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <FeatureCard icon="🏛️" title="Organization-based" description="Each participating organization has its own secure, private Lost&Found environment." cardPadding="p-7" />
             <FeatureCard icon="🔍" title="Centralized search" description="Users can search a unified inventory of reported lost and found items." cardPadding="p-7" />
-            <FeatureCard icon="🔒" title="Secure & verified" description="Only authorized organization representatives can register their institution on the platform" cardPadding="p-7" />
+            <FeatureCard icon="🔒" title="Secure & verified" description="Only authorized organization administrators can register their institution on the platform" cardPadding="p-7" />
           </div>
         </div>
       </section>
@@ -54,7 +54,7 @@ function LandingPage() {
             Bringing Lost&Found to your organization?
           </h2>
           <p className="text-[#a8bcf0] mb-8 leading-relaxed">
-            Authorized representatives can register their organization and
+            Authorized administrators can register their organization and
             get their portal up and running today.
           </p>
           <button onClick={() => navigate('/org-signup')} className="px-8 py-3 rounded-(--radius) bg-accent text-white font-semibold text-sm hover:bg-[#b07a20] transition-colors shadow-md">
