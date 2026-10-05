@@ -1,8 +1,8 @@
-import Card from "../../components/Card"
 import LoginNavbar from "../../components/LoginNavbar"
 import Logo from "../../components/Logo"
 import Footer from "../../components/Footer"
 import { useNavigate } from "react-router-dom"
+import FeatureCard from "./components/FeatureCard"
 
 // US-00 - Landing Page
 function LandingPage() {
@@ -41,9 +41,9 @@ function LandingPage() {
             Designed for organizations
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card icon="🏛️" title="Organization-based" description="Each participating organization has its own secure, private Lost&Found environment." cardPadding="p-7" />
-            <Card icon="🔍" title="Centralized search" description="Users can search a unified inventory of reported lost and found items." cardPadding="p-7" />
-            <Card icon="🔒" title="Secure & verified" description="Only authorized organization representatives can register their institution on the platform" cardPadding="p-7" />
+            <FeatureCard icon="🏛️" title="Organization-based" description="Each participating organization has its own secure, private Lost&Found environment." cardPadding="p-7" />
+            <FeatureCard icon="🔍" title="Centralized search" description="Users can search a unified inventory of reported lost and found items." cardPadding="p-7" />
+            <FeatureCard icon="🔒" title="Secure & verified" description="Only authorized organization representatives can register their institution on the platform" cardPadding="p-7" />
           </div>
         </div>
       </section>
