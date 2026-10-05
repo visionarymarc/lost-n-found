@@ -29,7 +29,8 @@ function LandingPage() {
                   onClick={() => navigate("/signup")}>
             Sign Up
           </button>
-          <button className="px-8 py-3 rounded-(--radius) bg-white text-primary font-semibold text-sm border border-border hover:border-primary transition-colors">
+          <button className="px-8 py-3 rounded-(--radius) bg-white text-primary font-semibold text-sm border border-border hover:border-primary transition-colors"
+                  onClick={() => navigate("/login")}>
             Log In
           </button>
         </div>
