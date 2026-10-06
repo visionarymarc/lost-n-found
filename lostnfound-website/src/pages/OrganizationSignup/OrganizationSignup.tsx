@@ -1,9 +1,10 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Footer from "../../components/Footer"
 import LoginNavbar from "../../components/LoginNavbar"
 import Card from "../../components/Card"
 import FormField from "../../components/FormField"
 import { useNavigate } from "react-router-dom"
+import { validateOrgSignupForm, type OrgSignupFormData, type OrgSignupFormValidationResult } from "../../utils/formValidation"
 
 // US-05 - Register an Organization
 function OrganizationSignup() {
@@ -13,8 +14,78 @@ function OrganizationSignup() {
     orgName: '', orgEmail: '', orgPhoneNumber: '', officeRoomLocation: '', allowExternalEmail: false, adminFirstName: '', adminLastName: '', adminEmail: '', password: '', confirmPassword: ''
   })
 
-  function handleSubmit() {
+  const [errors, setErrors] = useState<
+    OrgSignupFormValidationResult["errors"]
+  >({})
 
+  const [touched, setTouched] = useState<
+    Partial<Record<keyof OrgSignupFormData, boolean>>
+  >({})
+
+  const [isFormValid, setIsFormValid] = useState(false)
+
+  useEffect(() => {
+    const validationResult = validateOrgSignupForm({
+      organizationName: form.orgName,
+      organizationEmail: form.orgEmail,
+      organizationPhoneNumber: form.orgPhoneNumber,
+      officeRoomLocation: form.officeRoomLocation,
+      adminFirstName: form.adminFirstName,
+      adminLastName: form.adminLastName,
+      adminEmail: form.adminEmail,
+      password: form.password,
+      confirmPassword: form.confirmPassword
+    })
+
+    setIsFormValid(validationResult.isValid)
+  }, [form])
+
+  // Validates form field when user exits out of them
+  function handleBlur(field: keyof OrgSignupFormData) {
+    setTouched(prev => ({
+      ...prev,
+      [field]: true
+    }))
+
+    const validationResult = validateOrgSignupForm({
+      organizationName: form.orgName,
+      organizationEmail: form.orgEmail,
+      organizationPhoneNumber: form.orgPhoneNumber,
+      officeRoomLocation: form.officeRoomLocation,
+      adminFirstName: form.adminFirstName,
+      adminLastName: form.adminLastName,
+      adminEmail: form.adminEmail,
+      password: form.password,
+      confirmPassword: form.confirmPassword
+    })
+
+    setErrors(prev => ({
+      ...prev,
+      [field]: validationResult.errors[field]
+    }))
+  }
+
+  // This gets executed when user submits the form, it will call a backend function to register organization
+  function handleSubmit(e: React.SubmitEvent) {
+    e.preventDefault()
+
+    const validationResult = validateOrgSignupForm({
+      organizationName: form.orgName,
+      organizationEmail: form.orgEmail,
+      organizationPhoneNumber: form.orgPhoneNumber,
+      officeRoomLocation: form.officeRoomLocation,
+      adminFirstName: form.adminFirstName,
+      adminLastName: form.adminLastName,
+      adminEmail: form.adminEmail,
+      password: form.password,
+      confirmPassword: form.confirmPassword
+    })
+
+    setErrors(validationResult.errors)
+
+    if (!validationResult.isValid) {
+      return
+    }
   }
 
   return (
@@ -33,28 +104,28 @@ function OrganizationSignup() {
             </p>
           </div>
           <Card className="p-8">
-            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
               <div>
                 <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground mb-4">
                   Organization details
                 </h2>
                 <div className="flex flex-col gap-4">
-                  <FormField label="Organization name" id="orgName" placeholder="Example Organization" value={form.orgName} onChange={(value) =>
+                  <FormField label="Organization name" id="orgName" placeholder="Example Organization" value={form.orgName} error={touched.organizationName ? errors.organizationName : undefined} onBlur={() => handleBlur("organizationName")} onChange={(value) =>
                     setForm(prev => ({
                       ...prev,
                       orgName: value
                     }))} />
-                  <FormField label="Organization email / domain" id="orgEmail" type="email" placeholder="lostfound@exampleorg.com" value={form.orgEmail} onChange={(value) =>
+                  <FormField label="Organization email / domain" id="orgEmail" type="email" placeholder="lostfound@exampleorg.com" value={form.orgEmail} error={touched.organizationEmail ? errors.organizationEmail : undefined} onBlur={() => handleBlur("organizationEmail")} onChange={(value) =>
                     setForm(prev => ({
                       ...prev,
                       orgEmail: value
                     }))} />
-                  <FormField label="Organization phone number" id="orgPhoneNumber" type="tel" placeholder="5556461234" value={form.orgPhoneNumber} onChange={(value) =>
+                  <FormField label="Organization phone number" id="orgPhoneNumber" type="tel" placeholder="5556461234" value={form.orgPhoneNumber} error={touched.organizationPhoneNumber ? errors.organizationPhoneNumber : undefined} onBlur={() => handleBlur("organizationPhoneNumber")} onChange={(value) =>
                     setForm(prev => ({
                       ...prev,
                       orgPhoneNumber: value
                     }))} />
-                  <FormField label="Office Room Location" id="officeRoomLocation" placeholder="Room 123" value={form.officeRoomLocation} onChange={(value) =>
+                  <FormField label="Office Room Location" id="officeRoomLocation" placeholder="Room 123" value={form.officeRoomLocation} error={touched.officeRoomLocation ? errors.officeRoomLocation : undefined} onBlur={() => handleBlur("officeRoomLocation")} onChange={(value) =>
                     setForm(prev => ({
                       ...prev,
                       officeRoomLocation: value
@@ -81,32 +152,32 @@ function OrganizationSignup() {
                   Administrator Information
                 </h2>
                 <div className="flex flex-col gap-4">
-                  <FormField label="Administrator first name" id="adminFirstName" placeholder="John" value={form.adminFirstName} onChange={(value) =>
+                  <FormField label="Administrator first name" id="adminFirstName" placeholder="John" value={form.adminFirstName} error={touched.adminFirstName ? errors.adminFirstName : undefined} onBlur={() => handleBlur("adminFirstName")} onChange={(value) =>
                     setForm(prev => ({
                       ...prev,
                       adminFirstName: value
                     }))} />
-                  <FormField label="Administrator last name" id="adminLastName" placeholder="Doe" value={form.adminLastName} onChange={(value) =>
+                  <FormField label="Administrator last name" id="adminLastName" placeholder="Doe" value={form.adminLastName} error={touched.adminLastName ? errors.adminLastName : undefined} onBlur={() => handleBlur("adminLastName")} onChange={(value) =>
                     setForm(prev => ({
                       ...prev,
                       adminLastName: value
                     }))} />
-                  <FormField label="Administrator email" id="adminEmail" type="email" placeholder="johndoe@exampleorg.com" value={form.adminEmail} onChange={(value) =>
+                  <FormField label="Administrator email" id="adminEmail" type="email" placeholder="johndoe@exampleorg.com" value={form.adminEmail} error={touched.adminEmail ? errors.adminEmail : undefined} onBlur={() => handleBlur("adminEmail")} onChange={(value) =>
                     setForm(prev => ({
                       ...prev,
                       adminEmail: value
                     }))} />
-                  <FormField label="Password" id="password" type="password" placeholder="johndoe@exampleorg.com" value={form.password} onChange={(value) =>
+                  <FormField label="Password" id="password" type="password" placeholder="johndoe@exampleorg.com" value={form.password} error={touched.password ? errors.password : undefined} onBlur={() => handleBlur("password")} onChange={(value) =>
                     setForm(prev => ({
                       ...prev,
                       password: value
                     }))} />
-                  <FormField label="Confirm password" id="confirmPassword" type="password" placeholder="Re-enter password" value={form.confirmPassword} onChange={(value) =>
+                  <FormField label="Confirm password" id="confirmPassword" type="password" placeholder="Re-enter password" value={form.confirmPassword} error={touched.confirmPassword ? errors.confirmPassword : undefined} onBlur={() => handleBlur("confirmPassword")} onChange={(value) =>
                     setForm(prev => ({
                       ...prev,
                       confirmPassword: value
                     }))} />
-                  <button className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md">
+                  <button disabled={!isFormValid} className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
                     Sign Up
                   </button>
                   <p className="text-center text-xs text-muted-foreground">
