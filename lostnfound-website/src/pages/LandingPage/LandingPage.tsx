@@ -1,15 +1,16 @@
-import Card from "../../components/Card"
 import LoginNavbar from "../../components/LoginNavbar"
 import Logo from "../../components/Logo"
 import Footer from "../../components/Footer"
-import {useNavigate} from "react-router-dom"
+import { useNavigate } from "react-router-dom"
+import FeatureCard from "./components/FeatureCard"
 
 // US-00 - Landing Page
 function LandingPage() {
-    const navigate = useNavigate();
+  const navigate = useNavigate()
+
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Navigation */}
+      {/* Navigation Bar */}
       <LoginNavbar />
       {/* Hero Section */}
       <section className="flex-1 flex flex-col items-center justify-center text-center px-6 py-24 bg-linear-to-b from-[#e8edf8] to-[#f8f9fc]">
@@ -42,9 +43,9 @@ function LandingPage() {
             Designed for organizations
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card icon="🏛️" title="Organization-based" description="Each participating organization has its own secure, private Lost&Found environment." cardPadding="p-7" />
-            <Card icon="🔍" title="Centralized search" description="Users can search a unified inventory of reported lost and found items." cardPadding="p-7" />
-            <Card icon="🔒" title="Secure & verified" description="Only authorized organization representatives can register their institution on the platform" cardPadding="p-7" />
+            <FeatureCard icon="🏛️" title="Organization-based" description="Each participating organization has its own secure, private Lost&Found environment." cardPadding="p-7" />
+            <FeatureCard icon="🔍" title="Centralized search" description="Users can search a unified inventory of reported lost and found items." cardPadding="p-7" />
+            <FeatureCard icon="🔒" title="Secure & verified" description="Only authorized organization administrators can register their institution on the platform" cardPadding="p-7" />
           </div>
         </div>
       </section>
@@ -55,10 +56,10 @@ function LandingPage() {
             Bringing Lost&Found to your organization?
           </h2>
           <p className="text-[#a8bcf0] mb-8 leading-relaxed">
-            Authorized representatives can register their organization and
+            Authorized administrators can register their organization and
             get their portal up and running today.
           </p>
-          <button className="px-8 py-3 rounded-(--radius) bg-accent text-white font-semibold text-sm hover:bg-[#b07a20] transition-colors shadow-md">
+          <button onClick={() => navigate('/org-signup')} className="px-8 py-3 rounded-(--radius) bg-accent text-white font-semibold text-sm hover:bg-[#b07a20] transition-colors shadow-md">
             Register Your Organization
           </button>
         </div>
@@ -69,5 +70,5 @@ function LandingPage() {
   )
 }
 
-// Allows App.tsx to import this page
+// Allows this page to be imported
 export default LandingPage
