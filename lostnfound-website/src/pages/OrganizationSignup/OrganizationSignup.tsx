@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import Footer from "../../components/Footer"
 import LoginNavbar from "../../components/LoginNavbar"
 import Card from "../../components/Card"
@@ -22,23 +22,17 @@ function OrganizationSignup() {
     Partial<Record<keyof OrgSignupFormData, boolean>>
   >({})
 
-  const [isFormValid, setIsFormValid] = useState(false)
-
-  useEffect(() => {
-    const validationResult = validateOrgSignupForm({
-      organizationName: form.orgName,
-      organizationEmail: form.orgEmail,
-      organizationPhoneNumber: form.orgPhoneNumber,
-      officeRoomLocation: form.officeRoomLocation,
-      adminFirstName: form.adminFirstName,
-      adminLastName: form.adminLastName,
-      adminEmail: form.adminEmail,
-      password: form.password,
-      confirmPassword: form.confirmPassword
-    })
-
-    setIsFormValid(validationResult.isValid)
-  }, [form])
+  const isFormValid = validateOrgSignupForm({
+    organizationName: form.orgName,
+    organizationEmail: form.orgEmail,
+    organizationPhoneNumber: form.orgPhoneNumber,
+    officeRoomLocation: form.officeRoomLocation,
+    adminFirstName: form.adminFirstName,
+    adminLastName: form.adminLastName,
+    adminEmail: form.adminEmail,
+    password: form.password,
+    confirmPassword: form.confirmPassword
+  }).isValid
 
   // Validates form field when user exits out of them
   function handleBlur(field: keyof OrgSignupFormData) {
