@@ -36,6 +36,10 @@ export default function UserSignup() {
                 restricted: false
             });
             setSuccess("Account created successfully!");
+            setTimeout(() => {
+                navigate("/loggedin");
+            }, 2000);
+
         } catch (error) {
             setError("Failed to create account. Please try again.");
             console.log(error)
