@@ -26,10 +26,12 @@ function LandingPage() {
           campus communities.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <button className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md">
+          <button className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md"
+                  onClick={() => navigate("/signup")}>
             Sign Up
           </button>
-          <button className="px-8 py-3 rounded-(--radius) bg-white text-primary font-semibold text-sm border border-border hover:border-primary transition-colors">
+          <button className="px-8 py-3 rounded-(--radius) bg-white text-primary font-semibold text-sm border border-border hover:border-primary transition-colors"
+                  onClick={() => navigate("/login")}>
             Log In
           </button>
         </div>

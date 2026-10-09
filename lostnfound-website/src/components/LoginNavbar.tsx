@@ -1,17 +1,24 @@
 import Logo from "./Logo";
+import {useNavigate} from "react-router-dom"
+import {useAuth} from "../context/auth.ts";
 
 // Navigation bar at the top of the landing page
 export default function LoginNavbar() {
+    const navigate = useNavigate()
+    const {user} = useAuth();
   return (
     <header className="w-full bg-card border-b border-border sticky top-0 z-50">
       <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-        <Logo size="sm" />
+          <button onClick={() => navigate(user ? '/loggedin' : '/')} className="focus:outline-none">
+              <Logo size="sm" />
+          </button>
         <nav className="flex items-center gap-2">
-          {/* Navigation will be connected later */}
-          <button className="px-4 py-2 text-sm font-medium text-foreground hover:text-accent transition-colors">
+          <button className="px-4 py-2 text-sm font-medium text-foreground hover:text-accent transition-colors"
+            onClick={() => navigate("/login")}>
             Log In
           </button>
-          <button className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-white hover:bg-[#152f70] transition-colors">
+          <button className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-white hover:bg-[#152f70] transition-colors"
+                  onClick={() => navigate("/signup")}>
             Sign Up
           </button>
         </nav>
