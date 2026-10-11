@@ -16,7 +16,14 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 
 //Initialize Firebase services
+console.log("Firebase environment check:", {
+  apiKeyLoaded: Boolean(import.meta.env.VITE_FIREBASE_APIKEY),
+  projectIdLoaded: Boolean(import.meta.env.VITE_FIREBASE_PROJECTID),
+  appIdLoaded: Boolean(import.meta.env.VITE_FIREBASE_APPID),
+});
+
 const auth = getAuth(app);
+//const auth = getAuth(app);
 const db = getFirestore(app);
 
 if (import.meta.env.VITE_FIREBASE_USE_EMULATORS === "true") {

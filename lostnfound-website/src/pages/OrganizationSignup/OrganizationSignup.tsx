@@ -1,13 +1,33 @@
-import { useState } from "react"
-import Footer from "../../components/Footer"
-import LoginNavbar from "../../components/LoginNavbar"
-import Card from "../../components/Card"
-import FormField from "../../components/FormField"
-import { useNavigate } from "react-router-dom"
-import { validateOrgSignupForm, type OrgSignupFormData, type OrgSignupFormValidationResult } from "../../utils/formValidation"
+
+import Footer from "../../components/Footer";
+import LoginNavbar from "../../components/LoginNavbar";
+import Card from "../../components/Card";
+import FormField from "../../components/FormField";
+
+import { useNavigate } from "react-router-dom";
+import { useState, type FormEvent } from "react";
+
+import {
+  validateOrgSignupForm,
+  type OrgSignupFormData,
+  type OrgSignupFormValidationResult,
+} from "../../utils/formValidation";
+
+import { createUserWithEmailAndPassword } from "firebase/auth";
+import {
+  addDoc,
+  collection,
+  serverTimestamp,
+} from "firebase/firestore";
+
+import { auth, db } from "../../firebase/config";
+
 
 // US-05 - Register an Organization
 function OrganizationSignup() {
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const navigate = useNavigate()
 
   const [form, setForm] = useState({
@@ -60,27 +80,126 @@ function OrganizationSignup() {
   }
 
   // This gets executed when user submits the form, it will call a backend function to register organization
-  function handleSubmit(e: React.SubmitEvent) {
-    e.preventDefault()
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  e.preventDefault();
 
-    const validationResult = validateOrgSignupForm({
-      organizationName: form.orgName,
-      organizationEmail: form.orgEmail,
-      organizationPhoneNumber: form.orgPhoneNumber,
-      officeRoomLocation: form.officeRoomLocation,
-      adminFirstName: form.adminFirstName,
-      adminLastName: form.adminLastName,
-      adminEmail: form.adminEmail,
-      password: form.password,
-      confirmPassword: form.confirmPassword
-    })
+  // Clear previous submission errors.
+  setSubmitError("");
 
-    setErrors(validationResult.errors)
+  // Prevent duplicate submissions.
+  if (isSubmitting) return;
 
-    if (!validationResult.isValid) {
-      return
-    }
+  // Validate all form fields before contacting Firebase.
+  const validationResult = validateOrgSignupForm({
+    organizationName: form.orgName,
+    organizationEmail: form.orgEmail,
+    organizationPhoneNumber: form.orgPhoneNumber,
+    officeRoomLocation: form.officeRoomLocation,
+    adminFirstName: form.adminFirstName,
+    adminLastName: form.adminLastName,
+    adminEmail: form.adminEmail,
+    password: form.password,
+    confirmPassword: form.confirmPassword,
+  });
+
+  setErrors(validationResult.errors);
+
+  if (!validationResult.isValid) {
+    return;
   }
+
+  setIsSubmitting(true);
+
+  try {
+    // STEP 1: Create the administrator's Firebase Authentication account.
+    const userCredential = await createUserWithEmailAndPassword(
+      auth,
+      form.adminEmail.trim(),
+      form.password
+    );
+
+    // STEP 2: Store organization and administrator information in Firestore.
+    // IMPORTANT: Replace "organizations" with your exact collection name
+    // if your Firebase collection uses a different name.
+    const organizationRef = await addDoc(
+      collection(db, "organizations"),
+      {
+        orgName: form.orgName.trim(),
+        orgEmail: form.orgEmail.trim(),
+        orgPhoneNumber: form.orgPhoneNumber.trim(),
+        officeRoomLocation: form.officeRoomLocation.trim(),
+        allowExternalEmail: form.allowExternalEmail,
+
+        adminFirstName: form.adminFirstName.trim(),
+        adminLastName: form.adminLastName.trim(),
+        adminEmail: form.adminEmail.trim(),
+
+        // Links this organization record to its Firebase Auth account.
+        adminUid: userCredential.user.uid,
+
+        createdAt: serverTimestamp(),
+      }
+    );
+
+    console.log(
+      "Organization registered successfully:",
+      organizationRef.id
+    );
+
+    // STEP 3: Navigate after both operations succeed.
+    navigate("/");
+  } catch (error: unknown) {
+    console.error("Organization registration failed:", error);
+
+    // Convert Firebase errors into understandable messages.
+    const errorCode =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error
+        ? String(error.code)
+        : "";
+
+    switch (errorCode) {
+      case "auth/email-already-in-use":
+        setSubmitError(
+          "This administrator email already has an account. Please sign in or use another email."
+        );
+        break;
+
+      case "auth/invalid-email":
+        setSubmitError("Please enter a valid administrator email.");
+        break;
+
+      case "auth/weak-password":
+        setSubmitError(
+          "Your password is too weak. Please choose a stronger password."
+        );
+        break;
+
+      case "permission-denied":
+      case "firestore/permission-denied":
+        setSubmitError(
+          "Firebase denied the organization save. Check your Firestore Security Rules."
+        );
+        break;
+
+      case "auth/network-request-failed":
+        setSubmitError(
+          "A network error occurred. Check your connection and try again."
+        );
+        break;
+
+      default:
+        setSubmitError(
+          "Registration failed. Please check the browser console for details and try again."
+        );
+    }
+  } finally {
+    setIsSubmitting(false);
+  }
+}
+
+ 
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -98,12 +217,25 @@ function OrganizationSignup() {
             </p>
           </div>
           <Card className="p-8">
-            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-              <div>
-                <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground mb-4">
-                  Organization details
-                </h2>
-                <div className="flex flex-col gap-4">
+            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">               
+<div>
+  <div className="flex items-center justify-between mb-4">
+    <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground">
+      Organization details
+    </h2>
+
+    <button
+      type="button"
+      onClick={() => navigate('/')}
+      aria-label="Return to landing page"
+      title="Return to landing page"
+      className="flex items-center justify-center w-8 h-8 rounded-full text-muted-foreground hover:bg-secondary hover:text-primary transition-colors"
+    >
+      <span className="text-2xl leading-none">&times;</span>
+    </button>
+  </div>
+
+  <div className="flex flex-col gap-4">
                   <FormField label="Organization name" id="orgName" placeholder="Example Organization" value={form.orgName} error={touched.organizationName ? errors.organizationName : undefined} onBlur={() => handleBlur("organizationName")} onChange={(value) =>
                     setForm(prev => ({
                       ...prev,
@@ -171,9 +303,19 @@ function OrganizationSignup() {
                       ...prev,
                       confirmPassword: value
                     }))} />
-                  <button disabled={!isFormValid} className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
-                    Sign Up
-                  </button>
+                  {submitError && (
+  <p role="alert" className="text-sm text-red-600">
+    {submitError}
+  </p>
+)}
+
+<button
+  type="submit"
+  disabled={!isFormValid || isSubmitting}
+  className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+>
+  {isSubmitting ? "Registering..." : "Sign Up"}
+</button>
                   <p className="text-center text-xs text-muted-foreground">
                     Already registered?{' '}
                     <button type="button" onClick={() => navigate('/')} className="text-primary font-medium hover:underline">
