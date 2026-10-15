@@ -31,11 +31,11 @@ export const validateOfficeRoom = (location: string): string => {
 export const validatePhoneNumber = (number: string): string => {
   if (!number) return 'Phone number is required'
 
-  const phoneNumberRegex = /[a-zA-Z]/
+  const digits = number.replace(/\D/g, '');
 
-  if (phoneNumberRegex.test(number)) return 'Enter digits only'
+  if (digits.length < 10) return 'Phone number must be at least 10 digits';
 
-  if (number.length < 6) return 'Phone number must be at least 10 digits';
+  if (digits.length > 10) return 'Phone number cannot exceed 10 digits';
 
   return ''
 }
