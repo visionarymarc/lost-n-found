@@ -43,9 +43,9 @@ export const validatePhoneNumber = (number: string): string => {
 export const validatePersonName = (name: string): string => {
   if (!name) return 'Name is required'
 
-  const nameRegex = /^[A-Za-z']+$/
+  const nameRegex = /^[A-Za-z]+(?:[-'][A-Za-z]+)*$/
 
-  if (!nameRegex.test(name)) return 'Name must not contain numbers or special characters'
+  if (!nameRegex.test(name)) return 'Name must not contain numbers or special characters at the beginning or end of name'
 
   return ''
 }

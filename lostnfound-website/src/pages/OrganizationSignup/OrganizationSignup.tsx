@@ -203,7 +203,7 @@ function OrganizationSignup() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Navigation Bar */}
-      <LoginNavbar />
+      <LoginNavbar navigationDisabled={isSubmitting} />
       <main className="flex-1 flex items-start justify-center px-4 py-12">
         <div className="w-full max-w-lg">
           <div className="text-center mb-8">
@@ -234,6 +234,29 @@ function OrganizationSignup() {
                   <button className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-white hover:bg-[#152f70] transition-colors"
                     onClick={() => {
                       setSubmitError("")
+                    }}>
+                    OK
+                  </button>
+                </div>
+              </div>
+            </Card>
+          ) : orgCreated && submitError.trim().length === 0 && !isSubmitting ? (
+            <Card className="p-8">
+              <div role="status" aria-live="polite" className="min-h-76 flex flex-col items-center justify-center text-center">
+                <div className="relative w-14 h-7 mb-6" aria-hidden="true">
+                  <span className="text-4xl">✅</span>
+                </div>
+                <h2 className="text-2xl font-serif text-primary mb-2">
+                  Organization Registered
+                </h2>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
+                    <strong>{form.orgName}</strong> was successfully registered.
+                  </p>
+                  <button className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-white hover:bg-[#152f70] transition-colors"
+                    onClick={() => {
+                      setOrgCreated(false)
+                      navigate('/login')
                     }}>
                     OK
                   </button>
