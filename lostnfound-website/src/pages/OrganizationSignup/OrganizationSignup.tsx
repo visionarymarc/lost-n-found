@@ -5,7 +5,7 @@ import Card from "../../components/Card";
 import FormField from "../../components/FormField";
 
 import { useNavigate } from "react-router-dom";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 
 import {
   validateOrgSignupForm,
@@ -13,17 +13,28 @@ import {
   type OrgSignupFormValidationResult,
 } from "../../utils/formValidation";
 
-import { createUserWithEmailAndPassword } from "firebase/auth";
-import {
-  addDoc,
-  collection,
-  serverTimestamp,
-} from "firebase/firestore";
-
-import { auth, db } from "../../firebase/config";
+import { functions } from "../../firebase/config";
 import PhoneFormField from "../../components/PhoneFormField";
 import LoadingStateCard from "../../components/LoadingStateCard";
+import { FunctionsError, httpsCallable } from "firebase/functions";
 
+export interface RegisterOrganizationData {
+  organizationName: string;
+  organizationEmail: string;
+  organizationPhoneNumber: string;
+  officeRoomLocation: string;
+  allowExternalEmail: boolean;
+  adminFirstName: string;
+  adminLastName: string;
+  adminEmail: string;
+  adminPassword: string;
+}
+
+interface RegisterOrganizationResponse {
+  success: boolean;
+}
+
+const createOrganization = httpsCallable<RegisterOrganizationData,RegisterOrganizationResponse>(functions, "registerOrganization")
 
 // US-05 - Register an Organization
 function OrganizationSignup() {
@@ -82,7 +93,7 @@ function OrganizationSignup() {
   }
 
   // This gets executed when user submits the form, it will call a backend function to register organization
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
 
     // Clear previous submission errors.
@@ -113,90 +124,33 @@ function OrganizationSignup() {
     setIsSubmitting(true);
 
     try {
-      // STEP 1: Create the administrator's Firebase Authentication account.
-      const userCredential = await createUserWithEmailAndPassword(
-        auth,
-        form.adminEmail.trim(),
-        form.password
-      );
+      const result = await createOrganization({
+        organizationName: form.orgName.trim(),
+        organizationEmail: form.orgEmail.trim(),
+        organizationPhoneNumber: form.orgPhoneNumber.trim(),
+        officeRoomLocation: form.officeRoomLocation.trim(),
+        allowExternalEmail: form.allowExternalEmail,
+        adminFirstName: form.adminFirstName.trim(),
+        adminLastName: form.adminLastName.trim(),
+        adminEmail: form.adminEmail.trim(),
+        adminPassword: form.password.trim(),
+      })
 
-      // STEP 2: Store organization and administrator information in Firestore.
-      // IMPORTANT: Replace "organizations" with your exact collection name
-      // if your Firebase collection uses a different name.
-      const organizationRef = await addDoc(
-        collection(db, "organizations"),
-        {
-          orgName: form.orgName.trim(),
-          orgEmail: form.orgEmail.trim(),
-          orgPhoneNumber: form.orgPhoneNumber.trim(),
-          officeRoomLocation: form.officeRoomLocation.trim(),
-          allowExternalEmail: form.allowExternalEmail,
-
-          adminFirstName: form.adminFirstName.trim(),
-          adminLastName: form.adminLastName.trim(),
-          adminEmail: form.adminEmail.trim(),
-
-          // Links this organization record to its Firebase Auth account.
-          adminUid: userCredential.user.uid,
-
-          createdAt: serverTimestamp(),
-        }
-      );
-      console.log(
-        "Organization registered successfully:",
-        organizationRef.id
-      );
-
-      // STEP 3: Navigate after both operations succeed.
-      navigate("/");
-    } catch (error: unknown) {
-      console.error("Organization registration failed:", error);
-
-      // Convert Firebase errors into understandable messages.
-      const errorCode =
-        typeof error === "object" &&
-          error !== null &&
-          "code" in error
-          ? String(error.code)
-          : "";
-
-      switch (errorCode) {
-        case "auth/email-already-in-use":
-          setSubmitError(
-            "This administrator email already has an account. Please sign in or use another email."
-          );
-          break;
-
-        case "auth/invalid-email":
-          setSubmitError("Please enter a valid administrator email.");
-          break;
-
-        case "auth/weak-password":
-          setSubmitError(
-            "Your password is too weak. Please choose a stronger password."
-          );
-          break;
-
-        case "permission-denied":
-        case "firestore/permission-denied":
-          setSubmitError(
-            "Firebase denied the organization save. Check your Firestore Security Rules."
-          );
-          break;
-
-        case "auth/network-request-failed":
-          setSubmitError(
-            "A network error occurred. Check your connection and try again."
-          );
-          break;
-
-        default:
-          setSubmitError(
-            "Registration failed. Please check the browser console for details and try again."
-          );
+      if (result.data && result.data.success === true) {
+        setIsSubmitting(false)
+        setOrgCreated(true)
       }
-    } finally {
-      setIsSubmitting(false);
+
+    } catch (error) {
+      if (error instanceof FunctionsError) {
+        setIsSubmitting(false)
+        setSubmitError(error.message)
+        console.log(error.message)
+      }
+      else {
+        setIsSubmitting(false)
+        setSubmitError("An unexpected error occurred")
+      }
     }
   }
 
@@ -339,7 +293,7 @@ function OrganizationSignup() {
                         ...prev,
                         adminEmail: value
                       }))} />
-                    <FormField label="Password" id="password" type="password" placeholder="johndoe@exampleorg.com" value={form.password} error={touched.password ? errors.password : undefined} onBlur={() => handleBlur("password")} onChange={(value) =>
+                    <FormField label="Password" id="password" type="password" placeholder="" value={form.password} error={touched.password ? errors.password : undefined} onBlur={() => handleBlur("password")} onChange={(value) =>
                       setForm(prev => ({
                         ...prev,
                         password: value
