@@ -22,13 +22,14 @@ import {
 
 import { auth, db } from "../../firebase/config";
 import PhoneFormField from "../../components/PhoneFormField";
+import LoadingStateCard from "../../components/LoadingStateCard";
 
 
 // US-05 - Register an Organization
 function OrganizationSignup() {
-
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [orgCreated, setOrgCreated] = useState(false)
   const navigate = useNavigate()
 
   const [form, setForm] = useState({
@@ -215,116 +216,121 @@ function OrganizationSignup() {
               Set up your organization's Lost&Found environment. Provide your organization details and administrator contact information.
             </p>
           </div>
-          <Card className="p-8">
-            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground">
-                    Organization details
-                  </h2>
+          {/* Shows loading when user attempts to register organization*/}
+          {isSubmitting && submitError.trim().length === 0 && !orgCreated ? (
+            <LoadingStateCard header="Submitting your Registration" body="This will only take a moment"/>
+          ) : (
+            <Card className="p-8">
+              <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground">
+                      Organization details
+                    </h2>
 
-                  <button
-                    type="button"
-                    onClick={() => navigate('/')}
-                    aria-label="Return to landing page"
-                    title="Return to landing page"
-                    className="flex items-center justify-center w-8 h-8 rounded-full text-muted-foreground hover:bg-secondary hover:text-primary transition-colors"
-                  >
-                    <span className="text-2xl leading-none">&times;</span>
-                  </button>
-                </div>
-
-                <div className="flex flex-col gap-4">
-                  <FormField label="Organization name" id="orgName" placeholder="Example Organization" value={form.orgName} error={touched.organizationName ? errors.organizationName : undefined} onBlur={() => handleBlur("organizationName")} onChange={(value) =>
-                    setForm(prev => ({
-                      ...prev,
-                      orgName: value
-                    }))} />
-                  <FormField label="Organization email / domain" id="orgEmail" type="email" placeholder="lostfound@exampleorg.com" value={form.orgEmail} error={touched.organizationEmail ? errors.organizationEmail : undefined} onBlur={() => handleBlur("organizationEmail")} onChange={(value) =>
-                    setForm(prev => ({
-                      ...prev,
-                      orgEmail: value
-                    }))} />
-                  <PhoneFormField label="Organization phone number" id="orgPhoneNumber" placeholder="(631) 111-2222" value={form.orgPhoneNumber} error={touched.organizationPhoneNumber ? errors.organizationPhoneNumber : undefined} onBlur={() => handleBlur("organizationPhoneNumber")} onChange={(value) =>
-                    setForm(prev => ({
-                      ...prev,
-                      orgPhoneNumber: value
-                    }))} />
-                  <FormField label="Office Room Location" id="officeRoomLocation" placeholder="Room 123" value={form.officeRoomLocation} error={touched.officeRoomLocation ? errors.officeRoomLocation : undefined} onBlur={() => handleBlur("officeRoomLocation")} onChange={(value) =>
-                    setForm(prev => ({
-                      ...prev,
-                      officeRoomLocation: value
-                    }))} />
-                </div>
-              </div>
-              <div>
-                <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground mb-4">
-                  External Emails
-                </h2>
-                <label className="text-sm font-medium text-foreground flex gap-3">
-                  <input className="w-5 h-5" type="checkbox" id="subscribe" name="subscribe" value="newsletter" onChange={(e) =>
-                    setForm({
-                      ...form,
-                      allowExternalEmail: e.target.checked
-                    })
-                  } />
-                  Accept registrations from external emails
-                </label>
-              </div>
-              <hr className="border-border" />
-              <div>
-                <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground mb-4">
-                  Administrator Information
-                </h2>
-                <div className="flex flex-col gap-4">
-                  <FormField label="Administrator first name" id="adminFirstName" placeholder="John" value={form.adminFirstName} error={touched.adminFirstName ? errors.adminFirstName : undefined} onBlur={() => handleBlur("adminFirstName")} onChange={(value) =>
-                    setForm(prev => ({
-                      ...prev,
-                      adminFirstName: value
-                    }))} />
-                  <FormField label="Administrator last name" id="adminLastName" placeholder="Doe" value={form.adminLastName} error={touched.adminLastName ? errors.adminLastName : undefined} onBlur={() => handleBlur("adminLastName")} onChange={(value) =>
-                    setForm(prev => ({
-                      ...prev,
-                      adminLastName: value
-                    }))} />
-                  <FormField label="Administrator email" id="adminEmail" type="email" placeholder="johndoe@exampleorg.com" value={form.adminEmail} error={touched.adminEmail ? errors.adminEmail : undefined} onBlur={() => handleBlur("adminEmail")} onChange={(value) =>
-                    setForm(prev => ({
-                      ...prev,
-                      adminEmail: value
-                    }))} />
-                  <FormField label="Password" id="password" type="password" placeholder="johndoe@exampleorg.com" value={form.password} error={touched.password ? errors.password : undefined} onBlur={() => handleBlur("password")} onChange={(value) =>
-                    setForm(prev => ({
-                      ...prev,
-                      password: value
-                    }))} />
-                  <FormField label="Confirm password" id="confirmPassword" type="password" placeholder="Re-enter password" value={form.confirmPassword} error={touched.confirmPassword ? errors.confirmPassword : undefined} onBlur={() => handleBlur("confirmPassword")} onChange={(value) =>
-                    setForm(prev => ({
-                      ...prev,
-                      confirmPassword: value
-                    }))} />
-                  {submitError && (
-                    <p role="alert" className="text-sm text-red-600">
-                      {submitError}
-                    </p>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={!isFormValid || isSubmitting}
-                    className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {isSubmitting ? "Registering..." : "Sign Up"}
-                  </button>
-                  <p className="text-center text-xs text-muted-foreground">
-                    Already registered?{' '}
-                    <button type="button" onClick={() => navigate('/')} className="text-primary font-medium hover:underline">
-                      Log in here
+                    <button
+                      type="button"
+                      onClick={() => navigate('/')}
+                      aria-label="Return to landing page"
+                      title="Return to landing page"
+                      className="flex items-center justify-center w-8 h-8 rounded-full text-muted-foreground hover:bg-secondary hover:text-primary transition-colors"
+                    >
+                      <span className="text-2xl leading-none">&times;</span>
                     </button>
-                  </p>
+                  </div>
+
+                  <div className="flex flex-col gap-4">
+                    <FormField label="Organization name" id="orgName" placeholder="Example Organization" value={form.orgName} error={touched.organizationName ? errors.organizationName : undefined} onBlur={() => handleBlur("organizationName")} onChange={(value) =>
+                      setForm(prev => ({
+                        ...prev,
+                        orgName: value
+                      }))} />
+                    <FormField label="Organization email / domain" id="orgEmail" type="email" placeholder="lostfound@exampleorg.com" value={form.orgEmail} error={touched.organizationEmail ? errors.organizationEmail : undefined} onBlur={() => handleBlur("organizationEmail")} onChange={(value) =>
+                      setForm(prev => ({
+                        ...prev,
+                        orgEmail: value
+                      }))} />
+                    <PhoneFormField label="Organization phone number" id="orgPhoneNumber" placeholder="(631) 111-2222" value={form.orgPhoneNumber} error={touched.organizationPhoneNumber ? errors.organizationPhoneNumber : undefined} onBlur={() => handleBlur("organizationPhoneNumber")} onChange={(value) =>
+                      setForm(prev => ({
+                        ...prev,
+                        orgPhoneNumber: value
+                      }))} />
+                    <FormField label="Office Room Location" id="officeRoomLocation" placeholder="Room 123" value={form.officeRoomLocation} error={touched.officeRoomLocation ? errors.officeRoomLocation : undefined} onBlur={() => handleBlur("officeRoomLocation")} onChange={(value) =>
+                      setForm(prev => ({
+                        ...prev,
+                        officeRoomLocation: value
+                      }))} />
+                  </div>
                 </div>
-              </div>
-            </form>
-          </Card>
+                <div>
+                  <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground mb-4">
+                    External Emails
+                  </h2>
+                  <label className="text-sm font-medium text-foreground flex gap-3">
+                    <input className="w-5 h-5" type="checkbox" id="subscribe" name="subscribe" value="newsletter" onChange={(e) =>
+                      setForm({
+                        ...form,
+                        allowExternalEmail: e.target.checked
+                      })
+                    } />
+                    Accept registrations from external emails
+                  </label>
+                </div>
+                <hr className="border-border" />
+                <div>
+                  <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground mb-4">
+                    Administrator Information
+                  </h2>
+                  <div className="flex flex-col gap-4">
+                    <FormField label="Administrator first name" id="adminFirstName" placeholder="John" value={form.adminFirstName} error={touched.adminFirstName ? errors.adminFirstName : undefined} onBlur={() => handleBlur("adminFirstName")} onChange={(value) =>
+                      setForm(prev => ({
+                        ...prev,
+                        adminFirstName: value
+                      }))} />
+                    <FormField label="Administrator last name" id="adminLastName" placeholder="Doe" value={form.adminLastName} error={touched.adminLastName ? errors.adminLastName : undefined} onBlur={() => handleBlur("adminLastName")} onChange={(value) =>
+                      setForm(prev => ({
+                        ...prev,
+                        adminLastName: value
+                      }))} />
+                    <FormField label="Administrator email" id="adminEmail" type="email" placeholder="johndoe@exampleorg.com" value={form.adminEmail} error={touched.adminEmail ? errors.adminEmail : undefined} onBlur={() => handleBlur("adminEmail")} onChange={(value) =>
+                      setForm(prev => ({
+                        ...prev,
+                        adminEmail: value
+                      }))} />
+                    <FormField label="Password" id="password" type="password" placeholder="johndoe@exampleorg.com" value={form.password} error={touched.password ? errors.password : undefined} onBlur={() => handleBlur("password")} onChange={(value) =>
+                      setForm(prev => ({
+                        ...prev,
+                        password: value
+                      }))} />
+                    <FormField label="Confirm password" id="confirmPassword" type="password" placeholder="Re-enter password" value={form.confirmPassword} error={touched.confirmPassword ? errors.confirmPassword : undefined} onBlur={() => handleBlur("confirmPassword")} onChange={(value) =>
+                      setForm(prev => ({
+                        ...prev,
+                        confirmPassword: value
+                      }))} />
+                    {submitError && (
+                      <p role="alert" className="text-sm text-red-600">
+                        {submitError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={!isFormValid || isSubmitting}
+                      className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isSubmitting ? "Registering..." : "Sign Up"}
+                    </button>
+                    <p className="text-center text-xs text-muted-foreground">
+                      Already registered?{' '}
+                      <button type="button" onClick={() => navigate('/')} className="text-primary font-medium hover:underline">
+                        Log in here
+                      </button>
+                    </p>
+                  </div>
+                </div>
+              </form>
+            </Card>
+          )}
         </div>
       </main>
       {/* Footer */}

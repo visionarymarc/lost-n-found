@@ -1,8 +1,6 @@
-// Reusable form text field 
-
 import { PatternFormat } from "react-number-format"
 
-function FormField({ label, id, placeholder, value, onChange, required = true, error, onBlur }: {
+export default function PhoneFormField({ label, id, placeholder, value, onChange, required = true, error, onBlur }: {
   label: string
   id: string
   placeholder?: string
@@ -37,5 +35,3 @@ function FormField({ label, id, placeholder, value, onChange, required = true, e
     </div>
   )
 }
-
-export default FormField
