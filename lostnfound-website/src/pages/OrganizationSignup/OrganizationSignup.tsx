@@ -142,7 +142,6 @@ function OrganizationSignup() {
           createdAt: serverTimestamp(),
         }
       );
-
       console.log(
         "Organization registered successfully:",
         organizationRef.id
@@ -218,7 +217,29 @@ function OrganizationSignup() {
           </div>
           {/* Shows loading when user attempts to register organization*/}
           {isSubmitting && submitError.trim().length === 0 && !orgCreated ? (
-            <LoadingStateCard header="Submitting your Registration" body="This will only take a moment"/>
+            <LoadingStateCard header="Submitting your Registration" body="This will only take a moment" />
+          ) : !orgCreated && submitError.trim().length > 0 ? (
+            <Card className="p-8">
+              <div role="status" aria-live="polite" className="min-h-76 flex flex-col items-center justify-center text-center">
+                <div className="relative w-14 h-7 mb-6" aria-hidden="true">
+                  <span className="text-4xl">❌</span>
+                </div>
+                <h2 className="text-2xl font-serif text-primary mb-2">
+                  Registration Failed
+                </h2>
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
+                    {submitError}
+                  </p>
+                  <button className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-white hover:bg-[#152f70] transition-colors"
+                    onClick={() => {
+                      setSubmitError("")
+                    }}>
+                    OK
+                  </button>
+                </div>
+              </div>
+            </Card>
           ) : (
             <Card className="p-8">
               <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
@@ -227,7 +248,6 @@ function OrganizationSignup() {
                     <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground">
                       Organization details
                     </h2>
-
                     <button
                       type="button"
                       onClick={() => navigate('/')}
@@ -238,7 +258,6 @@ function OrganizationSignup() {
                       <span className="text-2xl leading-none">&times;</span>
                     </button>
                   </div>
-
                   <div className="flex flex-col gap-4">
                     <FormField label="Organization name" id="orgName" placeholder="Example Organization" value={form.orgName} error={touched.organizationName ? errors.organizationName : undefined} onBlur={() => handleBlur("organizationName")} onChange={(value) =>
                       setForm(prev => ({
@@ -322,7 +341,7 @@ function OrganizationSignup() {
                     </button>
                     <p className="text-center text-xs text-muted-foreground">
                       Already registered?{' '}
-                      <button type="button" onClick={() => navigate('/')} className="text-primary font-medium hover:underline">
+                      <button type="button" onClick={() => navigate('/login')} className="text-primary font-medium hover:underline">
                         Log in here
                       </button>
                     </p>
