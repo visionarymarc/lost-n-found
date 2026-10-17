@@ -9,6 +9,8 @@ export interface OrgSignupFormData {
   adminEmail: string
   password: string
   confirmPassword: string
+  allowExternalEmail: boolean
+  orgEmailDomain: string
 }
 
 export interface OrgSignupFormValidationResult {
@@ -50,12 +52,16 @@ export const validatePersonName = (name: string): string => {
   return ''
 }
 
-export const validateEmail = (email: string): string => {
+export const validateEmail = (email: string, allowExternalEmail?: boolean, orgEmailDomain?: string): string => {
   if (!email) return 'Email is required'
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
   if (!emailRegex.test(email)) return 'Please enter a valid email address'
+
+  if (orgEmailDomain !== undefined && allowExternalEmail !== undefined && !allowExternalEmail) {
+    if (email.split('@').pop() !== orgEmailDomain) return 'Email does not match organization email domain'
+  }
 
   return ''
 }
@@ -63,7 +69,7 @@ export const validateEmail = (email: string): string => {
 export const validatePassword = (password: string): string => {
   if (!password) return 'Password is required.';
 
-  const passwordRegex = /^(?=.*[A-Z])(?=.*[a-z])(?=.*[!@#$%^&*(),.?":{}|<>]).*$/
+  const passwordRegex = /^(?=.*[A-Z])(?=.*[a-z])(?=.*[\\\/_\-\=!@#~$+%^&*(),;\[\]'.?":{}|<>]).*$/
 
   if (!passwordRegex.test(password)) return 'Password must contain at least one special character, one upper case letter, and one lower case letter'
 
@@ -94,7 +100,7 @@ export const validateOrgSignupForm = (values: OrgSignupFormData): OrgSignupFormV
   const officeRoomError = validateOfficeRoom(values.officeRoomLocation)
   const adminFirstNameError = validatePersonName(values.adminFirstName)
   const adminLastNameError = validatePersonName(values.adminLastName)
-  const adminEmailError = validateEmail(values.adminEmail)
+  const adminEmailError = validateEmail(values.adminEmail, values.allowExternalEmail, values.orgEmailDomain)
   const passwordError = validatePassword(values.password);
   const confirmPasswordError = validateConfirmPassword(values.password, values.confirmPassword)
 

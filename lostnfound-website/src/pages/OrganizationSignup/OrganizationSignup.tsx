@@ -34,7 +34,7 @@ interface RegisterOrganizationResponse {
   success: boolean;
 }
 
-const createOrganization = httpsCallable<RegisterOrganizationData,RegisterOrganizationResponse>(functions, "registerOrganization")
+const createOrganization = httpsCallable<RegisterOrganizationData, RegisterOrganizationResponse>(functions, "registerOrganization")
 
 // US-05 - Register an Organization
 function OrganizationSignup() {
@@ -64,7 +64,9 @@ function OrganizationSignup() {
     adminLastName: form.adminLastName,
     adminEmail: form.adminEmail,
     password: form.password,
-    confirmPassword: form.confirmPassword
+    confirmPassword: form.confirmPassword,
+    allowExternalEmail: form.allowExternalEmail,
+    orgEmailDomain: form.orgEmail.split('@').pop() ?? ''
   }).isValid
 
   // Validates form field when user exits out of them
@@ -83,7 +85,9 @@ function OrganizationSignup() {
       adminLastName: form.adminLastName,
       adminEmail: form.adminEmail,
       password: form.password,
-      confirmPassword: form.confirmPassword
+      confirmPassword: form.confirmPassword,
+      allowExternalEmail: form.allowExternalEmail,
+      orgEmailDomain: form.orgEmail.split('@').pop() ?? ''
     })
 
     setErrors(prev => ({
@@ -113,6 +117,8 @@ function OrganizationSignup() {
       adminEmail: form.adminEmail,
       password: form.password,
       confirmPassword: form.confirmPassword,
+      allowExternalEmail: form.allowExternalEmail,
+      orgEmailDomain: form.orgEmail.split('@').pop() ?? ''
     });
 
     setErrors(validationResult.errors);
@@ -263,11 +269,13 @@ function OrganizationSignup() {
                     External Emails
                   </h2>
                   <label className="text-sm font-medium text-foreground flex gap-3">
-                    <input className="w-5 h-5" type="checkbox" id="subscribe" name="subscribe" value="newsletter" onChange={(e) =>
-                      setForm({
-                        ...form,
-                        allowExternalEmail: e.target.checked
-                      })
+                    <input className="w-5 h-5" type="checkbox" id="subscribe" name="subscribe" value="newsletter" onChange={(e) => {
+                        setForm({
+                          ...form,
+                          allowExternalEmail: e.target.checked
+                        })
+                        handleBlur("adminEmail")
+                      }
                     } />
                     Accept registrations from external emails
                   </label>
@@ -308,7 +316,6 @@ function OrganizationSignup() {
                         {submitError}
                       </p>
                     )}
-
                     <button
                       type="submit"
                       disabled={!isFormValid || isSubmitting}
