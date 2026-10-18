@@ -1,49 +1,122 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
-import { auth, db } from "../../firebase/config";
+import { auth, db, functions } from "../../firebase/config";
 import { useNavigate } from "react-router-dom"
 import LoginNavbar from "../../components/LoginNavbar.tsx";
 import Card from "../../components/Card.tsx";
 import FormField from "../../components/FormField.tsx";
 import Footer from "../../components/Footer.tsx";
+import { FunctionsError, httpsCallable } from "firebase/functions";
+import { validateUserSignupForm, type UserSignupFormData, type UserSignupFormValidationResult } from "../../utils/formValidation.ts";
+
+export interface UserSignupData {
+  userFirstName: string
+  userLastName: string
+  userEmail: string
+  userPassword: string
+}
+
+interface UserSignupResponse {
+  success: boolean;
+}
+
+const registerUser = httpsCallable<UserSignupData, UserSignupResponse>(functions, "registerOrganization")
 
 export default function UserSignup() {
-  const [form, setForm] = useState({
-    email: '', password: '', firstName: '', lastName: '', confirm: ''
-  })
-  const [err, setError] = useState('')
-  const [success, setSuccess] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState("")
+  const [userCreated, setUserCreated] = useState(false)
   const navigate = useNavigate();
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (form.password !== form.confirm) { setError('Passwords do not match.'); return }
-    setError('')
-    setSuccess('')
-    try {
-      const userCredential = await createUserWithEmailAndPassword(
-        auth,
-        form.email,
-        form.password,
-      );
-      const user = userCredential.user;
-      await setDoc(doc(db, "users", user.uid), {
-        creation_date: serverTimestamp(),
-        email: form.email,
-        first_name: form.firstName,
-        last_name: form.lastName,
-        profile_picture: "Default picture URL",
-        restricted: false
-      });
-      setSuccess("Account created successfully!");
-      setTimeout(() => {
-        navigate("/loggedin");
-      }, 2000);
+  const [form, setForm] = useState({
+    userFirstName: '', userLastName: '', userEmail: '', password: '', confirmPassword: ''
+  })
 
+  const [errors, setErrors] = useState<
+    UserSignupFormValidationResult["errors"]
+  >({})
+
+  const [touched, setTouched] = useState<
+    Partial<Record<keyof UserSignupFormData, boolean>>
+  >({})
+
+  const isFormValid = validateUserSignupForm({
+    userFirstName: form.userFirstName,
+    userLastName: form.userLastName,
+    userEmail: form.userEmail,
+    password: form.password,
+    confirmPassword: form.confirmPassword
+  }).isValid
+
+  function handleBlur(field: keyof UserSignupFormData) {
+    setTouched(prev => ({
+      ...prev,
+      [field]: true
+    }))
+
+    const validationResult = validateUserSignupForm({
+      userFirstName: form.userFirstName,
+      userLastName: form.userLastName,
+      userEmail: form.userEmail,
+      password: form.password,
+      confirmPassword: form.confirmPassword
+    })
+
+    setErrors(prev => ({
+      ...prev,
+      [field]: validationResult.errors[field]
+    }))
+  }
+
+  // This gets executed when user submits the form, it will call a backend function to register user
+  async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    // Clear previous submission errors.
+    setSubmitError("");
+
+    // Prevent duplicate submissions.
+    if (isSubmitting) return;
+
+    // Validate all form fields before contacting Firebase
+    const validationResult = validateUserSignupForm({
+      userFirstName: form.userFirstName,
+      userLastName: form.userLastName,
+      userEmail: form.userEmail,
+      password: form.password,
+      confirmPassword: form.confirmPassword
+    })
+
+    setErrors(validationResult.errors);
+
+    if (!validationResult.isValid) {
+      return
+    }
+
+    setIsSubmitting(true)
+
+    try {
+      const result = await registerUser({
+        userFirstName: form.userFirstName.trim(),
+        userLastName: form.userLastName.trim(),
+        userEmail: form.userEmail.trim(),
+        userPassword: form.password.trim(),
+      })
+
+      if (result.data && result.data.success === true) {
+        setIsSubmitting(false)
+        setUserCreated(true)
+      }
     } catch (error) {
-      setError("Failed to create account. Please try again.");
-      console.log(error)
+      if (error instanceof FunctionsError) {
+        setIsSubmitting(false)
+        setSubmitError(error.message)
+      }
+      else {
+        setIsSubmitting(false)
+        setSubmitError("An unexpected error occurred")
+      }
     }
   }
 
@@ -63,48 +136,56 @@ export default function UserSignup() {
           </div>
           <Card className="p-8">
             <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-              <div className="grid grid-cols-2 gap-4">
-                <FormField label="First name" id="fn" placeholder="Jane" value={form.firstName} onChange={(value) =>
-                  setForm(prev => ({
-                    ...prev,
-                    firstName: value
-                  }))} />
-                <FormField label="Last name" id="ln" placeholder="Smith" value={form.lastName} onChange={(value) =>
-                  setForm(prev => ({
-                    ...prev,
-                    lastName: value
-                  }))} />
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground">
+                    User Information
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/')}
+                    aria-label="Return to landing page"
+                    title="Return to landing page"
+                    className="flex items-center justify-center w-8 h-8 rounded-full text-muted-foreground hover:bg-secondary hover:text-primary transition-colors"
+                  >
+                    <span className="text-2xl leading-none -translate-y-px">
+                      &times;
+                    </span>
+                  </button>
+                </div>
+                <div className="flex flex-col gap-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField label="First name" id="userFirstName" placeholder="Jane" value={form.userFirstName} error={touched.userFirstName ? errors.userFirstName : undefined} onBlur={() => handleBlur("userFirstName")} onChange={(value) =>
+                      setForm(prev => ({
+                        ...prev,
+                        userFirstName: value
+                      }))} />
+                    <FormField label="Last name" id="userLastName" placeholder="Smith" value={form.userLastName} error={touched.userLastName ? errors.userLastName : undefined} onBlur={() => handleBlur("userLastName")} onChange={(value) =>
+                      setForm(prev => ({
+                        ...prev,
+                        userLastName: value
+                      }))} />
+                  </div>
+                  <FormField label="Email address" id="userEmail" type="email" placeholder="jane@university.edu" value={form.userEmail} error={touched.userEmail ? errors.userEmail : undefined} onBlur={() => handleBlur("userEmail")} onChange={(value) =>
+                    setForm(prev => ({
+                      ...prev,
+                      userEmail: value
+                    }))} />
+                  <FormField label="Password" id="password" type="password" placeholder="At least 6 characters" value={form.password} error={touched.password ? errors.password : undefined} onBlur={() => handleBlur("password")} onChange={(value) =>
+                    setForm(prev => ({
+                      ...prev,
+                      password: value
+                    }))} />
+                  <FormField label="Confirm password" id="confirmPassword" type="password" placeholder="Re-enter password" value={form.confirmPassword} error={touched.confirmPassword ? errors.confirmPassword : undefined} onBlur={() => handleBlur("confirmPassword")} onChange={(value) =>
+                    setForm(prev => ({
+                      ...prev,
+                      confirmPassword: value
+                    }))} />
+                </div>
               </div>
-              <FormField label="Email address" id="email" type="email" placeholder="jane@university.edu" value={form.email} onChange={(value) =>
-                setForm(prev => ({
-                  ...prev,
-                  email: value
-                }))} />
-              <FormField label="Password" id="pw" type="password" placeholder="At least 8 characters" value={form.password} onChange={(value) =>
-                setForm(prev => ({
-                  ...prev,
-                  password: value
-                }))} />
-              <FormField label="Confirm password" id="cpw" type="password" placeholder="Re-enter password" value={form.confirm} onChange={(value) =>
-                setForm(prev => ({
-                  ...prev,
-                  confirm: value
-                }))} />
-              {/*<SelectField label="Organization" id="org" value={form.org} onChange={set('org')} options={ORGS} />*/}
-
-              {err && (
-                <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-(--radius-sm) px-3 py-2">
-                  {err}
-                </p>
-              )}
-
-              {success && (
-                <p className="text-xs text-green-600 bg-red-50 border border-red-100 rounded-(--radius-sm) px-3 py-2">
-                  {success}
-                </p>
-              )}
-
-              <button className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md disabled:opacity-50 cursor-pointer">
+              <button
+                disabled={!isFormValid || isSubmitting}
+                className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
                 Create Account
               </button>
             </form>

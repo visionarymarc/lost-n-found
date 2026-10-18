@@ -18,20 +18,20 @@ import PhoneFormField from "../../components/PhoneFormField";
 import LoadingStateCard from "../../components/LoadingStateCard";
 import { FunctionsError, httpsCallable } from "firebase/functions";
 
-export interface RegisterOrganizationData {
-  organizationName: string;
-  organizationEmail: string;
-  organizationPhoneNumber: string;
-  officeRoomLocation: string;
-  allowExternalEmail: boolean;
-  adminFirstName: string;
-  adminLastName: string;
-  adminEmail: string;
-  adminPassword: string;
+interface RegisterOrganizationData {
+  organizationName: string
+  organizationEmail: string
+  organizationPhoneNumber: string
+  officeRoomLocation: string
+  allowExternalEmail: boolean
+  adminFirstName: string
+  adminLastName: string
+  adminEmail: string
+  adminPassword: string
 }
 
 interface RegisterOrganizationResponse {
-  success: boolean;
+  success: boolean
 }
 
 const createOrganization = httpsCallable<RegisterOrganizationData, RegisterOrganizationResponse>(functions, "registerOrganization")
@@ -106,7 +106,7 @@ function OrganizationSignup() {
     // Prevent duplicate submissions.
     if (isSubmitting) return;
 
-    // Validate all form fields before contacting Firebase.
+    // Validate all form fields before contacting Firebase
     const validationResult = validateOrgSignupForm({
       organizationName: form.orgName,
       organizationEmail: form.orgEmail,
@@ -119,15 +119,15 @@ function OrganizationSignup() {
       confirmPassword: form.confirmPassword,
       allowExternalEmail: form.allowExternalEmail,
       orgEmailDomain: form.orgEmail.split('@').pop() ?? ''
-    });
+    })
 
     setErrors(validationResult.errors);
 
     if (!validationResult.isValid) {
-      return;
+      return
     }
 
-    setIsSubmitting(true);
+    setIsSubmitting(true)
 
     try {
       const result = await createOrganization({
@@ -146,12 +146,10 @@ function OrganizationSignup() {
         setIsSubmitting(false)
         setOrgCreated(true)
       }
-
     } catch (error) {
       if (error instanceof FunctionsError) {
         setIsSubmitting(false)
         setSubmitError(error.message)
-        console.log(error.message)
       }
       else {
         setIsSubmitting(false)
@@ -238,7 +236,9 @@ function OrganizationSignup() {
                       title="Return to landing page"
                       className="flex items-center justify-center w-8 h-8 rounded-full text-muted-foreground hover:bg-secondary hover:text-primary transition-colors"
                     >
-                      <span className="text-2xl leading-none">&times;</span>
+                      <span className="text-2xl leading-none -translate-y-px">
+                        &times;
+                      </span>
                     </button>
                   </div>
                   <div className="flex flex-col gap-4">
@@ -270,12 +270,12 @@ function OrganizationSignup() {
                   </h2>
                   <label className="text-sm font-medium text-foreground flex gap-3">
                     <input className="w-5 h-5" type="checkbox" id="subscribe" name="subscribe" value="newsletter" onChange={(e) => {
-                        setForm({
-                          ...form,
-                          allowExternalEmail: e.target.checked
-                        })
-                        handleBlur("adminEmail")
-                      }
+                      setForm({
+                        ...form,
+                        allowExternalEmail: e.target.checked
+                      })
+                      handleBlur("adminEmail")
+                    }
                     } />
                     Accept registrations from external emails
                   </label>
@@ -301,7 +301,7 @@ function OrganizationSignup() {
                         ...prev,
                         adminEmail: value
                       }))} />
-                    <FormField label="Password" id="password" type="password" placeholder="" value={form.password} error={touched.password ? errors.password : undefined} onBlur={() => handleBlur("password")} onChange={(value) =>
+                    <FormField label="Password" id="password" type="password" placeholder="At least 6 characters" value={form.password} error={touched.password ? errors.password : undefined} onBlur={() => handleBlur("password")} onChange={(value) =>
                       setForm(prev => ({
                         ...prev,
                         password: value
@@ -319,13 +319,13 @@ function OrganizationSignup() {
                     <button
                       type="submit"
                       disabled={!isFormValid || isSubmitting}
-                      className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                     >
                       {isSubmitting ? "Registering..." : "Sign Up"}
                     </button>
                     <p className="text-center text-xs text-muted-foreground">
                       Already registered?{' '}
-                      <button type="button" onClick={() => navigate('/login')} className="text-primary font-medium hover:underline">
+                      <button type="button" onClick={() => navigate('/login')} className="text-primary font-medium hover:underline cursor-pointer">
                         Log in here
                       </button>
                     </p>

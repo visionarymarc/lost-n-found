@@ -18,6 +18,19 @@ export interface OrgSignupFormValidationResult {
   isValid: boolean
 }
 
+export interface UserSignupFormData {
+  userFirstName: string
+  userLastName: string
+  userEmail: string
+  password: string
+  confirmPassword: string
+}
+
+export interface UserSignupFormValidationResult {
+  errors: Partial<Record<keyof UserSignupFormData, string>>;
+  isValid: boolean
+}
+
 export const validateOrgName = (name: string): string => {
   if (!name) return 'Name is required'
 
@@ -101,7 +114,7 @@ export const validateOrgSignupForm = (values: OrgSignupFormData): OrgSignupFormV
   const adminFirstNameError = validatePersonName(values.adminFirstName)
   const adminLastNameError = validatePersonName(values.adminLastName)
   const adminEmailError = validateEmail(values.adminEmail, values.allowExternalEmail, values.orgEmailDomain)
-  const passwordError = validatePassword(values.password);
+  const passwordError = validatePassword(values.password)
   const confirmPasswordError = validateConfirmPassword(values.password, values.confirmPassword)
 
   if (orgNameError) errors.organizationName = orgNameError
@@ -111,6 +124,28 @@ export const validateOrgSignupForm = (values: OrgSignupFormData): OrgSignupFormV
   if (adminFirstNameError) errors.adminFirstName = adminFirstNameError
   if (adminLastNameError) errors.adminLastName = adminLastNameError
   if (adminEmailError) errors.adminEmail = adminEmailError
+  if (passwordError) errors.password = passwordError
+  if (confirmPasswordError) errors.confirmPassword = confirmPasswordError
+
+  return {
+    errors,
+    isValid: Object.keys(errors).length === 0,
+  }
+}
+
+// Function that calls validation functions
+export const validateUserSignupForm = (values: UserSignupFormData): UserSignupFormValidationResult => {
+  const errors: Partial<Record<keyof UserSignupFormData, string>> = {}
+  
+  const userFirstNameError = validatePersonName(values.userFirstName)
+  const userLastNameError = validatePersonName(values.userLastName)
+  const userEmailError = validateEmail(values.userEmail)
+  const passwordError = validatePassword(values.password)
+  const confirmPasswordError = validateConfirmPassword(values.password, values.confirmPassword)
+
+  if (userFirstNameError) errors.userFirstName = userFirstNameError
+  if (userLastNameError) errors.userLastName = userFirstNameError
+  if (userEmailError) errors.userEmail = userEmailError
   if (passwordError) errors.password = passwordError
   if (confirmPasswordError) errors.confirmPassword = confirmPasswordError
 

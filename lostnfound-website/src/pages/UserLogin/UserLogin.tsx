@@ -37,7 +37,7 @@ export default function UserLogin() {
             <h1 className="text-3xl font-serif text-primary mb-2">Welcome Back</h1>
             <p className="text-sm text-muted-foreground">
               Don't have an account?{' '}
-              <button onClick={() => navigate('/signup')} className="text-primary font-medium hover:underline">
+              <button onClick={() => navigate('/signup')} className="text-primary font-medium hover:underline cursor-pointer">
                 Sign up
               </button>
             </p>
