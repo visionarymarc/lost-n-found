@@ -286,16 +286,18 @@ function OrganizationSignup() {
                     Administrator Information
                   </h2>
                   <div className="flex flex-col gap-4">
-                    <FormField label="Administrator first name" id="adminFirstName" placeholder="John" value={form.adminFirstName} error={touched.adminFirstName ? errors.adminFirstName : undefined} onBlur={() => handleBlur("adminFirstName")} onChange={(value) =>
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField label="First name" id="adminFirstName" placeholder="John" value={form.adminFirstName} error={touched.adminFirstName ? errors.adminFirstName : undefined} onBlur={() => handleBlur("adminFirstName")} onChange={(value) =>
                       setForm(prev => ({
                         ...prev,
                         adminFirstName: value
                       }))} />
-                    <FormField label="Administrator last name" id="adminLastName" placeholder="Doe" value={form.adminLastName} error={touched.adminLastName ? errors.adminLastName : undefined} onBlur={() => handleBlur("adminLastName")} onChange={(value) =>
+                    <FormField label="Last name" id="adminLastName" placeholder="Doe" value={form.adminLastName} error={touched.adminLastName ? errors.adminLastName : undefined} onBlur={() => handleBlur("adminLastName")} onChange={(value) =>
                       setForm(prev => ({
                         ...prev,
                         adminLastName: value
                       }))} />
+                    </div>
                     <FormField label="Administrator email" id="adminEmail" type="email" placeholder="johndoe@exampleorg.com" value={form.adminEmail} error={touched.adminEmail ? errors.adminEmail : undefined} onBlur={() => handleBlur("adminEmail")} onChange={(value) =>
                       setForm(prev => ({
                         ...prev,
