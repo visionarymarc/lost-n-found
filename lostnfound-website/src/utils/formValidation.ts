@@ -1,4 +1,4 @@
-// Functions that validate form field values
+// For organization signup page
 export interface OrgSignupFormData {
   organizationName: string
   organizationEmail: string
@@ -13,11 +13,13 @@ export interface OrgSignupFormData {
   orgEmailDomain: string
 }
 
+// For organization signup page
 export interface OrgSignupFormValidationResult {
   errors: Partial<Record<keyof OrgSignupFormData, string>>;
   isValid: boolean
 }
 
+// For user signup page
 export interface UserSignupFormData {
   userFirstName: string
   userLastName: string
@@ -26,8 +28,21 @@ export interface UserSignupFormData {
   confirmPassword: string
 }
 
+// For user signup page
 export interface UserSignupFormValidationResult {
   errors: Partial<Record<keyof UserSignupFormData, string>>;
+  isValid: boolean
+}
+
+// For user login page
+export interface UserLoginFormData {
+  userEmail: string
+  password: string
+}
+
+// For user login page
+export interface UserLoginFormValidationResult {
+  errors: Partial<Record<keyof UserLoginFormData, string>>;
   isValid: boolean
 }
 
@@ -79,14 +94,17 @@ export const validateEmail = (email: string, allowExternalEmail?: boolean, orgEm
   return ''
 }
 
-export const validatePassword = (password: string): string => {
-  if (!password) return 'Password is required.';
+export const validatePassword = (password: string, onLoginPage?: boolean): string => {
+  if (!password) return 'Password is required.'
+
+  if (onLoginPage !== undefined) return ''
 
   const passwordRegex = /^(?=.*[A-Z])(?=.*[a-z])(?=.*[\\\/_\-\=!@#~$+%^&*(),;\[\]'.?":{}|<>]).*$/
 
   if (!passwordRegex.test(password)) return 'Password must contain at least one special character, one upper case letter, and one lower case letter'
 
-  if (password.length < 6) return 'Password must be at least 6 characters.';
+  if (password.length < 6) return 'Password must be at least 6 characters.'
+  
   return '';
 }
 
@@ -103,7 +121,7 @@ export const validateConfirmPassword = (
   return ''
 }
 
-// Function that calls validation functions
+// Function that calls validation functions (org signup page)
 export const validateOrgSignupForm = (values: OrgSignupFormData): OrgSignupFormValidationResult => {
   const errors: Partial<Record<keyof OrgSignupFormData, string>> = {}
 
@@ -133,7 +151,7 @@ export const validateOrgSignupForm = (values: OrgSignupFormData): OrgSignupFormV
   }
 }
 
-// Function that calls validation functions
+// Function that calls validation functions (user signup page)
 export const validateUserSignupForm = (values: UserSignupFormData): UserSignupFormValidationResult => {
   const errors: Partial<Record<keyof UserSignupFormData, string>> = {}
   
@@ -148,6 +166,22 @@ export const validateUserSignupForm = (values: UserSignupFormData): UserSignupFo
   if (userEmailError) errors.userEmail = userEmailError
   if (passwordError) errors.password = passwordError
   if (confirmPasswordError) errors.confirmPassword = confirmPasswordError
+
+  return {
+    errors,
+    isValid: Object.keys(errors).length === 0,
+  }
+}
+
+// Function that calls validation functions (login page)
+export const validateUserLoginForm = (values: UserLoginFormData): UserLoginFormValidationResult => {
+  const errors: Partial<Record<keyof UserLoginFormData, string>> = {}
+  
+  const userEmailError = validateEmail(values.userEmail)
+  const passwordError = validatePassword(values.password, true)
+
+  if (userEmailError) errors.userEmail = userEmailError
+  if (passwordError) errors.password = passwordError
 
   return {
     errors,

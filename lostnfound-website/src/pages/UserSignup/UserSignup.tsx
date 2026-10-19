@@ -73,10 +73,10 @@ export default function UserSignup() {
     e.preventDefault();
 
     // Clear previous submission errors.
-    setSubmitError("");
+    setSubmitError("")
 
     // Prevent duplicate submissions.
-    if (isSubmitting) return;
+    if (isSubmitting) return
 
     // Validate all form fields before contacting Firebase
     const validationResult = validateUserSignupForm({
