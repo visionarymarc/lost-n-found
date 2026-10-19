@@ -99,7 +99,7 @@ export const validatePassword = (password: string, onLoginPage?: boolean): strin
 
   if (onLoginPage !== undefined) return ''
 
-  const passwordRegex = /^(?=.*[A-Z])(?=.*[a-z])(?=.*[\\\/_\-\=!@#~$+%^&*(),;\[\]'.?":{}|<>]).*$/
+  const passwordRegex = /^(?=.*[A-Z])(?=.*[a-z])(?=.*[\\/_\-=!@#~$+%^&*(),;[\]'.?":{}|<>]).*$/
 
   if (!passwordRegex.test(password)) return 'Password must contain at least one special character, one upper case letter, and one lower case letter'
 
