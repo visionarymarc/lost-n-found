@@ -82,8 +82,9 @@ export default function SubmitReport() {
         category: form.category as ItemCategory, location: form.location, occurredAt,
       }, postId.current)
       setChecked(true)
-    } catch {
+    } catch (error){
       setError('The post could not be confirmed. Check your connection and organization access, then retry. If it already appears in your organization, do not submit again.')
+      console.error('Error creating post:', error)
     } finally {
       inFlight.current = false
       setSubmitting(false)
