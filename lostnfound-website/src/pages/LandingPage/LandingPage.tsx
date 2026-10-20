@@ -26,11 +26,11 @@ function LandingPage() {
           campus communities.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <button className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md"
+          <button className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md cursor-pointer"
                   onClick={() => navigate("/signup")}>
             Sign Up
           </button>
-          <button className="px-8 py-3 rounded-(--radius) bg-white text-primary font-semibold text-sm border border-border hover:border-primary transition-colors"
+          <button className="px-8 py-3 rounded-(--radius) bg-white text-primary font-semibold text-sm border border-border hover:border-primary transition-colors cursor-pointer"
                   onClick={() => navigate("/login")}>
             Log In
           </button>
@@ -59,7 +59,7 @@ function LandingPage() {
             Authorized administrators can register their organization and
             get their portal up and running today.
           </p>
-          <button onClick={() => navigate('/org-signup')} className="px-8 py-3 rounded-(--radius) bg-accent text-white font-semibold text-sm hover:bg-[#b07a20] transition-colors shadow-md">
+          <button onClick={() => navigate('/org-signup')} className="px-8 py-3 rounded-(--radius) bg-accent text-white font-semibold text-sm hover:bg-[#b07a20] transition-colors shadow-md cursor-pointer">
             Register Your Organization
           </button>
         </div>

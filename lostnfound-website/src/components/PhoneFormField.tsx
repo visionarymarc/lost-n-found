@@ -1,0 +1,37 @@
+import { PatternFormat } from "react-number-format"
+
+export default function PhoneFormField({ label, id, placeholder, value, onChange, required = true, error, onBlur }: {
+  label: string
+  id: string
+  placeholder?: string
+  value: string
+  onChange: (v: string) => void
+  required?: boolean
+  error?: string
+  onBlur?: () => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-foreground">
+        {label}
+      </label>
+      <PatternFormat
+        id={id}
+        type="tel"
+        format="(###) ###-####"
+        mask="X"
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+        required={required}
+        className="h-11 px-4 rounded-(--radius) border border-border bg-white text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-shadow"
+      />
+      {error && (
+        <p className="text-sm text-red-600 mt-1">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
