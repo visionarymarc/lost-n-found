@@ -16,12 +16,12 @@ export default function UserLogin() {
         e.preventDefault()
         if (!email || !password) { setError('Please enter your email and password.'); return }
         try {
-            const userCredential = await signInWithEmailAndPassword(
+            await signInWithEmailAndPassword(
                 auth,
                 email,
                 password
             );
-            console.log("Logged in:", userCredential.user)
+            console.log("Logged in:")
             navigate("/loggedin")
         } catch (error) {
             console.error("Login failed:", error)
