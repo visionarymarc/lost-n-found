@@ -9,6 +9,7 @@ import OrganizationInfo from './pages/OrganizationInfo/OrganizationInfo'
 import { useAuth } from "./context/auth";
 import {DirectMessageSidebar} from "./components/DirectMessageSideBar.tsx";
 
+import SubmitReport from './pages/SubmitReport/SubmitReport'
 
 function App() {
     const {user, loading} = useAuth()
@@ -23,6 +24,7 @@ function App() {
                   <Route path="/login" element={<UserLogin />} />
                   <Route path="/loggedin" element={<LoggedIn />} />
                   <Route path="/info" element={<OrganizationInfo />} />
+                  <Route path="/report/new" element={<SubmitReport />} />
               </Routes>
           </BrowserRouter>
           {!loading && user && <DirectMessageSidebar />}

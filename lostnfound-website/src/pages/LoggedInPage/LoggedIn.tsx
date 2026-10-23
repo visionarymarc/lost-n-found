@@ -112,6 +112,10 @@ export default function LoggedIn() {
             <p className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-widest text-primary uppercase"><span className="size-1.5 rounded-full bg-accent" /> Your community, connected</p>
             <h2 className="break-words text-3xl leading-tight text-primary">Welcome back, {firstName}.</h2>
             <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">Looking for something? Or found something that belongs to someone else? You're in the right place.</p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Link to="/report/new?type=lost" className="rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">I lost something</Link>
+              <Link to="/report/new?type=found" className="rounded-lg border border-primary bg-white px-5 py-3 text-sm font-semibold text-primary hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">I found something</Link>
+            </div>
           </section>
 
           <CommunityFeed />
