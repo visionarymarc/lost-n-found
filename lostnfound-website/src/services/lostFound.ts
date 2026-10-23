@@ -117,7 +117,25 @@ export function createLostFoundService(db: Firestore, userId: string) {
   const claimRef = (orgId: string, itemId: string, claimantId: string) =>
     doc(itemRef(orgId, itemId), 'claims', id(claimantId))
 
+  async function getMyOrganizations(): Promise<Organization[]> {
+    const memberships = await getDocs(query(
+      collectionGroup(db, 'organization_members'), where('user_id', '==', userId)
+    ))
+    const organizations = await Promise.all(memberships.docs
+      .filter(member => member.data().active === true && member.data().banned !== true
+        && member.id === userId && member.ref.parent.parent?.parent.path === 'organizations')
+      .map(async member => {
+        const snapshot = await getDoc(member.ref.parent.parent!)
+        const name = snapshot.data()?.organization_name
+        return snapshot.exists() && typeof name === 'string' && name.trim()
+          ? { ...snapshot.data(), id: snapshot.id } as Organization : null
+      }))
+    return organizations.filter((org): org is Organization => org !== null)
+      .sort((a, b) => a.organization_name.localeCompare(b.organization_name))
+  }
+
   return {
+    getMyOrganizations,
     async getOrganization(orgId: string): Promise<Organization | null> {
       const snapshot = await getDoc(orgRef(orgId))
 
