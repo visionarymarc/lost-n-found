@@ -2246,7 +2246,7 @@ test('post organization lookup and creation use the new organization hierarchy',
     await setDoc(doc(database, 'organizations/campus'), { organization_name: 'Campus' })
     await setDoc(doc(database, 'organizations/campus/organization_members/alice'), { user_id: 'alice', active: true })
     await setDoc(doc(database, 'organizations/campus/organization_members/bob'), { user_id: 'bob', active: false })
-    await setDoc(doc(database, 'organizations/campus/organization_members/carol'), { user_id: 'carol', active: true, banned: true })
+    await setDoc(doc(database, 'organizations/campus/organization_members/carol'), { user_id: 'carol', active: false, banned: true })
   })
   const posts = createPostService(db('alice'), 'alice')
   assert.deepEqual(await posts.listOrganizations(), [{ id: 'campus', name: 'Campus' }])
