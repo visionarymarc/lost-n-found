@@ -4,6 +4,7 @@ import type { usePostFeed } from '../hooks/usePostFeed'
 import Icon from './Icon'
 import PostCard from './PostCard'
 import FeedbackState from './FeedbackState'
+import { AnimatePresence, motion } from 'motion/react'
 
 export default function PostCollection({
   feed,
@@ -221,15 +222,17 @@ export default function PostCollection({
           )}
         </FeedbackState>
       ) : (
-        <div className="grid items-start gap-5 sm:grid-cols-2">
-          {posts.map((post) => (
-            <PostCard
-              key={`${post.organizationId}/${post.id}`}
-              post={post}
-              onUpdate={feed.updatePost}
-            />
-          ))}
-        </div>
+        <motion.div layout className="grid items-start gap-5 sm:grid-cols-2">
+          <AnimatePresence initial={false}>
+            {posts.map((post) => (
+              <PostCard
+                key={`${post.organizationId}/${post.id}`}
+                post={post}
+                onUpdate={feed.updatePost}
+              />
+            ))}
+          </AnimatePresence>
+        </motion.div>
       )}
       {feed.error && feed.posts.length > 0 && (
         <p role="alert" className="notice-error mt-5">

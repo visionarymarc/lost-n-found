@@ -12,6 +12,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   query,
   where,
   serverTimestamp,
@@ -2306,8 +2307,13 @@ test('profiles persist privately, share only a name/photo, and cannot grant priv
   await assertFails(createProfileService(db('bob'), 'alice').saveProfile({ ...emptyProfile, displayName: 'Forged identity' }))
   await assertFails(getDocs(collection(db('alice'), 'profiles')))
   await assertFails(getDocs(collection(db('alice'), 'public_profiles')))
+  const directory = await getDocs(query(collection(db('alice'), 'public_profiles'), limit(100)))
+  assert.equal(directory.docs[0].data().displayName, 'Alice Demo')
+  assert.deepEqual(Object.keys(directory.docs[0].data()).sort(), ['displayName', 'photoURL', 'updatedAt'])
+  await assertFails(getDocs(query(collection(db('alice'), 'public_profiles'), limit(101))))
   const anonymous = env.unauthenticatedContext().firestore() as unknown as Firestore
   await assertFails(getDoc(doc(anonymous, 'public_profiles/alice')))
+  await assertFails(getDocs(query(collection(anonymous, 'public_profiles'), limit(100))))
   await assertFails(getDoc(doc(anonymous, 'profiles/alice')))
   await assertFails(setDoc(doc(db('alice'), 'users/alice'), { role: 'ADMIN' }))
   const valid = { ...emptyProfile, displayName: 'Alice', updatedAt: serverTimestamp() }
@@ -2319,6 +2325,50 @@ test('profiles persist privately, share only a name/photo, and cannot grant priv
   await alice.saveProfile({ ...emptyProfile, displayName: 'Alice', photoURL: '' })
   assert.equal((await alice.getProfile())?.photoURL, '')
   assert.equal((await getDoc(doc(db('bob'), 'public_profiles/alice'))).data()?.photoURL, '')
+})
+
+test('search includes older posts and paginated public names while respecting organization access', async () => {
+  const { loadSearchData, filterSearchResults } = await import('../lostnfound-website/src/services/search.ts')
+  await env.withSecurityRulesDisabled(async (context) => {
+    const database = context.firestore() as unknown as Firestore
+    const batch = writeBatch(database)
+    for (let i = 0; i < 102; i++) {
+      batch.set(doc(database, 'public_profiles', `person-${String(i).padStart(3, '0')}`), {
+        displayName: i === 101 ? 'Zoë Explorer' : `Member ${i}`, photoURL: '', updatedAt: Timestamp.now(),
+      })
+    }
+    for (const org of ['campus', 'other-campus']) {
+      for (let i = 0; i < 26; i++) {
+        batch.set(doc(database, 'organizations', org, 'posts', `post-${i}`), {
+          author_id: i === 25 ? 'person-101' : 'alice', creation_date: Timestamp.fromMillis(Date.now() - i * 1000),
+          resolved: false, post_title: i === 25 ? 'Vintage headphones' : 'Backpack', post_body: 'Left by the study desks.',
+          item_category: 'electronics', item_type: 'found', item_location: 'Library', occurred_at: Timestamp.now(),
+        })
+      }
+    }
+    await batch.commit()
+  })
+  const result = await loadSearchData(db('alice'), 'alice')
+  assert.equal(result.users.length, 102)
+  assert.equal(result.posts.length, 26)
+  assert.deepEqual(result.organizations.map((org) => org.id), ['campus'])
+  assert.ok(result.posts.every((post) => post.organizationId === 'campus'))
+  assert.deepEqual(Object.keys(result.users[0]).sort(), ['displayName', 'id', 'photoURL'])
+  assert.equal(filterSearchResults(result, '  ZOE  explorer ').users[0]?.id, 'person-101')
+  assert.equal(filterSearchResults(result, 'HEADPHONES library').posts[0]?.id, 'post-25')
+  assert.equal(filterSearchResults(result, 'CAMPUS').organizations.length, 1)
+  assert.equal(filterSearchResults(result, 'not present anywhere').posts.length, 0)
+  const shared = filterSearchResults(result, '', 'person-101')
+  assert.equal(shared.posts.length, 1)
+  assert.equal(shared.users.length, 0)
+  assert.equal(shared.organizations.length, 0)
+  const emptyMember = await loadSearchData(db('new-user'), 'new-user')
+  assert.equal(emptyMember.posts.length, 0)
+  assert.equal(emptyMember.organizations.length, 0)
+  assert.equal(emptyMember.users.length, 102)
+  const controller = new AbortController()
+  controller.abort()
+  await assert.rejects(loadSearchData(db('alice'), 'alice', controller.signal), { name: 'AbortError' })
 })
 
 test('post history filters by owner, paginates, counts, and only authors can resolve', async () => {

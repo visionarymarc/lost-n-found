@@ -210,7 +210,7 @@ function OrganizationSignup() {
                     {submitError}
                   </p>
                   <button
-                    className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-white hover:bg-[#152f70] transition-colors"
+                    className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-primary-foreground hover:bg-(--primary-hover) transition-colors"
                     onClick={() => {
                       setSubmitError('')
                     }}
@@ -238,7 +238,7 @@ function OrganizationSignup() {
                     <strong>{form.orgName}</strong> was successfully registered.
                   </p>
                   <button
-                    className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-white hover:bg-[#152f70] transition-colors"
+                    className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-primary-foreground hover:bg-(--primary-hover) transition-colors"
                     onClick={() => {
                       setOrgCreated(false)
                       navigate('/login')
@@ -472,7 +472,7 @@ function OrganizationSignup() {
                     <button
                       type="submit"
                       disabled={!isFormValid || isSubmitting}
-                      className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                      className="px-8 py-3 rounded-(--radius) bg-primary text-primary-foreground font-semibold text-sm hover:bg-(--primary-hover) transition-colors shadow-md disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                     >
                       {isSubmitting ? 'Registering...' : 'Sign Up'}
                     </button>

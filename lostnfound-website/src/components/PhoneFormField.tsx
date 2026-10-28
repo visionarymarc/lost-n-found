@@ -25,7 +25,7 @@ export default function PhoneFormField({ label, id, placeholder, value, onChange
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
         required={required}
-        className="h-11 px-4 rounded-(--radius) border border-border bg-white text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-shadow"
+        className="h-11 px-4 rounded-(--radius) border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-shadow"
       />
       {error && (
         <p className="text-sm text-red-600 mt-1">

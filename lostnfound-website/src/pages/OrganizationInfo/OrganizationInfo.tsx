@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { db } from '../../firebase/config'
 import { useAuth } from '../../context/auth'
 import {
@@ -12,6 +12,8 @@ import Icon from '../../components/Icon'
 
 export default function Community() {
   const { user } = useAuth()
+  const [params] = useSearchParams()
+  const selectedId = params.get('organization')
   const [organizations, setOrganizations] = useState<Organization[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -86,9 +88,13 @@ export default function Community() {
             Register an organization
           </Link>
         </FeedbackState>
+      ) : selectedId && !organizations.some((org) => org.id === selectedId) ? (
+        <FeedbackState title="This organization isn't available" description="You can view organizations where you have an active membership." icon="building">
+          <Link to="/info" className="button-primary">View my communities</Link>
+        </FeedbackState>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
-          {organizations.map((org) => (
+          {organizations.filter((org) => !selectedId || org.id === selectedId).map((org) => (
             <section key={org.id} className="surface overflow-hidden">
               <div className="community-cover">
                 <span className="rounded-2xl bg-white/15 p-4">

@@ -5,6 +5,17 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#203b72" />
+    <script>
+      // Apply the stored or system theme before the first paint.
+      (() => {
+        let saved;
+        try { saved = localStorage.getItem('lost-found-theme'); } catch {}
+        const theme = saved === 'light' || saved === 'dark'
+          ? saved : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#111827' : '#203b72';
+      })();
+    </script>
     <meta name="description" content="Lost happens. Found starts with us. Find lost belongings, connect with your community, and arrange a happy reunion with Lost&Found." />
     <title>Lost&Found — Good things find their way back</title>
   </head>

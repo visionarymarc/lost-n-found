@@ -150,7 +150,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
           to={`/items/${encodeURIComponent(conversation.organization_id ?? '')}/${encodeURIComponent(conversation.post_id)}`}
           className="chat-item-context"
         >
-          <span className="rounded-lg bg-white p-2">
+          <span className="rounded-lg bg-card p-2">
             <Icon name="bag" className="size-4" />
           </span>
           <span className="min-w-0">
@@ -166,6 +166,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
       )}
       <div
         className="chat-message-area"
+        data-lenis-prevent
         role="log"
         aria-label="Messages"
         aria-live="polite"

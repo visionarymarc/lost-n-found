@@ -28,7 +28,7 @@ const SubmitReport = lazy(() => import('./pages/SubmitReport/SubmitReport'))
 const ItemDetail = lazy(() => import('./pages/ItemDetail/ItemDetail'))
 const Help = lazy(() => import('./pages/Help/Help'))
 const Notifications = lazy(() => import('./pages/Notifications/Notifications'))
-const MiniGames = lazy(() => import('./pages/Games/MiniGames'))
+const Search = lazy(() => import('./pages/Search/Search'))
 
 function Loading() {
   return (
@@ -101,7 +101,7 @@ export default function App() {
             }
           />
           <Route path="/notifications" element={<Protected><Notifications /></Protected>} />
-          <Route path="/games" element={<Protected><MiniGames /></Protected>} />
+          <Route path="/search" element={<Protected><Search /></Protected>} />
           <Route path="/chats" element={<Navigate to="/messages" replace />} />
           <Route
             path="/info"

@@ -1,3 +1,4 @@
+import useReducedMotion from '../hooks/useReducedMotion'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signOut } from 'firebase/auth'
@@ -8,6 +9,9 @@ import Logo from './Logo'
 import Avatar from './Avatar'
 import Icon from './Icon'
 import ConnectionStatus from './ConnectionStatus'
+import ThemeToggle from './ThemeToggle'
+import HeaderSearch from './HeaderSearch'
+import { AnimatePresence, motion } from 'motion/react'
 
 export default function AppHeader({
   navigationDisabled = false,
@@ -21,6 +25,7 @@ export default function AppHeader({
   const [error, setError] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
+  const reduced = useReducedMotion()
   useEffect(() => {
     function closeOutside(event: PointerEvent) {
       if (!menu.current?.contains(event.target as Node)) setMenuOpen(false)
@@ -53,11 +58,12 @@ export default function AppHeader({
           Local demo · Accounts and posts reset when local services restart.
         </div>
       )}
-      <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-8 lg:px-12">
-        <Link to={user ? '/loggedin' : '/'} aria-label="Lost and Found home">
+      <div className="header-content">
+        <Link className="header-logo" to={user ? '/loggedin' : '/'} aria-label="Lost and Found home">
           <Logo size="sm" />
         </Link>
-        <div className="flex items-center gap-2 sm:gap-4">
+        {user && <HeaderSearch />}
+        <div className="header-actions">
           {user ? (
             <>
               <Link
@@ -70,19 +76,26 @@ export default function AppHeader({
                 <Icon name="bell" />
                 <span aria-hidden="true" className="notification-dot" />
               </Link>
+              <ThemeToggle />
               <div className="relative" ref={menu}>
                 <button type="button" aria-label="User menu" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="rounded-full ring-2 ring-transparent transition hover:ring-accent">
                   <Avatar name={profile.displayName} photo={profile.photoURL} className="size-10 text-sm" />
                 </button>
-                {menuOpen && <div role="menu" aria-label="User menu" className="user-menu">
+                <AnimatePresence>
+                {menuOpen && <motion.div role="menu" aria-label="User menu" className="user-menu"
+                  initial={reduced ? false : { opacity: 0, y: -5, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: reduced ? 0 : -5 }} transition={{ duration: reduced ? 0 : 0.16 }}>
                   <div className="user-menu-identity"><Avatar name={profile.displayName} photo={profile.photoURL} /><span className="min-w-0"><strong>{profile.displayName}</strong><small>{user.email}</small></span></div>
                   <Link role="menuitem" to="/profile" onClick={() => setMenuOpen(false)}><Icon name="user" className="size-4" />Profile settings</Link>
                   <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); void logout() }} disabled={busy}><Icon name="logout" className="size-4" />{busy ? 'Logging out…' : 'Log out'}</button>
-                </div>}
+                </motion.div>}
+                </AnimatePresence>
               </div>
             </>
           ) : (
             <>
+              <ThemeToggle />
               <Link
                 to="/profile"
                 aria-label="Your profile"

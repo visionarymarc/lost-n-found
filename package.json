@@ -28,8 +28,7 @@
     "lint": "npm --workspace lostnfound-website run lint",
     "seed:emulators": "node scripts/seed-emulators.mjs",
     "dev:demo": "node scripts/dev-demo.mjs",
-    "test:browser": "firebase emulators:exec --project demo-lost-n-found --only auth,firestore \"npm run seed:emulators && playwright test\"",
-    "test:games": "tsx --test tests/games/*.test.ts"
+    "test:browser": "firebase emulators:exec --project demo-lost-n-found --only auth,firestore \"npm run seed:emulators && playwright test\""
   },
   "type": "module"
 }

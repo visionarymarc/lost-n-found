@@ -18,7 +18,7 @@ const categories: { value: ItemCategory; label: string }[] = [
   { value: 'other', label: 'Other' },
 ]
 const controlClass =
-  'w-full rounded-(--radius) border border-border bg-white px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring'
+  'w-full rounded-(--radius) border border-border bg-card px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring'
 
 export default function SubmitReport() {
   const { user, loading } = useAuth()
@@ -349,7 +349,7 @@ export default function SubmitReport() {
                     submitting ||
                     checked
                   }
-                  className="disabled:opacity-50 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                  className="disabled:opacity-50 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
                 >
                   {submitting ? 'Posting…' : checked ? 'Posted' : 'Create post'}
                 </button>

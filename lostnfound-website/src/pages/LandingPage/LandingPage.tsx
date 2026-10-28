@@ -1,11 +1,17 @@
+import useReducedMotion from '../../hooks/useReducedMotion'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/auth'
 import AppHeader from '../../components/AppHeader'
 import Footer from '../../components/Footer'
 import Icon from '../../components/Icon'
+import { motion } from 'motion/react'
+import Reveal from '../../components/Reveal'
+import SpotlightPanel from '../../components/SpotlightPanel'
+import GradientText from '../../components/react-bits/GradientText'
 
 export default function Welcome() {
   const { user } = useAuth()
+  const reduced = useReducedMotion()
   return (
     <div className="landing-page">
       <a href="#welcome-content" className="skip-link">
@@ -14,17 +20,17 @@ export default function Welcome() {
       <AppHeader />
       <main id="welcome-content">
         <section className="landing-hero">
-          <div className="hero-copy">
-            <p className="eyebrow flex items-center gap-2">
-              <span className="size-2 rounded-full bg-accent" />
-              Small acts. Happy reunions.
+          <motion.div className="hero-copy" initial={reduced ? false : { opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduced ? 0 : 0.65 }}>
+            <p className="hero-kicker">
+              <span className="kicker-dot" />
+              Your community. A little closer.
             </p>
             <h1>
               Lost happens.
               <br />
               Found starts
               <br />
-              <em>with us.</em>
+              <em><GradientText colors={['var(--gradient-start)', 'var(--gradient-end)', 'var(--gradient-start)']} animationSpeed={12}>with us.</GradientText></em>
             </h1>
             <p className="hero-description">
               Your favorite things deserve a way back. Connect with your campus,
@@ -50,52 +56,42 @@ export default function Welcome() {
               <Icon name="shield" className="size-4 text-primary" />
               Made for campuses, workplaces, and the people in them.
             </p>
-          </div>
-          <div
+            <a href="#how-it-works" className="hero-learn-link">See how it works <Icon name="arrow" className="size-3.5 rotate-90" /></a>
+          </motion.div>
+          <motion.div
             className="hero-art"
+            role="img"
             aria-label="Illustration of everyday items finding their way home"
+            initial={reduced ? false : { opacity: 0, y: 28, rotate: 2 }}
+            animate={{ opacity: 1, y: 0, rotate: 0 }}
+            transition={{ duration: reduced ? 0 : 0.8, delay: reduced ? 0 : 0.12 }}
           >
+            <div className="hero-scene" aria-hidden="true">
             <div className="hero-art-orbit" />
             <div className="hero-art-orbit orbit-inner" />
-            <span className="hero-spark spark-top">✦</span>
-            <span className="hero-spark spark-bottom">✦</span>
-            <div className="hero-note">
-              <span className="eyebrow">THE LITTLE THINGS</span>
-              <h2>
-                More than just
-                <br />a <em>thing.</em>
-              </h2>
-              <p>A whole lot of meaning.</p>
+            <div className="community-preview">
+              <div className="preview-topline"><span className="preview-mark"><Icon name="compass" /></span><span>THE COMMUNITY BOARD</span><span className="preview-live-dot" /></div>
+              <div className="preview-title">Good things find<br />their way back.</div>
+              <div className="preview-search"><Icon name="search" className="size-4" /><span>A familiar place to start looking</span></div>
+              <div className="preview-categories"><span>All items</span><span>Lost</span><span>Found</span></div>
+              <div className="preview-items">
+                <div className="preview-item preview-found"><Icon name="headphones" className="size-14" /><span>FOUND</span><strong>Someone’s soundtrack.</strong><small><Icon name="pin" className="size-3" />The campus library</small></div>
+                <div className="preview-item preview-lost"><Icon name="keys" className="size-14" /><span>LOST</span><strong>A way back home.</strong><small><Icon name="pin" className="size-3" />The student center</small></div>
+              </div>
+              <div className="preview-bottomline"><Icon name="shield" className="size-3.5" />A community that looks out for you</div>
             </div>
-            <div className="illustrated-item item-headphones">
-              <Icon name="headphones" className="size-20" />
-              <span>Your daily soundtrack.</span>
+            <motion.div className="floating-reunion" whileHover={reduced ? undefined : { y: -6, rotate: -2 }}><span><Icon name="check" /></span><div><strong>A little help. A happy reunion.</strong><small>Small acts mean everything.</small></div></motion.div>
+            <div className="floating-note"><Icon name="heart" className="size-4" />Better together.</div>
             </div>
-            <div className="illustrated-item item-keys">
-              <Icon name="keys" className="size-16" />
-              <span>Your way home.</span>
-            </div>
-            <div className="illustrated-item item-bag">
-              <Icon name="bag" className="size-20" />
-              <span>Your everyday sidekick.</span>
-            </div>
-            <div className="hero-reunion">
-              <span>
-                <Icon name="check" className="size-4" />
-              </span>
-              A little help goes a long way.
-            </div>
-          </div>
+          </motion.div>
         </section>
         <div className="landing-ribbon">
-          <span>Less searching.</span>
-          <span aria-hidden="true">✦</span>
-          <span>More connecting.</span>
-          <span aria-hidden="true">✦</span>
-          <span>Better together.</span>
+          <span><Icon name="building" className="size-4" />Your people, your places</span>
+          <span><Icon name="shield" className="size-4" />Private conversations</span>
+          <span><Icon name="heart" className="size-4" />A little kindness goes a long way</span>
         </div>
         <section id="how-it-works" className="landing-section">
-          <div className="section-intro">
+          <Reveal className="section-intro">
             <p className="eyebrow">FROM “OH NO” TO “THERE IT IS”</p>
             <h2>
               A happy reunion,
@@ -106,7 +102,7 @@ export default function Welcome() {
               No complicated process. Just good people helping each other find
               what matters.
             </p>
-          </div>
+          </Reveal>
           <div className="steps-grid">
             {(
               [
@@ -130,14 +126,14 @@ export default function Welcome() {
                 },
               ] as const
             ).map((step) => (
-              <article key={step.n} className="step-card">
+              <Reveal key={step.n} delay={Number(step.n) * 0.06}><article className="step-card">
                 <div className="flex items-center justify-between">
                   <span className="step-number">{step.n}</span>
                   <Icon name={step.icon} className="size-7 text-primary" />
                 </div>
                 <h3>{step.title}</h3>
                 <p>{step.text}</p>
-              </article>
+              </article></Reveal>
             ))}
           </div>
         </section>
@@ -176,7 +172,7 @@ export default function Welcome() {
                   },
                 ] as const
               ).map((feature) => (
-                <Link to={feature.to} key={feature.to} className="feature-link">
+                <Reveal key={feature.to}><SpotlightPanel className="feature-spotlight"><Link to={feature.to} className="feature-link">
                   <span className="feature-link-icon">
                     <Icon name={feature.icon} className="size-6" />
                   </span>
@@ -187,13 +183,13 @@ export default function Welcome() {
                     {feature.action}
                     <Icon name="arrow" className="size-4" />
                   </span>
-                </Link>
+                </Link></SpotlightPanel></Reveal>
               ))}
             </div>
           </div>
         </section>
         <section className="landing-section">
-          <div className="organization-cta">
+          <Reveal><div className="organization-cta">
             <div>
               <p className="eyebrow !text-[#d4b674]">
                 BETTER TOGETHER, BY DESIGN
@@ -221,7 +217,7 @@ export default function Welcome() {
                 for each other.
               </span>
             </div>
-          </div>
+          </div></Reveal>
         </section>
       </main>
       <Footer />

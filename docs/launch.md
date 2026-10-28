@@ -12,7 +12,6 @@ The application now has a complete navigation path from the public landing page 
 - `/messages` and `/messages/:conversationId`: participant-only, realtime conversations with retained history, earlier-message loading, per-conversation drafts during send retries, and idempotent message creation. Starting the same item conversation reopens it instead of creating a duplicate. Drafts are not retained after leaving the conversation or reloading.
 - Password-reset and verification email actions, password visibility, login return destinations, a 404 page, offline notice, page-error fallback, and accessible form/dialog states.
 - Lazy-loaded pages and separate Firebase bundles. Firebase Hosting configuration supports SPA routes, immutable hashed assets, and basic security headers.
-- `/games`: The Library After Hours, a standalone 3D library mission. Explore in first person with WASD/arrows and Shift to sprint. Click Enter or the canvas to capture/hide the mouse and use unrestricted mouse-look; Escape releases the mouse and pauses. Touch devices retain drag-to-look and movement buttons. Press E to collect/report, I for the satchel, and H for hints. High graphics includes ambient occlusion, textured book bindings, wood grain/bump maps, fabric detail, and warm lighting. Find all 10 distinct belongings and report them at the main desk to complete the mission. Includes touch controls, a map with optional hints, inventory, pause/resume, fullscreen, high/balanced graphics, optional collection sounds, and a best completion time saved in this browser. The Three.js scene and its materials/models are generated locally; no third-party game assets or external game services are needed. WebGL2 and graphics acceleration are required. In-progress missions reset when leaving/reloading the page; the game does not write to Firebase.
 
 ## Local preview
 
@@ -62,7 +61,6 @@ Stop any manually running demo emulators and the port-5174 server before these c
 ```bash
 npm run build
 npm run lint
-npm run test:games
 npm test
 npx playwright install chromium  # first setup only
 npm run test:browser
@@ -83,3 +81,17 @@ The gRPC override upgrades Firebase's pinned Node transport within the same majo
 6. Publish the reviewed build to the chosen hosting environment. `firebase.json` contains Firebase Hosting setup, but no deployment has been performed by this change. For another host, configure SPA fallback to `index.html`.
 
 No payments, marketplace, push/email message notifications, read receipts, item-photo attachments, moderation console, or self-service membership approval are claimed by this update. Profiles support photos; posts remain text-only. Operational monitoring, backup/retention policy, abuse controls, and the existing server functions still need the project team's launch review.
+
+## Header search and appearance
+
+The header includes a persistent light/night switch (between notifications and the user menu). It follows the system appearance until a choice is saved in this browser. Search supports shared user names and your active organizations and item posts, with category filters and links to matching records. Private profile fields and organizations outside your memberships are not searchable.
+
+Search reads the shared `public_profiles` directory in pages of at most 100 and all permitted post pages, then matches names and item text in the browser. This suits the current campus-sized dataset; a larger directory should use a dedicated search index. The updated Firestore rules must be deployed with the app to enable signed-in directory searches; private profiles remain owner-only.
+
+## Interface and motion
+
+- Motion for React (`motion/react`, formerly Framer Motion) animates page entrances, feed cards, navigation indicators, menus, and dialogs.
+- Lenis smooths wheel scrolling; touch scrolling stays native. Chats, dialogs, selects, and text areas keep their own scrolling. Route navigation resets scroll position and section links account for the sticky header.
+- React Bits GradientText and SpotlightCard are installed as source in `src/components/react-bits`, with the upstream license, pinned source revision, and local adaptation notes. Their effects stop when reduced motion is requested; the spotlight keeps immediate pointer/focus feedback.
+- The system reduced-motion setting is respected at startup and when changed while the app is open. Both themes and the mobile navigation dock use the same design tokens. Ctrl/Command + K focuses header search, except while a dialog is open.
+- Browser coverage includes scrolling, section links, keyboard search, dialog scroll containment, mobile navigation, and reduced-motion changes in addition to the existing account and community workflows.

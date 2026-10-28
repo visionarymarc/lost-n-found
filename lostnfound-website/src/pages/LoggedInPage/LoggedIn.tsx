@@ -4,6 +4,7 @@ import { usePostFeed } from '../../hooks/usePostFeed'
 import AppShell from '../../components/AppShell'
 import Icon from '../../components/Icon'
 import PostCollection from '../../components/PostCollection'
+import Reveal from '../../components/Reveal'
 
 export default function Home() {
   const { profile } = useProfile()
@@ -17,7 +18,7 @@ export default function Home() {
           <p>Let's help good things find their way home.</p>
         </div>
       </div>
-      <section className="discovery-banner">
+      <Reveal><section className="discovery-banner">
         <div className="relative z-10 max-w-md">
           <p className="eyebrow !text-[#d4b674]">
             A little community. A lot of possibility.
@@ -51,7 +52,18 @@ export default function Home() {
             <br />A big relief.
           </span>
         </div>
-      </section>
+      </section></Reveal>
+      <div className="quick-links">
+        {([
+          { to: '/search', icon: 'search', title: 'Follow a little clue', description: 'Find people, places, and belongings' },
+          { to: '/messages', icon: 'chat', title: 'Keep in touch', description: 'Your conversations, all together' },
+          { to: '/info', icon: 'building', title: 'Your familiar places', description: 'Explore your communities' },
+        ] as const).map((item) => <Link key={item.to} to={item.to}>
+          <span className="quick-link-icon"><Icon name={item.icon} /></span>
+          <span><strong>{item.title}</strong><small>{item.description}</small></span>
+          <Icon name="chevron" className="ml-auto size-3.5 shrink-0 opacity-50" />
+        </Link>)}
+      </div>
       <div className="mb-6 mt-10 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow mb-2">A place to reconnect</p>

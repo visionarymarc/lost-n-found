@@ -120,6 +120,8 @@ service cloud.firestore {
 
     match /public_profiles/{uid} {
       allow get: if request.auth != null;
+      // Search exposes only the existing shared name/photo, in bounded pages.
+      allow list: if request.auth != null && request.query.limit <= 100;
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasAll(['displayName', 'photoURL', 'updatedAt'])
         && request.resource.data.keys().hasOnly(['displayName', 'photoURL', 'updatedAt'])

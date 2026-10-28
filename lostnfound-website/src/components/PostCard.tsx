@@ -1,3 +1,4 @@
+import useReducedMotion from '../hooks/useReducedMotion'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/auth'
@@ -7,6 +8,7 @@ import { createMessageService } from '../services/messages'
 import Icon, { type IconName } from './Icon'
 import MemberIdentity from './MemberIdentity'
 import Modal from './Modal'
+import { motion } from 'motion/react'
 
 const categoryIcons: Record<string, IconName> = {
   electronics: 'headphones',
@@ -30,6 +32,7 @@ export default function PostCard({
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState(false)
   const mine = user?.uid === post.author_id
+  const reduced = useReducedMotion()
   async function resolve() {
     if (!user || busy) return
     setBusy(true)
@@ -68,7 +71,13 @@ export default function PostCard({
     }
   }
   return (
-    <article className="post-card">
+    <motion.article className="post-card"
+      layout="position"
+      initial={reduced ? false : { opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: reduced ? 1 : 0.98 }}
+      whileHover={reduced ? undefined : { y: -4 }}
+      transition={{ duration: reduced ? 0 : 0.25 }}>
       <div
         className={`post-visual ${post.item_type === 'lost' ? 'post-visual-lost' : 'post-visual-found'}`}
       >
@@ -224,6 +233,6 @@ export default function PostCard({
           </div>
         </Modal>
       )}
-    </article>
+    </motion.article>
   )
 }
