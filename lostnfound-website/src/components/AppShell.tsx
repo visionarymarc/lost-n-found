@@ -1,6 +1,6 @@
 import useReducedMotion from '../hooks/useReducedMotion'
 import type { ReactNode } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { motion } from 'motion/react'
 import AppHeader from './AppHeader'
 import Icon from './Icon'
@@ -34,12 +34,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
               </NavLink>
             ))}
           </nav>
-          <div className="sidebar-invitation">
-            <span className="invitation-icon"><Icon name="heart" className="size-5" /></span>
-            <h2>A small act.<br />A big difference.</h2>
-            <p>Found something? You could make someone’s day.</p>
-            <Link to="/report/new?type=found">Share a found item <Icon name="arrow" className="size-4" /></Link>
-          </div>
           <p className="mt-8 px-3 text-[10px] leading-5 text-muted-foreground">
             A little community goes a long way.
             <br />© {new Date().getFullYear()} Lost&Found

@@ -137,7 +137,7 @@ test('profile edits and a real photo persist; invalid uploads and cancelled edit
   ).toBeVisible()
 })
 
-test('create a post, find it in personal history, and resolve/reopen it', async ({
+test('create a post, find it using the Discover author filter, and resolve/reopen it', async ({
   page,
 }) => {
   const title = `Browser check backpack ${Date.now()}`
@@ -176,7 +176,8 @@ test('create a post, find it in personal history, and resolve/reopen it', async 
     .getByRole('button', { name: 'Reopen post', exact: true })
     .click()
   await expect(page.locator('.status-badge')).toHaveText('Found item')
-  await page.goto('/profile')
+  await page.goto('/loggedin')
+  await page.getByLabel('Filter by author').selectOption('mine')
   await page
     .getByRole('searchbox', { name: 'Search your loaded posts' })
     .fill(title)

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../context/profile'
 import { usePostFeed } from '../../hooks/usePostFeed'
 import AppShell from '../../components/AppShell'
@@ -8,7 +8,17 @@ import Reveal from '../../components/Reveal'
 
 export default function Home() {
   const { profile } = useProfile()
-  const feed = usePostFeed()
+  const [params, setParams] = useSearchParams()
+  const mine = params.get('author') === 'me'
+  function setMine(value: boolean) {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous)
+      if (value) next.set('author', 'me')
+      else next.delete('author')
+      return next
+    }, { replace: true })
+  }
+  const feed = usePostFeed(mine)
   return (
     <AppShell>
       <div className="page-heading">
@@ -53,31 +63,13 @@ export default function Home() {
           </span>
         </div>
       </section></Reveal>
-      <div className="quick-links">
-        {([
-          { to: '/search', icon: 'search', title: 'Follow a little clue', description: 'Find people, places, and belongings' },
-          { to: '/messages', icon: 'chat', title: 'Keep in touch', description: 'Your conversations, all together' },
-          { to: '/info', icon: 'building', title: 'Your familiar places', description: 'Explore your communities' },
-        ] as const).map((item) => <Link key={item.to} to={item.to}>
-          <span className="quick-link-icon"><Icon name={item.icon} /></span>
-          <span><strong>{item.title}</strong><small>{item.description}</small></span>
-          <Icon name="chevron" className="ml-auto size-3.5 shrink-0 opacity-50" />
-        </Link>)}
-      </div>
-      <div className="mb-6 mt-10 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-7 mt-12">
         <div>
           <p className="eyebrow mb-2">A place to reconnect</p>
-          <h2 className="text-3xl text-primary">Around your community</h2>
+          <h2 className="text-3xl text-primary">{mine ? 'My posts' : 'Around your community'}</h2>
         </div>
-        <Link
-          to="/help"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground"
-        >
-          <Icon name="shield" className="size-4" />
-          Tips for a safe return
-        </Link>
       </div>
-      <PostCollection feed={feed} />
+      <PostCollection feed={feed} mine={mine} onMineChange={setMine} />
     </AppShell>
   )
 }

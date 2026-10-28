@@ -20,6 +20,7 @@ const OrganizationSignup = lazy(
 )
 const Home = lazy(() => import('./pages/LoggedInPage/LoggedIn'))
 const Profile = lazy(() => import('./pages/Profile/Profile'))
+const Account = lazy(() => import('./pages/Account/Account'))
 const Messages = lazy(() => import('./pages/Messages/Messages'))
 const Community = lazy(
   () => import('./pages/OrganizationInfo/OrganizationInfo'),
@@ -101,6 +102,7 @@ export default function App() {
             }
           />
           <Route path="/notifications" element={<Protected><Notifications /></Protected>} />
+          <Route path="/account" element={<Protected><Account /></Protected>} />
           <Route path="/search" element={<Protected><Search /></Protected>} />
           <Route path="/chats" element={<Navigate to="/messages" replace />} />
           <Route

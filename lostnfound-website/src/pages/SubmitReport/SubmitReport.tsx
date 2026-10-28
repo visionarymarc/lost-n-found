@@ -373,7 +373,7 @@ export default function SubmitReport() {
                 View your post
                 <Icon name="arrow" className="size-4" />
               </Link>
-              <Link to="/profile#my-posts" className="button-secondary">
+              <Link to="/loggedin?author=me" className="button-secondary">
                 See all your posts
               </Link>
             </div>

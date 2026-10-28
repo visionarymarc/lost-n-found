@@ -63,7 +63,7 @@ export default function Help() {
           ],
           [
             'Who can see my posts?',
-            'Posts are visible to active members of the organization you choose. They are not a public directory. Your profile lists posts from communities where you still have active access.',
+            'Posts are visible to active members of the organization you choose. They are not a public directory. In Discover, choose “My posts” to see your own posts from communities where you still have active access.',
           ],
           [
             'How do I start a chat?',
@@ -79,7 +79,7 @@ export default function Help() {
           ],
           [
             'What happens when an item is returned?',
-            'Open your profile, find your post, and choose “Mark resolved.” The post stays in your history, and new conversations cannot be started from it. You can reopen the post if needed.',
+            'Open Discover, choose “My posts,” find the item, and select “Mark resolved.” The post stays in your history, and new conversations cannot be started from it. You can reopen the post if needed.',
           ],
           [
             'Why can’t I see an item or send a message?',

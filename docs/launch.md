@@ -5,9 +5,10 @@ The application now has a complete navigation path from the public landing page 
 ## Implemented
 
 - Responsive landing, login, discovery, profile, chats, community contacts, and help pages, with desktop and mobile navigation.
-- `/profile`: display name, photo upload/removal, biography, school, workplace, location, accurate post counts, and paginated personal posts. Changes survive reloads.
+- `/profile`: a standalone page with the shared top bar, one profile editor, personal details, and accurate activity counts. It has no sidebar, mobile dock, or item feed. Statistics use aggregate queries instead of downloading posts. Changes survive reloads.
+- `/account`: a separate account-security page for email verification and password resets, reached from the user menu. Logout remains in that menu.
 - Photos accept JPG, PNG, and WebP up to 5 MB, are center-cropped to 320×320 in the browser, and saved as bounded avatar data in Firestore. Originals and their metadata are not uploaded. No Storage bucket is needed for profile photos.
-- `/loggedin`: real organization posts with type/category/status/community filters, search within loaded posts, pagination, and refresh. It no longer displays hard-coded sample posts.
+- `/loggedin`: real organization posts with author/type/category/status/community filters, search within loaded posts, pagination, and refresh. Choose “My posts” or open `/loggedin?author=me` for personal post history. The wider layout keeps navigation near the window edge and places lost/found posting actions in the main banner, without repeated header/sidebar promotions or shortcut cards.
 - `/items/:organizationId/:postId`: shareable, membership-protected item details. Authors can mark posts resolved or reopen them. Other members can start a conversation about an active post.
 - `/messages` and `/messages/:conversationId`: participant-only, realtime conversations with retained history, earlier-message loading, per-conversation drafts during send retries, and idempotent message creation. Starting the same item conversation reopens it instead of creating a duplicate. Drafts are not retained after leaving the conversation or reloading.
 - Password-reset and verification email actions, password visibility, login return destinations, a 404 page, offline notice, page-error fallback, and accessible form/dialog states.

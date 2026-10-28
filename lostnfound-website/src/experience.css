@@ -30,7 +30,7 @@
 
 @layer components {
   .app-header { box-shadow: 0 4px 24px #162c4c03; }
-  .header-content { min-height: 86px; }
+  .header-content { min-height: 86px; max-width: none; }
   .header-logo .font-serif { font-family: var(--font-editorial); letter-spacing: -0.045em; }
   .header-search { border-radius: 13px; border-color: color-mix(in srgb, var(--border) 80%, transparent); transition: border-color 0.2s, box-shadow 0.2s; }
   .header-search:focus-within { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 12%, transparent); }
@@ -47,17 +47,22 @@
   .button-primary > svg, .button-secondary > svg, .feature-action > svg { transition: transform 0.2s; }
   .button-primary:hover > svg:last-child, .feature-link:hover .feature-action > svg { transform: translateX(3px); }
   .eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.17em; }
-  .app-layout { padding-top: 38px; }
+  .app-layout { max-width: none; padding-top: 48px; }
+  .app-layout > main { width: 100%; max-width: 1440px; justify-self: center; }
+  .standalone-content { width: 100%; max-width: 1120px; margin-inline: auto; padding: 48px 32px 80px; }
+  .account-page .standalone-content { max-width: 800px; }
+  .profile-page .profile-cover { height: 128px; }
+  .profile-details { margin-top: 28px; padding: 32px; }
+  .profile-details-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 48px; }
+  .profile-details-grid > dl { padding-left: 32px; border-left: 1px solid var(--border); }
+  .profile-stats > div { display: flex; flex-direction: column; gap: 6px; }
+  .profile-stats dt { order: 1; color: var(--muted-foreground); font-size: 11px; }
+  .post-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 24px; }
   .app-sidebar { top: 138px; }
   .app-sidebar > .eyebrow { font-size: 9px; opacity: 0.75; }
   .sidebar-link { position: relative; isolation: isolate; min-height: 48px; padding: 14px 15px; border-radius: 13px; }
   :root[data-theme] .sidebar-link.active { background: transparent; }
   .navigation-highlight { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--secondary); border: 1px solid color-mix(in srgb, var(--primary) 9%, transparent); }
-  .sidebar-invitation { position: relative; margin: 32px 0 0; padding: 22px 20px; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border)); border-radius: 18px; background: linear-gradient(135deg, var(--ambient-gold), transparent), var(--card); }
-  .invitation-icon { display: inline-flex; padding: 10px; border-radius: 12px; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-  .sidebar-invitation h2 { margin-top: 16px; font-size: 16px; line-height: 1.5; color: var(--primary); }
-  .sidebar-invitation p { margin-top: 10px; font-size: 11px; line-height: 1.8; color: var(--muted-foreground); }
-  .sidebar-invitation a { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 22px; font-size: 10px; font-weight: 600; color: var(--primary); }
   .mobile-dock { display: none; }
   .page-heading { margin-bottom: 30px; }
   .page-heading h1 { font-size: clamp(28px, 3vw, 38px); font-weight: 750; letter-spacing: -0.05em; }
@@ -68,12 +73,6 @@
   .discovery-banner p { font-size: 12px; }
   .discovery-icon { border-radius: 32px; background: linear-gradient(145deg, #f3e3c4, #cfb680); box-shadow: 0 18px 32px #0c1c3940, inset 0 1px 0 #ffffff90; }
   .discovery-art-label { font-family: var(--font-editorial); }
-  .quick-links { gap: 12px; margin-top: 18px; }
-  .quick-links > a { border-radius: 16px; padding: 16px; box-shadow: var(--elevation-soft); transition: transform 0.2s, border-color 0.2s; }
-  .quick-links > a:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); }
-  .quick-link-icon { padding: 10px; border-radius: 12px; }
-  .quick-links strong { font-size: 11px; }
-  .quick-links small { font-size: 9px; }
   .feed-controls { padding: 20px; }
   .search-field { border-radius: 12px; background: var(--background); height: 48px; }
   .segmented-control { padding: 4px; border-radius: 10px; }
@@ -85,7 +84,7 @@
   .post-visual::after { opacity: 0.075; }
   .post-item-icon { width: 64px; height: 64px; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
   .post-card:hover .post-item-icon { transform: rotate(-6deg) scale(1.08); }
-  .post-card h3, .profile-columns .post-card h3 { font-size: 22px; line-height: 1.35; letter-spacing: -0.035em; }
+  .post-card h3 { font-size: 22px; line-height: 1.35; letter-spacing: -0.035em; }
   .post-card .text-sm { font-size: 12px; }
   .status-badge { border-radius: 7px; padding: 7px 10px; box-shadow: 0 2px 5px #00000004; }
   .post-card .button-secondary { border-radius: 10px; }
@@ -179,11 +178,22 @@
 
   @media (min-width: 1024px) {
     .search-shortcut { display: block; }
-    .header-content { gap: 28px; }
+    .header-content { gap: 28px; padding-inline: 24px; }
+  }
+  @media (min-width: 640px) {
+    .post-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 768px) {
+    .app-layout { grid-template-columns: 184px minmax(0, 1fr); padding: 44px 24px 80px; gap: 32px; }
+  }
+  @media (min-width: 1100px) {
+    .app-layout { grid-template-columns: 208px minmax(0, 1fr); padding: 48px 24px 80px; gap: 48px; }
+  }
+  @media (min-width: 1600px) {
+    .post-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @media (min-width: 768px) and (max-width: 1023px) {
     .app-sidebar { top: 190px; }
-    .quick-links { grid-template-columns: 1fr; }
     .landing-hero { padding-inline: 32px; gap: 22px; }
     .hero-copy h1 { font-size: 54px; }
     .community-preview { padding: 18px; }
@@ -208,12 +218,18 @@
     .organization-cta { padding: 32px; }
   }
   @media (max-width: 639px) {
+    .standalone-content { padding: 28px 16px 48px; }
+    .profile-page .profile-cover { height: 100px; }
+    .profile-details { padding: 24px; }
+    .profile-details-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .profile-details-grid > dl { border-left: 0; padding-left: 0; padding-top: 24px; border-top: 1px solid var(--border); }
+    .profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
+    .profile-stats > div { padding: 20px 8px; border-bottom: 1px solid var(--border); }
+    .profile-stats > div:nth-child(2n) { border-right: 0; }
+    .profile-stats > div:nth-last-child(-n + 2) { border-bottom: 0; }
     .header-content { min-height: 78px; }
     .app-layout { padding-top: 28px; padding-bottom: 115px; }
     .discovery-banner { padding: 27px; border-radius: 21px; }
-    .quick-links { gap: 10px; }
-    .quick-links > a { padding: 14px 16px; }
-    .quick-links small { font-size: 10px; }
     .feed-controls { padding: 16px; }
     .post-visual { height: 170px; }
     .hero-description { font-size: 13px; }
@@ -247,7 +263,7 @@
     .header-actions > .button-primary { padding-inline: 12px; font-size: 11px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .icon-button:active, .theme-toggle:active, .button-primary:hover:not(:disabled), .button-gold:hover:not(:disabled), .button-primary:active:not(:disabled), .button-secondary:active:not(:disabled), .button-gold:active:not(:disabled), .quick-links > a:hover, .post-card:hover .post-item-icon, .search-result:hover { transform: none; }
+    .icon-button:active, .theme-toggle:active, .button-primary:hover:not(:disabled), .button-gold:hover:not(:disabled), .button-primary:active:not(:disabled), .button-secondary:active:not(:disabled), .button-gold:active:not(:disabled), .post-card:hover .post-item-icon, .search-result:hover { transform: none; }
   }
 }
 

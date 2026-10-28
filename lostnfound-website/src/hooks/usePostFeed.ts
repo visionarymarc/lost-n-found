@@ -12,17 +12,19 @@ interface FeedState {
   organizations: PostOrganization[]
   posts: Post[]
   cursors: Record<string, PostCursor | undefined>
-  counts: { total: number; resolved: number } | null
+  mine: boolean
   version: number
 }
 export function usePostFeed(mine = false) {
   const { user } = useAuth()
   const [state, setState] = useState<FeedState | null>(null)
-  const [error, setError] = useState('')
+  const [failure, setFailure] = useState<{ message: string; mine: boolean; version: number } | null>(null)
   const [version, setVersion] = useState(0)
   const [loadingMore, setLoadingMore] = useState(false)
   const busy = useRef(false)
   const generation = useRef(0)
+  const currentState = state?.mine === mine ? state : null
+  const error = failure?.mine === mine && failure.version === version ? failure.message : ''
   useEffect(() => {
     if (!user) return
     let active = true
@@ -34,11 +36,6 @@ export function usePostFeed(mine = false) {
         const pages = await Promise.all(
           organizations.map((org) => service.listPosts(org, mine)),
         )
-        const counts = mine
-          ? await Promise.all(
-              organizations.map((org) => service.getMyCounts(org.id)),
-            )
-          : null
         if (!active || current !== generation.current) return
         setState({
           organizations,
@@ -46,30 +43,21 @@ export function usePostFeed(mine = false) {
           cursors: Object.fromEntries(
             organizations.map((org, i) => [org.id, pages[i].cursor]),
           ),
-          counts:
-            counts?.reduce(
-              (total, value) => ({
-                total: total.total + value.total,
-                resolved: total.resolved + value.resolved,
-              }),
-              { total: 0, resolved: 0 },
-            ) ?? null,
+          mine,
           version,
         })
-        setError('')
+        setFailure(null)
       })
       .catch(() => {
         if (active)
-          setError(
-            'We could not load your posts. Check your connection and community access, then try again.',
-          )
+          setFailure({ mine, version, message: 'We could not load your posts. Check your connection and community access, then try again.' })
       })
     return () => {
       active = false
     }
   }, [user, mine, version])
   async function loadMore() {
-    if (!user || !state || busy.current) return
+    if (!user || !state || state.mine !== mine || busy.current) return
     busy.current = true
     setLoadingMore(true)
     const current = generation.current
@@ -101,10 +89,10 @@ export function usePostFeed(mine = false) {
             },
           },
       )
-      setError('')
+      setFailure(null)
     } catch {
       if (current === generation.current)
-        setError('More posts could not be loaded. Please try again.')
+        setFailure({ mine, version, message: 'More posts could not be loaded. Please try again.' })
     } finally {
       busy.current = false
       setLoadingMore(false)
@@ -113,12 +101,6 @@ export function usePostFeed(mine = false) {
   function updatePost(post: Post) {
     setState((previous) => {
       if (!previous) return previous
-      const old = previous.posts.find(
-        (value) =>
-          value.id === post.id && value.organizationId === post.organizationId,
-      )
-      const delta =
-        old && old.resolved !== post.resolved ? (post.resolved ? 1 : -1) : 0
       return {
         ...previous,
         posts: previous.posts.map((value) =>
@@ -126,24 +108,20 @@ export function usePostFeed(mine = false) {
             ? post
             : value,
         ),
-        counts: previous.counts
-          ? { ...previous.counts, resolved: previous.counts.resolved + delta }
-          : null,
       }
     })
   }
   return {
-    posts: state?.posts ?? [],
-    organizations: state?.organizations ?? [],
-    counts: state?.counts,
-    loading: (!state || state.version !== version) && !error,
+    posts: currentState?.posts ?? [],
+    organizations: currentState?.organizations ?? [],
+    loading: (!currentState || currentState.version !== version) && !error,
     error,
     loadingMore,
-    hasMore: Object.values(state?.cursors ?? {}).some(Boolean),
+    hasMore: Object.values(currentState?.cursors ?? {}).some(Boolean),
     loadMore,
     updatePost,
     retry: () => {
-      setError('')
+      setFailure(null)
       setVersion((value) => value + 1)
     },
   }

@@ -167,7 +167,7 @@ export default function Welcome() {
                     icon: 'user',
                     label: 'Make yourself at home',
                     title: 'A profile that feels like you.',
-                    text: 'Add a face to your name, tell your story, and keep all your posts close at hand.',
+                    text: 'Add a face to your name, tell your story, and see your community activity at a glance.',
                     action: 'Visit your profile',
                   },
                 ] as const

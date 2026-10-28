@@ -573,43 +573,6 @@
     font-style: italic;
     color: #ffffffa0;
   }
-  .quick-links {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 12px;
-    margin-top: 20px;
-  }
-  .quick-links > a {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 18px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: var(--card);
-  }
-  .quick-links > a:hover {
-    border-color: #b7c5d8;
-  }
-  .quick-link-icon {
-    display: inline-flex;
-    padding: 10px;
-    border-radius: 10px;
-    background: #f0f3f8;
-    color: var(--primary);
-  }
-  .quick-links strong {
-    display: block;
-    font-size: 11px;
-    font-weight: 600;
-  }
-  .quick-links small {
-    display: block;
-    margin-top: 4px;
-    color: var(--muted-foreground);
-    font-size: 10px;
-    line-height: 1.6;
-  }
   .profile-hero {
     overflow: hidden;
     background: var(--card);
@@ -621,18 +584,6 @@
     height: 172px;
     overflow: hidden;
     background: #243f68;
-  }
-  .profile-cover-kicker {
-    display: inline-flex;
-    position: relative;
-    z-index: 1;
-    align-items: center;
-    gap: 8px;
-    padding: 25px 30px;
-    font-size: 10px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    color: #ffffffb0;
   }
   .cover-orbit {
     position: absolute;
@@ -649,33 +600,12 @@
     height: 320px;
     width: 320px;
   }
-  .cover-spark {
-    position: absolute;
-    right: 90px;
-    top: 48px;
-    font-size: 58px;
-    color: #d8bc87;
-    transform: rotate(15deg);
-  }
   .profile-avatar-wrap {
     position: relative;
     margin-top: -46px;
     padding: 5px;
     border-radius: 50%;
     background: var(--card);
-  }
-  .profile-camera {
-    position: absolute;
-    bottom: 5px;
-    right: 0;
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: 3px solid var(--card);
-    background: var(--primary);
-    color: var(--primary-foreground);
   }
   .member-chip {
     display: inline-flex;
@@ -714,31 +644,6 @@
     margin-top: 3px;
     font-size: 10px;
     color: var(--muted-foreground);
-  }
-  .profile-columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 26px;
-  }
-  .profile-progress {
-    display: block;
-    height: 6px;
-    width: 100%;
-    overflow: hidden;
-    border-radius: 6px;
-    background: #eef1f6;
-    border: 0;
-  }
-  .profile-progress::-webkit-progress-bar {
-    background: #eef1f6;
-  }
-  .profile-progress::-webkit-progress-value {
-    background: #c49b55;
-    border-radius: 6px;
-  }
-  .profile-progress::-moz-progress-bar {
-    background: #c49b55;
-    border-radius: 6px;
   }
   .messenger {
     display: flex;
@@ -1229,9 +1134,6 @@
       padding-left: 25px;
       border-left: 1px solid #dfdfd6;
     }
-    .quick-links {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
   }
   @media (min-width: 768px) {
     .app-layout {
@@ -1271,12 +1173,6 @@
       padding: 38px 48px 80px;
       gap: 40px;
     }
-    .profile-columns {
-      grid-template-columns: 260px minmax(0, 1fr);
-    }
-    .profile-columns .post-card h3 {
-      font-size: 22px;
-    }
     .discovery-art {
       display: block;
     }
@@ -1304,15 +1200,6 @@
     }
     .profile-cover {
       height: 135px;
-    }
-    .cover-spark {
-      right: 35px;
-      top: 65px;
-      font-size: 32px;
-    }
-    .profile-cover-kicker {
-      padding: 22px;
-      font-size: 9px;
     }
     .landing-hero {
       padding-top: 44px;

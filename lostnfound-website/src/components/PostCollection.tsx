@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import type { usePostFeed } from '../hooks/usePostFeed'
 import Icon from './Icon'
 import PostCard from './PostCard'
@@ -9,9 +8,11 @@ import { AnimatePresence, motion } from 'motion/react'
 export default function PostCollection({
   feed,
   mine = false,
+  onMineChange,
 }: {
   feed: ReturnType<typeof usePostFeed>
   mine?: boolean
+  onMineChange?: (mine: boolean) => void
 }) {
   const [search, setSearch] = useState('')
   const [type, setType] = useState('all')
@@ -86,6 +87,15 @@ export default function PostCollection({
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
+            {onMineChange && <select
+              aria-label="Filter by author"
+              className="filter-select"
+              value={mine ? 'mine' : 'all'}
+              onChange={(event) => onMineChange(event.target.value === 'mine')}
+            >
+              <option value="all">All members</option>
+              <option value="mine">My posts</option>
+            </select>}
             <select
               aria-label="Filter by category"
               className="filter-select"
@@ -146,19 +156,19 @@ export default function PostCollection({
               Clear filters
             </button>
           )}
-          <button
+          {!(feed.error && feed.posts.length === 0) && <button
             onClick={feed.retry}
             disabled={feed.loading || feed.loadingMore}
             className="flex items-center gap-1.5 font-semibold text-primary"
           >
             <Icon name="refresh" className="size-3.5" />
             Refresh
-          </button>
+          </button>}
         </div>
       </div>
       {feed.loading ? (
         <div
-          className="grid gap-5 sm:grid-cols-2"
+          className="post-grid"
           role="status"
           aria-label="Loading posts"
         >
@@ -187,11 +197,7 @@ export default function PostCollection({
           title="Your community is waiting"
           description="Your account needs an active organization membership to see and create posts. Contact your campus or workplace administrator to get connected."
           icon="building"
-        >
-          <Link to="/info" className="button-primary">
-            Community information
-          </Link>
-        </FeedbackState>
+        />
       ) : posts.length === 0 ? (
         <FeedbackState
           title={
@@ -209,20 +215,9 @@ export default function PostCollection({
                 : 'No items have been posted yet. Be the first to help something find its way home.'
           }
           icon={filtered ? 'search' : 'plus'}
-        >
-          {filtered ? (
-            <button onClick={clear} className="button-secondary">
-              Clear filters
-            </button>
-          ) : (
-            <Link to="/report/new" className="button-primary">
-              <Icon name="plus" className="size-4" />
-              Create a post
-            </Link>
-          )}
-        </FeedbackState>
+        />
       ) : (
-        <motion.div layout className="grid items-start gap-5 sm:grid-cols-2">
+        <motion.div layout className="post-grid">
           <AnimatePresence initial={false}>
             {posts.map((post) => (
               <PostCard
