@@ -88,11 +88,22 @@ service cloud.firestore {
         && (value == '' || value.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+'));
     }
 
-    match /users/{uid} {
-      // Legacy account documents can contain private/admin fields. Never expose a directory.
-      allow get: if request.auth != null && request.auth.uid == uid;
-    }
+  match /users/{uid} {
+  allow get: if request.auth != null && request.auth.uid == uid;
 
+  match /notifications/{notificationId} {
+    allow read: if request.auth != null
+      && request.auth.uid == uid;
+
+    allow update: if request.auth != null
+      && request.auth.uid == uid
+      && request.resource.data
+        .diff(resource.data)
+        .affectedKeys()
+        .hasOnly(['read'])
+      && request.resource.data.read is bool;
+  }
+}
     match /profiles/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
