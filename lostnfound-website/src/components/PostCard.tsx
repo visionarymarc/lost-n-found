@@ -1,0 +1,229 @@
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/auth'
+import { db } from '../firebase/config'
+import { createPostService, type Post } from '../services/posts'
+import { createMessageService } from '../services/messages'
+import Icon, { type IconName } from './Icon'
+import MemberIdentity from './MemberIdentity'
+import Modal from './Modal'
+
+const categoryIcons: Record<string, IconName> = {
+  electronics: 'headphones',
+  keys: 'keys',
+  bags: 'bag',
+  clothing: 'shirt',
+  identification: 'card',
+  other: 'grid',
+}
+export default function PostCard({
+  post,
+  onUpdate,
+}: {
+  post: Post
+  onUpdate: (post: Post) => void
+}) {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [expanded, setExpanded] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [confirm, setConfirm] = useState(false)
+  const mine = user?.uid === post.author_id
+  async function resolve() {
+    if (!user || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await createPostService(db, user.uid).setResolved(
+        post.organizationId,
+        post.id,
+        !post.resolved,
+      )
+      onUpdate({ ...post, resolved: !post.resolved })
+      setConfirm(false)
+    } catch {
+      setError(
+        'The status could not be saved. Check your connection and try again.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function message() {
+    if (!user || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const id = await createMessageService(db, user.uid).startConversation(
+        post,
+      )
+      navigate(`/messages/${id}`)
+    } catch {
+      setError(
+        'The chat could not be opened. Check your connection and make sure this post is still active.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <article className="post-card">
+      <div
+        className={`post-visual ${post.item_type === 'lost' ? 'post-visual-lost' : 'post-visual-found'}`}
+      >
+        <span
+          className={`status-badge ${post.resolved ? 'badge-resolved' : post.item_type === 'lost' ? 'badge-lost' : 'badge-found'}`}
+        >
+          <span className="size-1.5 rounded-full bg-current" />
+          {post.resolved
+            ? 'Resolved'
+            : post.item_type === 'lost'
+              ? 'Lost item'
+              : 'Found item'}
+        </span>
+        <Icon
+          name={categoryIcons[post.item_category] ?? 'grid'}
+          className="post-item-icon"
+        />
+        <span className="post-category-label">{post.item_category}</span>
+      </div>
+      <div className="p-5 sm:p-6">
+        <p className="eyebrow mb-2 truncate">
+          {post.organizationName || 'Your community'}
+        </p>
+        <h3 className="break-words text-2xl leading-tight text-primary">
+          <Link
+            className="hover:underline"
+            to={`/items/${encodeURIComponent(post.organizationId)}/${encodeURIComponent(post.id)}`}
+          >
+            {post.post_title}
+          </Link>
+        </h3>
+        <p
+          className={`mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground ${expanded ? '' : 'line-clamp-3'}`}
+        >
+          {post.post_body}
+        </p>
+        {post.post_body.length > 140 && (
+          <button
+            className="mt-2 text-xs font-semibold text-primary"
+            onClick={() => setExpanded((value) => !value)}
+            aria-expanded={expanded}
+          >
+            {expanded ? 'Show less' : 'Read more'}
+          </button>
+        )}
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <Icon name="pin" className="size-3.5" />
+            {post.item_location}
+          </span>
+          {post.occurred_at && (
+            <span className="flex items-center gap-1.5">
+              <Icon name="clock" className="size-3.5" />
+              {post.occurred_at
+                .toDate()
+                .toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}
+            </span>
+          )}
+        </div>
+        <div className="mt-5 border-t border-border pt-4">
+          <MemberIdentity
+            uid={post.author_id}
+            subtitle={
+              post.creation_date
+                ? `Posted ${post.creation_date.toDate().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                : 'Just posted'
+            }
+          />
+        </div>
+        <div className="mt-5">
+          {mine ? (
+            <button
+              onClick={() => {
+                setError('')
+                setConfirm(true)
+              }}
+              className="button-secondary w-full"
+            >
+              <Icon
+                name={post.resolved ? 'refresh' : 'check'}
+                className="size-4"
+              />
+              {post.resolved ? 'Reopen post' : 'Mark resolved'}
+            </button>
+          ) : (
+            <button
+              onClick={message}
+              disabled={busy || post.resolved}
+              className="button-secondary w-full"
+            >
+              <Icon
+                name={post.resolved ? 'check' : 'chat'}
+                className="size-4"
+              />
+              {post.resolved
+                ? 'A happy reunion'
+                : busy
+                  ? 'Opening chat…'
+                  : 'Message about this item'}
+            </button>
+          )}
+        </div>
+        {error && !confirm && (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+      </div>
+      {confirm && (
+        <Modal
+          title={
+            post.resolved
+              ? 'Reopen this post?'
+              : 'One step closer to a happy reunion.'
+          }
+          onClose={() => {
+            if (!busy) setConfirm(false)
+          }}
+        >
+          <p className="text-sm leading-7 text-muted-foreground">
+            {post.resolved
+              ? 'This item will be marked as active again, so community members can contact you.'
+              : 'Mark this post as resolved once the item has been returned or you no longer need help. You can reopen it later.'}
+          </p>
+          {error && (
+            <p role="alert" className="mt-4 text-sm text-red-700">
+              {error}
+            </p>
+          )}
+          <div className="mt-7 flex justify-end gap-3">
+            <button
+              disabled={busy}
+              onClick={() => setConfirm(false)}
+              className="button-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={resolve}
+              disabled={busy}
+              className="button-primary"
+            >
+              {busy
+                ? 'Saving…'
+                : post.resolved
+                  ? 'Reopen post'
+                  : 'Mark resolved'}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </article>
+  )
+}

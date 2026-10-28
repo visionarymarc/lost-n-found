@@ -1,5 +1,8 @@
 # Firebase backend
 
+This guide covers the legacy item/claim service. See [the launch guide](launch.md)
+for current profiles, organization posts, private chats, and local demo setup.
+
 The backend uses the existing Firebase Auth and Cloud Firestore stack. Firestore
 rules enforce authorization and validation independently of the React application.
 `lostnfound-website/src/services/index.ts` exposes the typed service for the UI.
@@ -24,8 +27,9 @@ npm --workspace lostnfound-website run dev
 The seed command creates organization `campus` and two local email/password users:
 `alice@example.test` and `bob@example.test`, both with password `LocalDemo123!`.
 It refuses to seed a non-local or non-demo project. Emulator data is temporary.
-The current UI is still the Vite starter; sign-in and report screens are future
-frontend work. To exercise the complete backend independently, run `npm test`.
+The current UI includes profiles, posts, and private chats. To run the demo
+without changing an existing environment file, use `npm run dev:demo` on port
+5174. To exercise the backend independently, run `npm test`.
 
 For a real Firebase project, put the web app configuration in the ignored `.env`
 and set `VITE_FIREBASE_USE_EMULATORS=false`. Enable the desired Firebase Auth
@@ -49,7 +53,7 @@ building before querying. No production deployment is performed by tests.
 | Path                                                        | Purpose                                                         |
 | ----------------------------------------------------------- | --------------------------------------------------------------- |
 | `organizations/{orgId}`                                     | Organization metadata, e.g. `{ name: "Campus" }`                |
-| `organizations/{orgId}/members/{authUid}`                   | Administrator-provisioned membership, e.g. `{ role: "member" }` |
+| `organizations/{orgId}/organization_members/{authUid}`     | Administrator-provisioned membership with `user_id`, `active`, and `role` |
 | `organizations/{orgId}/items/{itemId}`                      | Lost/found report                                               |
 | `organizations/{orgId}/items/{itemId}/claims/{claimantUid}` | Private recovery evidence and decision                          |
 
@@ -58,7 +62,7 @@ the Firebase console or an Admin SDK. Use the user's actual Firebase Auth UID.
 The presence of a membership document grants access; the `role` field is currently
 descriptive, not a client-side administration capability. Clients cannot create,
 change, or delete memberships. Users receive their organization's ID from the
-administrator; organization discovery and self-service joining are not implemented.
+administrator. The UI discovers active memberships; self-service joining is not implemented.
 
 Only organization members can read reports. Only the author can edit or archive
 an open report. Reports contain a type (`lost` or `found`), title, description,
@@ -130,8 +134,8 @@ between pages. A full final page may return a cursor followed by an empty page.
 For a found report, a potential owner submits identifying evidence; for a lost
 report, a finder submits return details. Users cannot claim their own report.
 Only the claimant and report author can read the claim message. Coordinate return
-through that initial message or the organization's existing process; ongoing
-messaging and notifications are not implemented.
+through that initial message or the organization's existing process. The newer
+post workflow supports private ongoing chats; notifications are not implemented.
 
 The report author accepts the claim after confirming the return. The report and
 claim are updated together using a transaction, with rules also requiring both
@@ -163,16 +167,16 @@ and [Firebase rule tests](https://firebase.google.com/docs/firestore/security/te
 
 ## Remaining scope
 
-Frontend screens, photos/storage, notifications, organization onboarding, and an
-unclaimed-item marketplace are not included. Marketplace eligibility, holding
+Item-photo attachments, notifications, self-service membership approval, and an
+unclaimed-item marketplace are not included. Profile photos and community UI are
+implemented; see the launch guide. Marketplace eligibility, holding
 periods, and donation handling still require team decisions. There are no sale
 collections or sale writes permitted by these rules; identification documents are
 not offered for resale.
 
 ## Dependency follow-up
 
-The implementation checks pass, but `npm audit` reports 15 dependency advisories
-(10 high and 5 moderate) in the current Firebase SDK/tooling dependency tree.
-Some suggested automatic fixes downgrade Firebase across major versions. Review
-compatible upstream updates before production deployment; do not run
-`npm audit fix --force` without checking the resulting API changes.
+The production dependency audit (`npm audit --omit=dev`) reports zero advisories
+after the gRPC override. The full audit still reports development-tooling
+advisories. Review compatible upstream updates; do not use forced major-version
+downgrades without checking API compatibility. See the launch guide for details.

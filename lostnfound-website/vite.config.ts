@@ -11,4 +11,15 @@ export default defineConfig({
     }),
     tailwindcss(),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'firebase-auth': ['firebase/auth'],
+          'firebase-data': ['firebase/firestore'],
+          'firebase-functions': ['firebase/functions'],
+        },
+      },
+    },
+  },
 })

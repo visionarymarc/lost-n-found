@@ -15,7 +15,7 @@ export interface OrgSignupFormData {
 
 // For organization signup page
 export interface OrgSignupFormValidationResult {
-  errors: Partial<Record<keyof OrgSignupFormData, string>>;
+  errors: Partial<Record<keyof OrgSignupFormData, string>>
   isValid: boolean
 }
 
@@ -30,7 +30,7 @@ export interface UserSignupFormData {
 
 // For user signup page
 export interface UserSignupFormValidationResult {
-  errors: Partial<Record<keyof UserSignupFormData, string>>;
+  errors: Partial<Record<keyof UserSignupFormData, string>>
   isValid: boolean
 }
 
@@ -42,7 +42,7 @@ export interface UserLoginFormData {
 
 // For user login page
 export interface UserLoginFormValidationResult {
-  errors: Partial<Record<keyof UserLoginFormData, string>>;
+  errors: Partial<Record<keyof UserLoginFormData, string>>
   isValid: boolean
 }
 
@@ -61,11 +61,11 @@ export const validateOfficeRoom = (location: string): string => {
 export const validatePhoneNumber = (number: string): string => {
   if (!number) return 'Phone number is required'
 
-  const digits = number.replace(/\D/g, '');
+  const digits = number.replace(/\D/g, '')
 
-  if (digits.length < 10) return 'Phone number must be at least 10 digits';
+  if (digits.length < 10) return 'Phone number must be at least 10 digits'
 
-  if (digits.length > 10) return 'Phone number cannot exceed 10 digits';
+  if (digits.length > 10) return 'Phone number cannot exceed 10 digits'
 
   return ''
 }
@@ -75,42 +75,57 @@ export const validatePersonName = (name: string): string => {
 
   const nameRegex = /^[A-Za-z]+(?:[-'][A-Za-z]+)*$/
 
-  if (!nameRegex.test(name)) return 'Name must not contain numbers or special characters at the beginning or end of name'
+  if (!nameRegex.test(name))
+    return 'Name must not contain numbers or special characters at the beginning or end of name'
 
   return ''
 }
 
-export const validateEmail = (email: string, allowExternalEmail?: boolean, orgEmailDomain?: string): string => {
+export const validateEmail = (
+  email: string,
+  allowExternalEmail?: boolean,
+  orgEmailDomain?: string,
+): string => {
   if (!email) return 'Email is required'
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
   if (!emailRegex.test(email)) return 'Please enter a valid email address'
 
-  if (orgEmailDomain !== undefined && allowExternalEmail !== undefined && !allowExternalEmail) {
-    if (email.split('@').pop() !== orgEmailDomain) return 'Email does not match organization email domain'
+  if (
+    orgEmailDomain !== undefined &&
+    allowExternalEmail !== undefined &&
+    !allowExternalEmail
+  ) {
+    if (email.split('@').pop() !== orgEmailDomain)
+      return 'Email does not match organization email domain'
   }
 
   return ''
 }
 
-export const validatePassword = (password: string, onLoginPage?: boolean): string => {
+export const validatePassword = (
+  password: string,
+  onLoginPage?: boolean,
+): string => {
   if (!password) return 'Password is required.'
 
   if (onLoginPage !== undefined) return ''
 
-  const passwordRegex = /^(?=.*[A-Z])(?=.*[a-z])(?=.*[\\/_\-=!@#~$+%^&*(),;[\]'.?":{}|<>]).*$/
+  const passwordRegex =
+    /^(?=.*[A-Z])(?=.*[a-z])(?=.*[\\/_\-=!@#~$+%^&*(),;[\]'.?":{}|<>]).*$/
 
-  if (!passwordRegex.test(password)) return 'Password must contain at least one special character, one upper case letter, and one lower case letter'
+  if (!passwordRegex.test(password))
+    return 'Password must contain at least one special character, one upper case letter, and one lower case letter'
 
   if (password.length < 6) return 'Password must be at least 6 characters.'
-  
-  return '';
+
+  return ''
 }
 
 export const validateConfirmPassword = (
   password: string,
-  confirmPassword: string
+  confirmPassword: string,
 ): string => {
   if (!confirmPassword) return 'Please confirm your password'
 
@@ -122,18 +137,29 @@ export const validateConfirmPassword = (
 }
 
 // Function that calls validation functions (org signup page)
-export const validateOrgSignupForm = (values: OrgSignupFormData): OrgSignupFormValidationResult => {
+export const validateOrgSignupForm = (
+  values: OrgSignupFormData,
+): OrgSignupFormValidationResult => {
   const errors: Partial<Record<keyof OrgSignupFormData, string>> = {}
 
   const orgNameError = validateOrgName(values.organizationName)
   const orgEmailError = validateEmail(values.organizationEmail)
-  const orgPhoneNumberError = validatePhoneNumber(values.organizationPhoneNumber)
+  const orgPhoneNumberError = validatePhoneNumber(
+    values.organizationPhoneNumber,
+  )
   const officeRoomError = validateOfficeRoom(values.officeRoomLocation)
   const adminFirstNameError = validatePersonName(values.adminFirstName)
   const adminLastNameError = validatePersonName(values.adminLastName)
-  const adminEmailError = validateEmail(values.adminEmail, values.allowExternalEmail, values.orgEmailDomain)
+  const adminEmailError = validateEmail(
+    values.adminEmail,
+    values.allowExternalEmail,
+    values.orgEmailDomain,
+  )
   const passwordError = validatePassword(values.password)
-  const confirmPasswordError = validateConfirmPassword(values.password, values.confirmPassword)
+  const confirmPasswordError = validateConfirmPassword(
+    values.password,
+    values.confirmPassword,
+  )
 
   if (orgNameError) errors.organizationName = orgNameError
   if (orgEmailError) errors.organizationEmail = orgEmailError
@@ -152,17 +178,22 @@ export const validateOrgSignupForm = (values: OrgSignupFormData): OrgSignupFormV
 }
 
 // Function that calls validation functions (user signup page)
-export const validateUserSignupForm = (values: UserSignupFormData): UserSignupFormValidationResult => {
+export const validateUserSignupForm = (
+  values: UserSignupFormData,
+): UserSignupFormValidationResult => {
   const errors: Partial<Record<keyof UserSignupFormData, string>> = {}
-  
+
   const userFirstNameError = validatePersonName(values.userFirstName)
   const userLastNameError = validatePersonName(values.userLastName)
   const userEmailError = validateEmail(values.userEmail)
   const passwordError = validatePassword(values.password)
-  const confirmPasswordError = validateConfirmPassword(values.password, values.confirmPassword)
+  const confirmPasswordError = validateConfirmPassword(
+    values.password,
+    values.confirmPassword,
+  )
 
   if (userFirstNameError) errors.userFirstName = userFirstNameError
-  if (userLastNameError) errors.userLastName = userFirstNameError
+  if (userLastNameError) errors.userLastName = userLastNameError
   if (userEmailError) errors.userEmail = userEmailError
   if (passwordError) errors.password = passwordError
   if (confirmPasswordError) errors.confirmPassword = confirmPasswordError
@@ -174,9 +205,11 @@ export const validateUserSignupForm = (values: UserSignupFormData): UserSignupFo
 }
 
 // Function that calls validation functions (login page)
-export const validateUserLoginForm = (values: UserLoginFormData): UserLoginFormValidationResult => {
+export const validateUserLoginForm = (
+  values: UserLoginFormData,
+): UserLoginFormValidationResult => {
   const errors: Partial<Record<keyof UserLoginFormData, string>> = {}
-  
+
   const userEmailError = validateEmail(values.userEmail)
   const passwordError = validatePassword(values.password, true)
 

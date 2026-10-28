@@ -1,190 +1,166 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Link } from 'react-router-dom'
-import Logo from '../../components/Logo'
-import Footer from '../../components/Footer'
+import { Link } from 'react-router-dom'
 import { db } from '../../firebase/config'
 import { useAuth } from '../../context/auth'
 import {
   createLostFoundService,
   type Organization,
 } from '../../services/lostFound'
+import AppShell from '../../components/AppShell'
+import FeedbackState from '../../components/FeedbackState'
+import Icon from '../../components/Icon'
 
-function OrganizationInfo() {
-  const { user, loading: authLoading } = useAuth()
-
-  const [organization, setOrganization] =
-    useState<Organization | null>(null)
-
+export default function Community() {
+  const { user } = useAuth()
+  const [organizations, setOrganizations] = useState<Organization[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-
+  const [version, setVersion] = useState(0)
   useEffect(() => {
     if (!user) return
-
     let active = true
-
-    const service = createLostFoundService(db, user.uid)
-
-    service
-      .getMyOrganization()
-      .then(data => {
+    createLostFoundService(db, user.uid)
+      .getMyOrganizations()
+      .then((value) => {
         if (active) {
-          setOrganization(data)
+          setOrganizations(value)
+          setLoading(false)
+          setError('')
         }
       })
-      .catch(error => {
-        console.error('Unable to load organization:', error)
-
+      .catch(() => {
         if (active) {
-          setError('Could not load organization information.')
-        }
-      })
-      .finally(() => {
-        if (active) {
+          setError(
+            'Your communities could not be loaded. Check your connection and try again.',
+          )
           setLoading(false)
         }
       })
-
     return () => {
       active = false
     }
-  }, [user])
-
-  if (authLoading) {
-    return (
-      <main
-        className="grid min-h-screen place-items-center text-muted-foreground"
-        role="status"
-      >
-        Loading organization information…
-      </main>
-    )
-  }
-
-  if (!user) {
-    return <Navigate to="/login" replace />
-  }
-
-  if (loading) {
-    return (
-      <main
-        className="grid min-h-screen place-items-center text-muted-foreground"
-        role="status"
-      >
-        Loading organization information…
-      </main>
-    )
-  }
-
+  }, [user, version])
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <header className="bg-white border-b border-border">
-        <div className="max-w-5xl mx-auto px-6 py-5">
-          <Link to="/loggedin" aria-label="Return to home">
-            <Logo size="sm" />
-          </Link>
+    <AppShell>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow mb-2">FAMILIAR PLACES. HELPFUL PEOPLE.</p>
+          <h1>My community</h1>
+          <p>A shared space for the places you belong.</p>
         </div>
-      </header>
-
-      <main className="flex-1 px-6 py-16">
-        <div className="max-w-3xl mx-auto">
-          <div className="mb-8">
-            <Link
-              to="/loggedin"
-              className="mb-6 inline-block text-sm font-semibold text-primary hover:underline"
-            >
-              ← Back to Home
-            </Link>
-
-            <p className="text-sm font-semibold text-accent mb-2">
-              Lost & Found
-            </p>
-
-            <h1 className="text-4xl font-serif text-primary">
-              Organization Information
-            </h1>
-
-            <p className="text-muted-foreground mt-3">
-              Contact information for your organization&apos;s Lost & Found office.
-            </p>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="bg-card border border-border rounded-(--radius) p-8"
-            >
-              <p>{error}</p>
-            </div>
-          )}
-
-          {!error && !organization && (
-            <div className="bg-card border border-border rounded-(--radius) p-8">
-              <h2 className="text-2xl font-serif text-primary">
-                No organization found
-              </h2>
-
-              <p className="mt-3 text-muted-foreground">
-                You are not currently associated with an organization.
-              </p>
-            </div>
-          )}
-
-          {!error && organization && (
-            <div className="bg-card border border-border rounded-(--radius) p-8 shadow-sm">
-              <h2 className="text-3xl font-serif text-foreground mb-8">
-                {organization.organization_name}
-              </h2>
-
-              <div className="space-y-6">
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Contact Email
-                  </p>
-
-                  <a
-                    href={`mailto:${organization.organization_email}`}
-                    className="text-lg mt-1 inline-block text-primary hover:underline"
-                  >
-                    {organization.organization_email}
-                  </a>
-                </div>
-
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Phone Number
-                  </p>
-
-                  <a
-                    href={`tel:${organization.org_phone_number}`}
-                    className="text-lg mt-1 inline-block text-primary hover:underline"
-                  >
-                    {organization.org_phone_number}
-                  </a>
-                </div>
-
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Office / Location
-                  </p>
-
-                  <p className="text-lg mt-1">
-                    {organization.org_room_number}
-                  </p>
+        <Link to="/help" className="button-secondary">
+          How membership works
+          <Icon name="help" className="size-4" />
+        </Link>
+      </div>
+      {loading ? (
+        <p
+          role="status"
+          className="surface p-10 text-center text-muted-foreground"
+        >
+          Finding your communities…
+        </p>
+      ) : error ? (
+        <FeedbackState error title="Let's try that again" description={error}>
+          <button
+            className="button-primary"
+            onClick={() => {
+              setError('')
+              setLoading(true)
+              setVersion((value) => value + 1)
+            }}
+          >
+            Try again
+          </button>
+        </FeedbackState>
+      ) : organizations.length === 0 ? (
+        <FeedbackState
+          title="Let's get you connected"
+          description="Ask your campus or workplace administrator to add your account to their organization. Once your membership is active, its posts and contact information will appear here."
+          icon="building"
+        >
+          <Link to="/help" className="button-primary">
+            Read the membership guide
+          </Link>
+          <Link to="/org-signup" className="button-secondary">
+            Register an organization
+          </Link>
+        </FeedbackState>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {organizations.map((org) => (
+            <section key={org.id} className="surface overflow-hidden">
+              <div className="community-cover">
+                <span className="rounded-2xl bg-white/15 p-4">
+                  <Icon name="building" className="size-8" />
+                </span>
+                <span className="member-chip !bg-white/15 !text-white">
+                  Active member
+                </span>
+              </div>
+              <div className="p-7">
+                <h2 className="text-3xl text-primary">
+                  {org.organization_name}
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Your local lost-and-found connection.
+                </p>
+                <dl className="mt-6 space-y-5">
+                  {org.org_room_number && (
+                    <div>
+                      <dt className="eyebrow">Office / collection point</dt>
+                      <dd className="mt-2 flex items-start gap-2 text-sm">
+                        <Icon name="pin" className="size-4" />
+                        {org.org_room_number}
+                      </dd>
+                    </div>
+                  )}
+                  {org.organization_email && (
+                    <div>
+                      <dt className="eyebrow">Email the team</dt>
+                      <dd className="mt-2">
+                        <a
+                          className="break-all text-sm font-medium text-primary hover:underline"
+                          href={`mailto:${org.organization_email}`}
+                        >
+                          {org.organization_email}
+                        </a>
+                      </dd>
+                    </div>
+                  )}
+                  {org.org_phone_number && (
+                    <div>
+                      <dt className="eyebrow">Give them a call</dt>
+                      <dd className="mt-2">
+                        <a
+                          className="text-sm font-medium text-primary hover:underline"
+                          href={`tel:${org.org_phone_number.replace(/[^+0-9]/g, '')}`}
+                        >
+                          {org.org_phone_number}
+                        </a>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <Link to="/loggedin" className="button-primary">
+                    Browse community posts
+                    <Icon name="arrow" className="size-4" />
+                  </Link>
+                  <Link to="/report/new" className="button-secondary">
+                    Post an item
+                  </Link>
                 </div>
               </div>
-            </div>
-          )}
-
-          <p className="mt-6 text-sm text-muted-foreground">
-            Additional organization details, including images and expanded location information, are being developed as part of the ongoing design.
-          </p>
+            </section>
+          ))}
         </div>
-      </main>
-
-      <Footer />
-    </div>
+      )}
+      <p className="mt-7 flex items-start gap-2 text-xs leading-6 text-muted-foreground">
+        <Icon name="shield" className="mt-1 size-4" />
+        Memberships are managed by your organization. Contact its administrator
+        if your access needs to be updated.
+      </p>
+    </AppShell>
   )
 }
-
-export default OrganizationInfo

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import Card from '../../components/Card'
 import FormField from '../../components/FormField'
-import Logo from '../../components/Logo'
+import AppShell from '../../components/AppShell'
+import Icon from '../../components/Icon'
 import { useAuth } from '../../context/auth'
 import { db } from '../../firebase/config'
 import { createPostService, type PostOrganization } from '../../services/posts'
@@ -16,13 +17,21 @@ const categories: { value: ItemCategory; label: string }[] = [
   { value: 'identification', label: 'Identification' },
   { value: 'other', label: 'Other' },
 ]
-const controlClass = 'w-full rounded-(--radius) border border-border bg-white px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring'
+const controlClass =
+  'w-full rounded-(--radius) border border-border bg-white px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring'
 
 export default function SubmitReport() {
   const { user, loading } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const type = searchParams.get('type') === 'found' ? 'found' : 'lost'
-  const [form, setForm] = useState({ title: '', description: '', category: '', location: '', occurredAt: '', organizationId: '' })
+  const [form, setForm] = useState({
+    title: '',
+    description: '',
+    category: '',
+    location: '',
+    occurredAt: '',
+    organizationId: '',
+  })
   const [error, setError] = useState('')
   const [checked, setChecked] = useState(false)
 
@@ -32,21 +41,37 @@ export default function SubmitReport() {
   const [submitting, setSubmitting] = useState(false)
   const [retry, setRetry] = useState(0)
   const inFlight = useRef(false)
-  const postId = useRef(crypto.randomUUID())
+  const [postId] = useState(() => crypto.randomUUID())
 
   useEffect(() => {
     if (!user) return
     let active = true
-    createPostService(db, user.uid).listOrganizations().then(result => {
-      if (active) { setOrganizations(result); setOrgLoading(false) }
-    }).catch(() => {
-      if (active) { setOrgError('Could not load your organizations. Please retry.'); setOrgLoading(false) }
-    })
-    return () => { active = false }
+    createPostService(db, user.uid)
+      .listOrganizations()
+      .then((result) => {
+        if (active) {
+          setOrganizations(result)
+          setOrgLoading(false)
+          if (result.length === 1)
+            setForm((previous) => ({
+              ...previous,
+              organizationId: previous.organizationId || result[0].id,
+            }))
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setOrgError('Could not load your organizations. Please retry.')
+          setOrgLoading(false)
+        }
+      })
+    return () => {
+      active = false
+    }
   }, [user, retry])
 
   function update(field: keyof typeof form, value: string) {
-    setForm(previous => ({ ...previous, [field]: value }))
+    setForm((previous) => ({ ...previous, [field]: value }))
     setError('')
     setChecked(false)
   }
@@ -56,9 +81,14 @@ export default function SubmitReport() {
     if (inFlight.current || checked || !user) return
     setError('')
     setChecked(false)
-    if (!organizations.some(org => org.id === form.organizationId)) { setError('Choose an organization.'); return }
+    if (!organizations.some((org) => org.id === form.organizationId)) {
+      setError('Choose an organization.')
+      return
+    }
     for (const [field, label, max] of [
-      ['title', 'Title', 120], ['description', 'Description', 2000], ['location', 'Location', 200],
+      ['title', 'Title', 120],
+      ['description', 'Description', 2000],
+      ['location', 'Location', 200],
     ] as const) {
       if (!form[field].trim() || form[field].trim().length > max) {
         setError(`${label} must contain 1–${max} characters.`)
@@ -66,24 +96,37 @@ export default function SubmitReport() {
       }
     }
     const occurredAt = new Date(`${form.occurredAt}T00:00:00`)
-    if (!Number.isFinite(occurredAt.getTime()) || occurredAt.getTime() > Date.now()) {
+    if (
+      !Number.isFinite(occurredAt.getTime()) ||
+      occurredAt.getTime() > Date.now()
+    ) {
       setError('Choose a valid date that is today or earlier.')
       return
     }
-    if (!categories.some(category => category.value === form.category)) {
+    if (!categories.some((category) => category.value === form.category)) {
       setError('Choose a category.')
       return
     }
     inFlight.current = true
     setSubmitting(true)
     try {
-      await createPostService(db, user.uid).createPost(form.organizationId, {
-        type, title: form.title, description: form.description,
-        category: form.category as ItemCategory, location: form.location, occurredAt,
-      }, postId.current)
+      await createPostService(db, user.uid).createPost(
+        form.organizationId,
+        {
+          type,
+          title: form.title,
+          description: form.description,
+          category: form.category as ItemCategory,
+          location: form.location,
+          occurredAt,
+        },
+        postId,
+      )
       setChecked(true)
-    } catch (error){
-      setError('The post could not be confirmed. Check your connection and organization access, then retry. If it already appears in your organization, do not submit again.')
+    } catch (error) {
+      setError(
+        'The post could not be confirmed. Check your connection and organization access, then retry. If it already appears in your organization, do not submit again.',
+      )
       console.error('Error creating post:', error)
     } finally {
       inFlight.current = false
@@ -91,73 +134,252 @@ export default function SubmitReport() {
     }
   }
 
-  if (loading) return <main className="grid min-h-screen place-items-center text-muted-foreground" role="status">Loading post form…</main>
+  if (loading)
+    return (
+      <main
+        className="grid min-h-screen place-items-center text-muted-foreground"
+        role="status"
+      >
+        Loading post form…
+      </main>
+    )
   if (!user) return <Navigate to="/login" replace />
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-5">
-          <Link to="/loggedin" aria-label="Lost and Found home"><Logo size="sm" /></Link>
-          <Link to="/loggedin" className="text-sm font-semibold text-primary hover:underline">Back to home</Link>
-        </div>
-      </header>
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
+    <AppShell>
+      <div className="mx-auto max-w-3xl">
+        <p className="eyebrow mb-2">A small post. A big difference.</p>
         <h1 className="text-3xl text-primary">Post a {type} item</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Share a few details to help reconnect an item with its owner.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Share a few details to help reconnect an item with its owner.
+        </p>
         <Card className="mt-6 p-5 sm:p-8">
-          <p id="post-preview-note" className="mb-6 rounded-lg bg-secondary p-4 text-sm text-primary">Choose the organization this post belongs to. All fields are required. Image uploads are not available yet.</p>
-          <form onSubmit={handleSubmit} aria-describedby="post-preview-note" className="flex flex-col gap-5">
-            <fieldset disabled={submitting || checked} className="flex flex-col gap-5">
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">Post type</legend>
-              <div className="flex flex-wrap gap-4">
-                {(['lost', 'found'] as const).map(option => (
-                  <label key={option} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-4 py-3 text-sm">
-                    <input type="radio" name="post-type" value={option} checked={type === option} onChange={() => {
-                      setSearchParams(previous => { previous.set('type', option); return previous }, { replace: true })
-                      setChecked(false)
-                      setError('')
-                    }} className="accent-primary" />
-                    {option === 'lost' ? 'I lost something' : 'I found something'}
-                  </label>
-                ))}
+          <p
+            id="post-preview-note"
+            className="mb-6 flex gap-3 rounded-lg bg-secondary p-4 text-sm leading-6 text-primary"
+          >
+            <Icon name="shield" className="mt-1 size-5" />
+            Choose your community and share a few helpful details. Keep one
+            distinguishing detail private to verify the owner. All fields are
+            required.
+          </p>
+          <form
+            onSubmit={handleSubmit}
+            aria-describedby="post-preview-note"
+            className="flex flex-col gap-5"
+          >
+            <fieldset
+              disabled={submitting || checked}
+              className="flex flex-col gap-5"
+            >
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">Post type</legend>
+                <div className="flex flex-wrap gap-4">
+                  {(['lost', 'found'] as const).map((option) => (
+                    <label
+                      key={option}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-4 py-3 text-sm"
+                    >
+                      <input
+                        type="radio"
+                        name="post-type"
+                        value={option}
+                        checked={type === option}
+                        onChange={() => {
+                          setSearchParams(
+                            (previous) => {
+                              const next = new URLSearchParams(previous)
+                              next.set('type', option)
+                              return next
+                            },
+                            { replace: true },
+                          )
+                          setChecked(false)
+                          setError('')
+                        }}
+                        className="accent-primary"
+                      />
+                      {option === 'lost'
+                        ? 'I lost something'
+                        : 'I found something'}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="post-organization"
+                  className="text-sm font-medium"
+                >
+                  Organization
+                </label>
+                <select
+                  id="post-organization"
+                  required
+                  disabled={orgLoading || !!orgError}
+                  value={form.organizationId}
+                  onChange={(event) =>
+                    update('organizationId', event.target.value)
+                  }
+                  className={controlClass}
+                  aria-describedby="organization-help"
+                >
+                  <option value="" disabled>
+                    {orgLoading
+                      ? 'Loading organizations…'
+                      : 'Select an organization'}
+                  </option>
+                  {organizations.map((org) => (
+                    <option key={org.id} value={org.id}>
+                      {org.name}
+                    </option>
+                  ))}
+                </select>
+                <p
+                  id="organization-help"
+                  className="text-sm text-muted-foreground"
+                >
+                  Choose an organization where you are an active member.
+                </p>
+                {orgError && (
+                  <div role="alert" className="text-sm text-red-700">
+                    {orgError}{' '}
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => {
+                        setOrgError('')
+                        setOrgLoading(true)
+                        setRetry((value) => value + 1)
+                      }}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+                {!orgLoading && !orgError && organizations.length === 0 && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    You have no eligible organizations. Join an organization or
+                    contact its administrator before posting.
+                  </p>
+                )}
+              </div>
+              <FormField
+                id="post-title"
+                label="Item title"
+                placeholder="e.g. Blue backpack"
+                value={form.title}
+                onChange={(value) => update('title', value)}
+              />
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="post-description"
+                  className="text-sm font-medium"
+                >
+                  Description
+                </label>
+                <textarea
+                  id="post-description"
+                  required
+                  rows={5}
+                  maxLength={2000}
+                  value={form.description}
+                  onChange={(event) =>
+                    update('description', event.target.value)
+                  }
+                  placeholder="Describe the item. Keep a unique detail private to help verify ownership."
+                  className={controlClass}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="post-category" className="text-sm font-medium">
+                  Category
+                </label>
+                <select
+                  id="post-category"
+                  required
+                  value={form.category}
+                  onChange={(event) => update('category', event.target.value)}
+                  className={controlClass}
+                >
+                  <option value="" disabled>
+                    Select a category
+                  </option>
+                  {categories.map((category) => (
+                    <option key={category.value} value={category.value}>
+                      {category.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <FormField
+                id="post-location"
+                label={
+                  type === 'lost' ? 'Last seen location' : 'Found location'
+                }
+                placeholder="e.g. Library, second floor"
+                value={form.location}
+                onChange={(value) => update('location', value)}
+              />
+              <FormField
+                id="post-date"
+                label={type === 'lost' ? 'Date lost' : 'Date found'}
+                type="date"
+                value={form.occurredAt}
+                onChange={(value) => update('occurredAt', value)}
+              />
+              {error && (
+                <p role="alert" className="text-sm text-red-700">
+                  {error}
+                </p>
+              )}
+              {checked && (
+                <p role="status" className="notice-success">
+                  Your post is live in your community. One step closer to a
+                  happy reunion.
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="submit"
+                  disabled={
+                    orgLoading ||
+                    !!orgError ||
+                    !form.organizationId ||
+                    submitting ||
+                    checked
+                  }
+                  className="disabled:opacity-50 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                >
+                  {submitting ? 'Posting…' : checked ? 'Posted' : 'Create post'}
+                </button>
+                {!checked && (
+                  <Link
+                    to="/loggedin"
+                    className="text-sm font-semibold text-primary hover:underline"
+                  >
+                    Back to discover
+                  </Link>
+                )}
               </div>
             </fieldset>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="post-organization" className="text-sm font-medium">Organization</label>
-              <select id="post-organization" required disabled={orgLoading || !!orgError} value={form.organizationId} onChange={event => update('organizationId', event.target.value)} className={controlClass} aria-describedby="organization-help">
-                <option value="" disabled>{orgLoading ? 'Loading organizations…' : 'Select an organization'}</option>
-                {organizations.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
-              </select>
-              <p id="organization-help" className="text-sm text-muted-foreground">Choose an organization where you are an active member.</p>
-              {orgError && <div role="alert" className="text-sm text-red-700">{orgError} <button type="button" className="underline" onClick={() => { setOrgError(''); setOrgLoading(true); setRetry(value => value + 1) }}>Retry</button></div>}
-              {!orgLoading && !orgError && organizations.length === 0 && <p role="status" className="text-sm text-muted-foreground">You have no eligible organizations. Join an organization or contact its administrator before posting.</p>}
-            </div>
-            <FormField id="post-title" label="Item title" placeholder="e.g. Blue backpack" value={form.title} onChange={value => update('title', value)} />
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="post-description" className="text-sm font-medium">Description</label>
-              <textarea id="post-description" required rows={5} maxLength={2000} value={form.description} onChange={event => update('description', event.target.value)} placeholder="Describe the item. Keep a unique detail private to help verify ownership." className={controlClass} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="post-category" className="text-sm font-medium">Category</label>
-              <select id="post-category" required value={form.category} onChange={event => update('category', event.target.value)} className={controlClass}>
-                <option value="" disabled>Select a category</option>
-                {categories.map(category => <option key={category.value} value={category.value}>{category.label}</option>)}
-              </select>
-            </div>
-            <FormField id="post-location" label={type === 'lost' ? 'Last seen location' : 'Found location'} placeholder="e.g. Library, second floor" value={form.location} onChange={value => update('location', value)} />
-            <FormField id="post-date" label={type === 'lost' ? 'Date lost' : 'Date found'} type="date" value={form.occurredAt} onChange={value => update('occurredAt', value)} />
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-            {checked && <p role="status" className="rounded-lg bg-secondary p-4 text-sm text-primary">Your post was created in the selected organization.</p>}
-            <div className="flex flex-wrap items-center gap-4">
-              <button type="submit" disabled={orgLoading || !!orgError || !form.organizationId || submitting || checked} className="disabled:opacity-50 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">{submitting ? 'Posting…' : checked ? 'Posted' : 'Create post'}</button>
-              <Link to="/loggedin" className="text-sm font-semibold text-primary hover:underline">Cancel</Link>
-            </div>
-            </fieldset>
           </form>
+          {checked && (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                to={`/items/${encodeURIComponent(form.organizationId)}/${postId}`}
+                className="button-primary"
+              >
+                View your post
+                <Icon name="arrow" className="size-4" />
+              </Link>
+              <Link to="/profile#my-posts" className="button-secondary">
+                See all your posts
+              </Link>
+            </div>
+          )}
         </Card>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   )
 }
