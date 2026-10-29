@@ -28,6 +28,7 @@ function Results({ data, query, memberId }: { data: SearchData; query: string; m
 
   return (
     <>
+      {data.communityError && <p role="alert" className="notice-error mb-6">{data.communityError}</p>}
       {memberId && <div className="surface mb-6 flex items-center gap-4 p-6">
         <Avatar name={member?.displayName ?? 'Community member'} photo={member?.photoURL} />
         <div><h2 className="text-2xl text-primary">{member?.displayName ?? 'Community member'}</h2>

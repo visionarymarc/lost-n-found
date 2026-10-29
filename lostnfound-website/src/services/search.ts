@@ -14,6 +14,7 @@ export interface SearchData {
   users: SearchUser[]
   organizations: Organization[]
   posts: Post[]
+  communityError?: string
 }
 
 // Firestore has no native full-text search. Read permitted records in pages,
@@ -52,9 +53,12 @@ export async function loadSearchData(db: Firestore, uid: string, signal?: AbortS
     }
     return { organizations, posts }
   }
-  const [users, communities] = await Promise.all([loadUsers(), loadCommunities()])
+  const [users, communities] = await Promise.allSettled([loadUsers(), loadCommunities()])
   signal?.throwIfAborted()
-  return { users, ...communities }
+  if (users.status === 'rejected') throw users.reason
+  return communities.status === 'fulfilled'
+    ? { users: users.value, ...communities.value }
+    : { users: users.value, organizations: [], posts: [], communityError: 'People results are available, but your community items could not be loaded. Refresh to try again.' }
 }
 
 export function filterSearchResults(data: SearchData, search: string, memberId = ''): SearchData {
