@@ -30,7 +30,7 @@ export default function Welcome() {
               <br />
               Found starts
               <br />
-              <em><GradientText colors={['var(--gradient-start)', 'var(--gradient-end)', 'var(--gradient-start)']} animationSpeed={12}>with us.</GradientText></em>
+              <em><GradientText colors={['var(--gradient-start)', 'var(--gradient-end)', 'var(--gradient-start)']}>with us.</GradientText></em>
             </h1>
             <p className="hero-description">
               Your favorite things deserve a way back. Connect with your campus,

@@ -10,6 +10,7 @@ type Variant = 'linear' | 'flow' | 'conic';
 export interface GradientTextProps {
   children?: ReactNode;
   colors?: string[];
+  animated?: boolean;
   animationSpeed?: number;
   variant?: Variant;
   angle?: number;
@@ -45,6 +46,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 export default function GradientText({
   children,
   colors = ['#5227FF', '#FF9FFC', '#B497CF'],
+  animated = false,
   animationSpeed = 8,
   variant = 'linear',
   angle = 90,
@@ -82,7 +84,8 @@ export default function GradientText({
 
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return undefined;
+    // Static gradients avoid repainting every frame while the page is idle.
+    if (!root || !animated) return undefined;
 
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduce = preference.matches;
@@ -209,7 +212,7 @@ export default function GradientText({
       root.removeEventListener('pointerleave', onLeave);
       wakeRef.current = null;
     };
-  }, []);
+  }, [animated]);
 
   const loop = [...palette, palette[0]];
 

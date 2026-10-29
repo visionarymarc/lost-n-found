@@ -72,10 +72,8 @@ export default function PostCard({
   }
   return (
     <motion.article className="post-card"
-      layout="position"
       initial={reduced ? false : { opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: reduced ? 1 : 0.98 }}
       whileHover={reduced ? undefined : { y: -4 }}
       transition={{ duration: reduced ? 0 : 0.25 }}>
       <div

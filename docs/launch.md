@@ -91,8 +91,12 @@ Search reads the shared `public_profiles` directory in pages of at most 100 and 
 
 ## Interface and motion
 
-- Motion for React (`motion/react`, formerly Framer Motion) animates page entrances, feed cards, navigation indicators, menus, and dialogs.
-- Lenis smooths wheel scrolling; touch scrolling stays native. Chats, dialogs, selects, and text areas keep their own scrolling. Route navigation resets scroll position and section links account for the sticky header.
-- React Bits GradientText and SpotlightCard are installed as source in `src/components/react-bits`, with the upstream license, pinned source revision, and local adaptation notes. Their effects stop when reduced motion is requested; the spotlight keeps immediate pointer/focus feedback.
+- Motion for React (`motion/react`, formerly Framer Motion) animates page entrances, feed cards, navigation indicators, menus, and dialogs. Feed filtering updates immediately, without measuring and animating the layout of every card or retaining outgoing cards during an exit animation.
+- Wheel and touch scrolling use the browser's native scrolling. Chats and dialogs contain scrolling, route navigation resets scroll position, and section links account for the sticky header. Lenis was removed to avoid wheel interception and a continuous animation loop on every route.
+- React Bits GradientText and SpotlightCard are installed as source in `src/components/react-bits`, with the upstream license, pinned source revision, and local adaptation notes. The heading gradient is static by default to avoid continuous repainting. Spotlight effects respond to interaction and respect reduced motion.
 - The system reduced-motion setting is respected at startup and when changed while the app is open. Both themes and the mobile navigation dock use the same design tokens. Ctrl/Command + K focuses header search, except while a dialog is open.
 - Browser coverage includes scrolling, section links, keyboard search, dialog scroll containment, mobile navigation, and reduced-motion changes in addition to the existing account and community workflows.
+
+Local Chromium profiling of production builds at 1440×1000 (three runs, after entrance animations settled) recorded 240–242 animation-frame callbacks and 120–121 gradient updates per two idle seconds before these changes, versus zero afterward. A 600px wheel input reached 600px by the 100ms sample with native scrolling; previously it reached about 341px at 100ms and 585px at 500ms. These measurements cover rendering and scrolling, not network or Firebase latency. The browser suite checks that idle animation work stops and wheel events remain native.
+
+The HTML establishes CSS layer order before stylesheets load, including Tailwind's properties layer. This keeps the production build's extracted route styles from placing component styles below the base reset.

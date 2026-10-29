@@ -166,7 +166,6 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
       )}
       <div
         className="chat-message-area"
-        data-lenis-prevent
         role="log"
         aria-label="Messages"
         aria-live="polite"

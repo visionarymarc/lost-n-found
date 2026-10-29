@@ -28,7 +28,6 @@ export default function Modal({
   return (
     <motion.dialog
       ref={ref}
-      data-lenis-prevent
       initial={reduced ? false : { opacity: 0, scale: 0.97, y: 10 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ duration: reduced ? 0 : 0.2 }}

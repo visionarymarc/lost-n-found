@@ -8,11 +8,10 @@ async function login(page: Page, path = '/loggedin') {
   await expect(page).toHaveURL(new RegExp(`${path}$`))
 }
 
-test('smooth scrolling, anchor navigation, and React Bits cards work without hiding content', async ({ page }, testInfo) => {
+test('native scrolling, anchor navigation, and React Bits cards work without hiding content', async ({ page }, testInfo) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/')
-  await expect(page.locator('html')).toHaveClass(/lenis/)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Lost happens.')
   await page.screenshot({ path: testInfo.outputPath('modern-landing-desktop.png'), animations: 'disabled' })
   await page.getByRole('link', { name: 'See how it works' }).click()
@@ -34,20 +33,54 @@ test('smooth scrolling, anchor navigation, and React Bits cards work without hid
   expect(errors).toEqual([])
 })
 
-test('reduced motion disables smooth scrolling and animated gradients, including live preference changes', async ({ page }) => {
+test('decorative gradients stay static with either motion preference', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(page.locator('html')).not.toHaveClass(/lenis/)
   const gradient = page.locator('.gradient-text')
   const start = await gradient.getAttribute('style')
   await page.waitForTimeout(250)
   expect(await gradient.getAttribute('style')).toBe(start)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await expect(page.locator('html')).toHaveClass(/lenis/)
-  await expect.poll(async () => gradient.getAttribute('style')).not.toBe(start)
+  await gradient.hover()
+  await page.waitForTimeout(250)
+  expect(await gradient.getAttribute('style')).toBe(start)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect(page.locator('html')).not.toHaveClass(/lenis/)
+  await page.waitForTimeout(250)
+  expect(await gradient.getAttribute('style')).toBe(start)
+})
+
+test('the settled landing page stops scheduling animation frames and leaves wheel events native', async ({ page }) => {
+  await page.addInitScript(() => {
+    const activity = { frames: 0, wheelEvents: 0, preventedWheelEvents: 0 }
+    Object.assign(window, { animationActivity: activity })
+    const raf = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (callback) => raf((time) => {
+      activity.frames++
+      callback(time)
+    })
+    window.addEventListener('wheel', (event) => {
+      setTimeout(() => {
+        activity.wheelEvents++
+        if (event.defaultPrevented) activity.preventedWheelEvents++
+      }, 0)
+    }, { passive: true })
+  })
+  const activity = () => page.evaluate(() => (window as typeof window & {
+    animationActivity: { frames: number; wheelEvents: number; preventedWheelEvents: number }
+  }).animationActivity)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  // Let the finite entrance animations finish before measuring idle work.
+  await page.waitForTimeout(1500)
+  const before = await activity()
+  await page.waitForTimeout(500)
+  expect((await activity()).frames - before.frames).toBeLessThan(5)
+  await page.mouse.move(700, 400)
+  await page.mouse.wheel(0, 600)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(500)
+  await expect.poll(async () => (await activity()).wheelEvents).toBe(1)
+  expect((await activity()).preventedWheelEvents).toBe(0)
 })
 
 test('search shortcut, modal scroll containment, and mobile dock preserve navigation', async ({ page }, testInfo) => {
