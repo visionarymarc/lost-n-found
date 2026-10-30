@@ -45,7 +45,7 @@
   .button-primary:active:not(:disabled), .button-secondary:active:not(:disabled), .button-gold:active:not(:disabled) { transform: translateY(0) scale(0.98); }
   .button-secondary:hover:not(:disabled) { box-shadow: var(--elevation-soft); }
   .button-primary > svg, .button-secondary > svg, .feature-action > svg { transition: transform 0.2s; }
-  .button-primary:hover > svg:last-child, .feature-link:hover .feature-action > svg { transform: translateX(3px); }
+  .button-primary:hover:not(:disabled) > svg:last-child,.feature-link:hover .feature-action > svg { transform: translateX(3px); }
   .eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.17em; }
   .app-layout { max-width: none; padding-top: 48px; }
   .app-layout > main { width: 100%; max-width: 1440px; justify-self: center; }

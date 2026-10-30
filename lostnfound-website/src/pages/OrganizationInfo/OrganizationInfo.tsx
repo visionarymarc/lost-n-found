@@ -15,14 +15,21 @@ export default function Community() {
   const [params] = useSearchParams()
   const selectedId = params.get('organization')
   const [organizations, setOrganizations] = useState<Organization[]>([])
+  const [canJoinOrg, setCanJoinOrg] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   useEffect(() => {
     if (!user) return
     let active = true
-    createLostFoundService(db, user.uid)
-      .getMyOrganizations()
+
+    const lostFoundService = createLostFoundService(db, user.uid)
+    lostFoundService
+      .canJoinOrg()
+      .then((value) => {
+        setCanJoinOrg(value)
+        return lostFoundService.getMyOrganizations()
+      })
       .then((value) => {
         if (active) {
           setOrganizations(value)
@@ -47,13 +54,21 @@ export default function Community() {
       <div className="page-heading">
         <div>
           <p className="eyebrow mb-2">FAMILIAR PLACES. HELPFUL PEOPLE.</p>
-          <h1>My community</h1>
+          <h1>My communities</h1>
           <p>A shared space for the places you belong.</p>
         </div>
-        <Link to="/help" className="button-secondary">
-          How membership works
-          <Icon name="help" className="size-4" />
-        </Link>
+        <div className="flex gap-4">
+          {organizations.length !== 0 ?
+            <button className="button-primary" disabled={canJoinOrg || loading}>
+              Join an Organization
+              <Icon name="plus" className="size-4" />
+            </button> : null
+          }
+          <Link to="/help" className="button-secondary">
+            How membership works
+            <Icon name="help" className="size-4" />
+          </Link>
+        </div>
       </div>
       {loading ? (
         <p
@@ -78,15 +93,13 @@ export default function Community() {
       ) : organizations.length === 0 ? (
         <FeedbackState
           title="Let's get you connected"
-          description="Ask your campus or workplace administrator to add your account to their organization. Once your membership is active, its posts and contact information will appear here."
+          description="Press Join an Organization to see a list of public organization communities to join. Once you join an organization, its contact information will appear here and you will be able to its posts."
           icon="building"
         >
-          <Link to="/help" className="button-primary">
-            Read the membership guide
-          </Link>
-          <Link to="/org-signup" className="button-secondary">
-            Register an organization
-          </Link>
+          <button className="button-primary" disabled={canJoinOrg || loading}>
+            Join an Organization
+            <Icon name="plus" className="size-4" />
+          </button>
         </FeedbackState>
       ) : selectedId && !organizations.some((org) => org.id === selectedId) ? (
         <FeedbackState title="This organization isn't available" description="You can view organizations where you have an active membership." icon="building">

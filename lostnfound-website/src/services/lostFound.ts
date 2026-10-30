@@ -110,12 +110,24 @@ function itemDetails(input: Omit<ItemInput, 'type'>) {
 export function createLostFoundService(db: Firestore, userId: string) {
   id(userId)
 
+  const userRef = (userId: string) => doc(db, 'users', id(userId))
+
   const orgRef = (orgId: string) => doc(db, 'organizations', id(orgId))
   const itemsRef = (orgId: string) => collection(orgRef(orgId), 'items')
   const itemRef = (orgId: string, itemId: string) => doc(itemsRef(orgId), id(itemId))
 
   const claimRef = (orgId: string, itemId: string, claimantId: string) =>
     doc(itemRef(orgId, itemId), 'claims', id(claimantId))
+
+  async function canJoinOrg(): Promise<boolean> {
+    const userDoc = await getDoc(userRef(userId))
+    if (userDoc.exists()) {
+      const orgJoinPermission = userDoc.get('restricted')
+
+      return orgJoinPermission
+    }
+    return false
+  }
 
   async function getMyOrganizations(): Promise<Organization[]> {
     const memberships = await getDocs(query(
@@ -135,6 +147,7 @@ export function createLostFoundService(db: Firestore, userId: string) {
   }
 
   return {
+    canJoinOrg,
     getMyOrganizations,
     async getOrganization(orgId: string): Promise<Organization | null> {
       const snapshot = await getDoc(orgRef(orgId))
