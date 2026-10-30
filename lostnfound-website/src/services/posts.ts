@@ -1,7 +1,44 @@
-import { collection, doc, serverTimestamp, setDoc, Timestamp, type Firestore } from 'firebase/firestore'
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  getCountFromServer,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  startAfter,
+  Timestamp,
+  updateDoc,
+  where,
+  type Firestore,
+  type QueryDocumentSnapshot,
+  type DocumentData,
+  type QueryConstraint,
+} from 'firebase/firestore'
 import { createLostFoundService, type ItemInput } from './lostFound'
 
-export interface PostOrganization { id: string; name: string }
+export interface PostOrganization {
+  id: string
+  name: string
+}
+export interface Post {
+  id: string
+  organizationId: string
+  organizationName: string
+  author_id: string
+  creation_date: Timestamp | null
+  resolved: boolean
+  post_title: string
+  post_body: string
+  item_category: string
+  item_type: 'lost' | 'found'
+  item_location: string
+  occurred_at: Timestamp | null
+}
+export type PostCursor = QueryDocumentSnapshot<DocumentData>
 
 export function createPostService(db: Firestore, userId: string) {
   function organizationRef(id: string) {
@@ -9,27 +46,113 @@ export function createPostService(db: Firestore, userId: string) {
     return doc(db, 'organizations', id)
   }
   return {
-    async listOrganizations(): Promise<PostOrganization[]> {
-      const organizations = await createLostFoundService(db, userId).getMyOrganizations()
-      return organizations.map(org => ({ id: org.id, name: org.organization_name }))
+    async listPosts(org: PostOrganization, mine = false, cursor?: PostCursor) {
+      const constraints: QueryConstraint[] = mine
+        ? [where('author_id', '==', userId)]
+        : []
+      constraints.push(orderBy('creation_date', 'desc'))
+      if (cursor) {
+        if (cursor.ref.parent.path !== `organizations/${org.id}/posts`)
+          throw new Error('Invalid post cursor.')
+        constraints.push(startAfter(cursor))
+      }
+      constraints.push(limit(24))
+      const snapshot = await getDocs(
+        query(collection(organizationRef(org.id), 'posts'), ...constraints),
+      )
+      return {
+        posts: snapshot.docs.map(
+          (document) =>
+            ({
+              ...document.data(),
+              id: document.id,
+              organizationId: org.id,
+              organizationName: org.name,
+            }) as Post,
+        ),
+        cursor: snapshot.size === 24 ? snapshot.docs.at(-1) : undefined,
+      }
     },
-    async createPost(orgId: string, input: ItemInput, postId: string): Promise<string> {
+    async getPost(orgId: string, postId: string): Promise<Post | null> {
+      if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
+      const snapshot = await getDoc(
+        doc(organizationRef(orgId), 'posts', postId),
+      )
+      return snapshot.exists()
+        ? ({
+            ...snapshot.data(),
+            id: postId,
+            organizationId: orgId,
+            organizationName: '',
+          } as Post)
+        : null
+    },
+    async getMyCounts(orgId: string) {
+      const posts = collection(organizationRef(orgId), 'posts')
+      const own = where('author_id', '==', userId)
+      const [total, resolved] = await Promise.all([
+        getCountFromServer(query(posts, own)),
+        getCountFromServer(query(posts, own, where('resolved', '==', true))),
+      ])
+      return { total: total.data().count, resolved: resolved.data().count }
+    },
+    async setResolved(orgId: string, postId: string, resolved: boolean) {
+      if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
+      await updateDoc(doc(organizationRef(orgId), 'posts', postId), {
+        resolved,
+      })
+    },
+    async listOrganizations(): Promise<PostOrganization[]> {
+      const organizations = await createLostFoundService(
+        db,
+        userId,
+      ).getMyOrganizations()
+      return organizations.map((org) => ({
+        id: org.id,
+        name: org.organization_name,
+      }))
+    },
+    async createPost(
+      orgId: string,
+      input: ItemInput,
+      postId: string,
+    ): Promise<string> {
       const org = organizationRef(orgId)
       if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
       const clean = (value: string, max: number) => {
-        if (!value.trim() || value.trim().length > max) throw new Error('Check the post field lengths.')
+        if (!value.trim() || value.trim().length > max)
+          throw new Error('Check the post field lengths.')
         return value.trim()
       }
-      if (!['lost', 'found'].includes(input.type)
-        || !['electronics', 'clothing', 'keys', 'bags', 'identification', 'other'].includes(input.category)) throw new Error('Choose a valid post type and category.')
-      if (!Number.isFinite(input.occurredAt.getTime()) || input.occurredAt.getTime() > Date.now()) throw new Error('Choose a date that is today or earlier.')
+      if (
+        !['lost', 'found'].includes(input.type) ||
+        ![
+          'electronics',
+          'clothing',
+          'keys',
+          'bags',
+          'identification',
+          'other',
+        ].includes(input.category)
+      )
+        throw new Error('Choose a valid post type and category.')
+      if (
+        !Number.isFinite(input.occurredAt.getTime()) ||
+        input.occurredAt.getTime() > Date.now()
+      )
+        throw new Error('Choose a date that is today or earlier.')
       // A stable ID prevents a retry from creating a second post after an uncertain response.
       const ref = doc(collection(org, 'posts'), postId)
       await setDoc(ref, {
-        author_id: userId, creation_date: serverTimestamp(), resolved: false,
-        post_title: clean(input.title, 120), post_body: clean(input.description, 2000),
-        item_category: input.category, item_images: [],
-        item_type: input.type, item_location: clean(input.location, 200),
+        author_id: userId,
+        creation_date: serverTimestamp(),
+        resolved: false,
+        post_title: clean(input.title, 120),
+        post_body: clean(input.description, 2000),
+        item_category: input.category,
+        item_images: [],
+        item_type: input.type,
+        item_location: clean(input.location, 200),
         occurred_at: Timestamp.fromDate(input.occurredAt),
       })
       return ref.id

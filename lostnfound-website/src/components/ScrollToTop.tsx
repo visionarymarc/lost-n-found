@@ -1,13 +1,19 @@
-// Component that scrolls the window to the top when navigating to different pages
 import { useLayoutEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 
 export default function ScrollToTop() {
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
 
   useLayoutEffect(() => {
-    window.scrollTo(0, 0)
-  }, [pathname])
+    const target = hash ? document.getElementById(hash.slice(1)) : null
+    window.scrollTo({
+      top: target
+        ? window.scrollY + target.getBoundingClientRect().top
+          - (document.querySelector('header')?.getBoundingClientRect().height ?? 100) - 24
+        : 0,
+      behavior: 'instant',
+    })
+  }, [pathname, hash])
 
   return null
 }

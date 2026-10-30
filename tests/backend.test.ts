@@ -12,6 +12,9 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
+  query,
+  where,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -2284,7 +2287,153 @@ test('post organization lookup and creation use the new organization hierarchy',
       ...valid, creation_date: serverTimestamp(), ...change,
     }))
   }
-  await assertFails(updateDoc(doc(db('alice'), 'organizations/campus/posts/found'), { resolved: true }))
+  await updateDoc(doc(db('alice'), 'organizations/campus/posts/found'), { resolved: true })
+  assert.equal((await getDoc(doc(db('alice'), 'organizations/campus/posts/found'))).data()?.resolved, true)
   const anonymous = env.unauthenticatedContext().firestore() as unknown as Firestore
   await assertFails(getDoc(doc(anonymous, 'organizations/campus/posts/found')))
+})
+
+test('profiles persist privately, share only a name/photo, and cannot grant privileges', async () => {
+  const { createProfileService, emptyProfile } = await import('../lostnfound-website/src/services/profiles.ts')
+  const alice = createProfileService(db('alice'), 'alice')
+  assert.equal(await alice.getProfile(), null)
+  await alice.saveProfile({ ...emptyProfile, displayName: '  Alice Demo  ', bio: 'A private biography', school: 'Campus', workplace: 'Library', location: 'New York' })
+  assert.equal((await alice.getProfile())?.displayName, 'Alice Demo')
+  assert.equal((await alice.getProfile())?.school, 'Campus')
+  const publicData = (await getDoc(doc(db('bob'), 'public_profiles/alice'))).data()!
+  assert.deepEqual(Object.keys(publicData).sort(), ['displayName', 'photoURL', 'updatedAt'])
+  assert.equal(publicData.displayName, 'Alice Demo')
+  await assertFails(getDoc(doc(db('bob'), 'profiles/alice')))
+  await assertFails(createProfileService(db('bob'), 'alice').saveProfile({ ...emptyProfile, displayName: 'Forged identity' }))
+  await assertFails(getDocs(collection(db('alice'), 'profiles')))
+  await assertFails(getDocs(collection(db('alice'), 'public_profiles')))
+  const directory = await getDocs(query(collection(db('alice'), 'public_profiles'), limit(100)))
+  assert.equal(directory.docs[0].data().displayName, 'Alice Demo')
+  assert.deepEqual(Object.keys(directory.docs[0].data()).sort(), ['displayName', 'photoURL', 'updatedAt'])
+  await assertFails(getDocs(query(collection(db('alice'), 'public_profiles'), limit(101))))
+  const anonymous = env.unauthenticatedContext().firestore() as unknown as Firestore
+  await assertFails(getDoc(doc(anonymous, 'public_profiles/alice')))
+  await assertFails(getDocs(query(collection(anonymous, 'public_profiles'), limit(100))))
+  await assertFails(getDoc(doc(anonymous, 'profiles/alice')))
+  await assertFails(setDoc(doc(db('alice'), 'users/alice'), { role: 'ADMIN' }))
+  const valid = { ...emptyProfile, displayName: 'Alice', updatedAt: serverTimestamp() }
+  for (const change of [{ role: 'ADMIN' }, { bio: 'x'.repeat(501) }, { displayName: ' ' }, { photoURL: 'https://tracker.invalid/photo.jpg' }, { photoURL: 'data:image/svg+xml;base64,PHN2Zz4=' }, { photoURL: 'data:image/png;base64,' + 'A'.repeat(160000) }, { school: false }, { updatedAt: Timestamp.fromMillis(0) }]) {
+    await assertFails(setDoc(doc(db('alice'), 'profiles/alice'), { ...valid, ...change }))
+  }
+  await assertFails(setDoc(doc(db('alice'), 'public_profiles/alice'), { displayName: 'Alice', photoURL: '', email: 'alice@example.test', updatedAt: serverTimestamp() }))
+  await alice.saveProfile({ ...emptyProfile, displayName: 'Alice', photoURL: 'data:image/png;base64,aGVsbG8=' })
+  await alice.saveProfile({ ...emptyProfile, displayName: 'Alice', photoURL: '' })
+  assert.equal((await alice.getProfile())?.photoURL, '')
+  assert.equal((await getDoc(doc(db('bob'), 'public_profiles/alice'))).data()?.photoURL, '')
+})
+
+test('search includes older posts and paginated public names while respecting organization access', async () => {
+  const { loadSearchData, filterSearchResults } = await import('../lostnfound-website/src/services/search.ts')
+  await env.withSecurityRulesDisabled(async (context) => {
+    const database = context.firestore() as unknown as Firestore
+    const batch = writeBatch(database)
+    for (let i = 0; i < 102; i++) {
+      batch.set(doc(database, 'public_profiles', `person-${String(i).padStart(3, '0')}`), {
+        displayName: i === 101 ? 'Zoë Explorer' : `Member ${i}`, photoURL: '', updatedAt: Timestamp.now(),
+      })
+    }
+    for (const org of ['campus', 'other-campus']) {
+      for (let i = 0; i < 26; i++) {
+        batch.set(doc(database, 'organizations', org, 'posts', `post-${i}`), {
+          author_id: i === 25 ? 'person-101' : 'alice', creation_date: Timestamp.fromMillis(Date.now() - i * 1000),
+          resolved: false, post_title: i === 25 ? 'Vintage headphones' : 'Backpack', post_body: 'Left by the study desks.',
+          item_category: 'electronics', item_type: 'found', item_location: 'Library', occurred_at: Timestamp.now(),
+        })
+      }
+    }
+    await batch.commit()
+  })
+  const result = await loadSearchData(db('alice'), 'alice')
+  assert.equal(result.users.length, 102)
+  assert.equal(result.posts.length, 26)
+  assert.deepEqual(result.organizations.map((org) => org.id), ['campus'])
+  assert.ok(result.posts.every((post) => post.organizationId === 'campus'))
+  assert.deepEqual(Object.keys(result.users[0]).sort(), ['displayName', 'id', 'photoURL'])
+  assert.equal(filterSearchResults(result, '  ZOE  explorer ').users[0]?.id, 'person-101')
+  assert.equal(filterSearchResults(result, 'HEADPHONES library').posts[0]?.id, 'post-25')
+  assert.equal(filterSearchResults(result, 'CAMPUS').organizations.length, 1)
+  assert.equal(filterSearchResults(result, 'not present anywhere').posts.length, 0)
+  const shared = filterSearchResults(result, '', 'person-101')
+  assert.equal(shared.posts.length, 1)
+  assert.equal(shared.users.length, 0)
+  assert.equal(shared.organizations.length, 0)
+  const emptyMember = await loadSearchData(db('new-user'), 'new-user')
+  assert.equal(emptyMember.posts.length, 0)
+  assert.equal(emptyMember.organizations.length, 0)
+  assert.equal(emptyMember.users.length, 102)
+  const controller = new AbortController()
+  controller.abort()
+  await assert.rejects(loadSearchData(db('alice'), 'alice', controller.signal), { name: 'AbortError' })
+})
+
+test('post history filters by owner, paginates, counts, and only authors can resolve', async () => {
+  const { createPostService } = await import('../lostnfound-website/src/services/posts.ts')
+  const alice = createPostService(db('alice'), 'alice')
+  const bob = createPostService(db('bob'), 'bob')
+  for (let i = 0; i < 25; i++) await alice.createPost('campus', input, `alice-post-${i}`)
+  await bob.createPost('campus', input, 'bob-post')
+  const first = await alice.listPosts({ id: 'campus', name: 'Campus' }, true)
+  assert.equal(first.posts.length, 24)
+  assert.ok(first.posts.every(post => post.author_id === 'alice'))
+  assert.ok(first.cursor)
+  const next = await alice.listPosts({ id: 'campus', name: 'Campus' }, true, first.cursor)
+  assert.equal(next.posts.length, 1)
+  assert.equal(new Set([...first.posts, ...next.posts].map(post => post.id)).size, 25)
+  assert.equal(next.cursor, undefined)
+  await alice.setResolved('campus', 'alice-post-0', true)
+  assert.deepEqual(await alice.getMyCounts('campus'), { total: 25, resolved: 1 })
+  await assertFails(bob.setResolved('campus', 'alice-post-0', false))
+  await assertFails(updateDoc(doc(db('alice'), 'organizations/campus/posts/alice-post-0'), { post_title: 'Forged title' }))
+  await assertFails(updateDoc(doc(db('alice'), 'organizations/campus/posts/alice-post-0'), { author_id: 'bob' }))
+  await assertFails(updateDoc(doc(db('alice'), 'organizations/campus/posts/alice-post-0'), { resolved: 'yes' }))
+  await alice.setResolved('campus', 'alice-post-0', false)
+  assert.deepEqual(await alice.getMyCounts('campus'), { total: 25, resolved: 0 })
+  await assertFails(createPostService(db('outsider'), 'outsider').listPosts({ id: 'campus', name: 'Campus' }))
+})
+
+test('item conversations are private, immutable, and messages cannot impersonate another sender', async () => {
+  const { createPostService } = await import('../lostnfound-website/src/services/posts.ts')
+  const { createMessageService } = await import('../lostnfound-website/src/services/messages.ts')
+  const posts = createPostService(db('alice'), 'alice')
+  await posts.createPost('campus', input, 'chat-item')
+  const post = (await posts.getPost('campus', 'chat-item'))!
+  const bob = createMessageService(db('bob'), 'bob')
+  const alice = createMessageService(db('alice'), 'alice')
+  const conversationId = await bob.startConversation(post)
+  assert.equal(await bob.startConversation(post), conversationId)
+  const conversationRef = (uid: string) => doc(db(uid), 'user_messages', conversationId)
+  assert.ok((await getDoc(conversationRef('alice'))).exists())
+  assert.ok((await getDoc(conversationRef('bob'))).exists())
+  await assertFails(getDoc(conversationRef('carol')))
+  await assertFails(getDocs(collection(db('carol'), 'user_messages')))
+  assert.equal((await getDocs(query(collection(db('bob'), 'user_messages'), where('messenger_id', '==', 'bob')))).size, 1)
+  assert.equal((await getDocs(query(collection(db('alice'), 'user_messages'), where('poster_id', '==', 'alice')))).size, 1)
+  await assertFails(updateDoc(conversationRef('bob'), { poster_id: 'carol' }))
+  await assertFails(deleteDoc(conversationRef('bob')))
+  await bob.sendMessage(conversationId, 'I can describe this backpack.', 'message-one')
+  await bob.sendMessage(conversationId, 'I can describe this backpack.', 'message-one')
+  await alice.sendMessage(conversationId, 'Great! What is inside?', 'message-two')
+  const messages = (uid: string) => collection(conversationRef(uid), 'messages')
+  assert.equal((await getDocs(messages('alice'))).size, 2)
+  await assertFails(getDocs(messages('carol')))
+  await assertFails(createMessageService(db('carol'), 'carol').sendMessage(conversationId, 'Intruder', 'message-three'))
+  await assertFails(setDoc(doc(messages('bob'), 'forged'), { sender_id: 'alice', text: 'Impersonation', sent_at: serverTimestamp() }))
+  for (const change of [{ text: ' ' }, { text: 'x'.repeat(5001) }, { sent_at: Timestamp.fromMillis(0) }, { attachment: 'unvalidated' }]) {
+    await assertFails(setDoc(doc(messages('bob'), 'invalid'), { sender_id: 'bob', text: 'Hello', sent_at: serverTimestamp(), ...change }))
+  }
+  await assertFails(updateDoc(doc(messages('bob'), 'message-one'), { text: 'Changed after sending' }))
+  await assertFails(deleteDoc(doc(messages('bob'), 'message-one')))
+  await assertFails(createMessageService(db('outsider'), 'outsider').startConversation(post))
+  await assertFails(createMessageService(db('carol'), 'carol').startConversation({ ...post, author_id: 'bob' }))
+  await posts.setResolved('campus', post.id, true)
+  await assertFails(createMessageService(db('carol'), 'carol').startConversation(post))
+  // Existing participants retain their conversation after the post is resolved.
+  await alice.sendMessage(conversationId, 'Thanks for picking it up.', 'message-four')
+  const anonymous = env.unauthenticatedContext().firestore() as unknown as Firestore
+  await assertFails(getDoc(doc(anonymous, 'user_messages', conversationId)))
 })

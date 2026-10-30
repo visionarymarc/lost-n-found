@@ -1,36 +1,156 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import LandingPage from './pages/LandingPage/LandingPage'
-import OrganizationSignup from './pages/OrganizationSignup/OrganizationSignup'
+import { lazy, Suspense, type ReactNode } from 'react'
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+  Link,
+} from 'react-router-dom'
+import { useAuth } from './context/auth'
 import ScrollToTop from './components/ScrollToTop'
-import UserSignup from './pages/UserSignup/UserSignup'
-import UserLogin from './pages/UserLogin/UserLogin'
-import LoggedIn from './pages/LoggedInPage/LoggedIn'
-import OrganizationInfo from './pages/OrganizationInfo/OrganizationInfo'
-import { useAuth } from "./context/auth";
-import {DirectMessageSidebar} from "./components/DirectMessageSideBar.tsx";
+import AppHeader from './components/AppHeader'
+import FeedbackState from './components/FeedbackState'
 
-import SubmitReport from './pages/SubmitReport/SubmitReport'
+const LandingPage = lazy(() => import('./pages/LandingPage/LandingPage'))
+const UserLogin = lazy(() => import('./pages/UserLogin/UserLogin'))
+const UserSignup = lazy(() => import('./pages/UserSignup/UserSignup'))
+const OrganizationSignup = lazy(
+  () => import('./pages/OrganizationSignup/OrganizationSignup'),
+)
+const Home = lazy(() => import('./pages/LoggedInPage/LoggedIn'))
+const Profile = lazy(() => import('./pages/Profile/Profile'))
+const Account = lazy(() => import('./pages/Account/Account'))
+const Messages = lazy(() => import('./pages/Messages/Messages'))
+const Community = lazy(
+  () => import('./pages/OrganizationInfo/OrganizationInfo'),
+)
+const SubmitReport = lazy(() => import('./pages/SubmitReport/SubmitReport'))
+const ItemDetail = lazy(() => import('./pages/ItemDetail/ItemDetail'))
+const Help = lazy(() => import('./pages/Help/Help'))
+const Notifications = lazy(() => import('./pages/Notifications/Notifications'))
+const Search = lazy(() => import('./pages/Search/Search'))
 
-function App() {
-    const {user, loading} = useAuth()
+function Loading() {
   return (
-      <>
-          <BrowserRouter>
-              <ScrollToTop />
-              <Routes>
-                  <Route path="/" element={<LandingPage />} />
-                  <Route path="/org-signup" element={<OrganizationSignup />} />
-                  <Route path="/signup" element={<UserSignup />} />
-                  <Route path="/login" element={<UserLogin />} />
-                  <Route path="/loggedin" element={<LoggedIn />} />
-                  <Route path="/info" element={<OrganizationInfo />} />
-                  <Route path="/report/new" element={<SubmitReport />} />
-              </Routes>
-          </BrowserRouter>
-          {!loading && user && <DirectMessageSidebar />}
-      </>
-
+    <div className="grid min-h-[60vh] place-items-center" role="status">
+      <div className="text-center">
+        <span className="loading-spinner" />
+        <p className="mt-4 text-sm text-muted-foreground">
+          Getting things ready…
+        </p>
+      </div>
+    </div>
   )
 }
-
-export default App
+function Protected({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth()
+  const location = useLocation()
+  if (loading) return <Loading />
+  if (!user)
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          returnTo: location.pathname + location.search + location.hash,
+        }}
+      />
+    )
+  return children
+}
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<Loading />}>
+        <ScrollToTop />
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<UserLogin />} />
+          <Route path="/signup" element={<UserSignup />} />
+          <Route path="/org-signup" element={<OrganizationSignup />} />
+          <Route
+            path="/loggedin"
+            element={
+              <Protected>
+                <Home />
+              </Protected>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <Protected>
+                <Profile />
+              </Protected>
+            }
+          />
+          <Route
+            path="/messages"
+            element={
+              <Protected>
+                <Messages />
+              </Protected>
+            }
+          />
+          <Route
+            path="/messages/:conversationId"
+            element={
+              <Protected>
+                <Messages />
+              </Protected>
+            }
+          />
+          <Route path="/notifications" element={<Protected><Notifications /></Protected>} />
+          <Route path="/account" element={<Protected><Account /></Protected>} />
+          <Route path="/search" element={<Protected><Search /></Protected>} />
+          <Route path="/chats" element={<Navigate to="/messages" replace />} />
+          <Route
+            path="/info"
+            element={
+              <Protected>
+                <Community />
+              </Protected>
+            }
+          />
+          <Route
+            path="/report/new"
+            element={
+              <Protected>
+                <SubmitReport />
+              </Protected>
+            }
+          />
+          <Route
+            path="/items/:organizationId/:postId"
+            element={
+              <Protected>
+                <ItemDetail />
+              </Protected>
+            }
+          />
+          <Route path="/help" element={<Help />} />
+          <Route
+            path="*"
+            element={
+              <>
+                <AppHeader />
+                <main className="mx-auto max-w-2xl px-5 py-20">
+                  <FeedbackState
+                    title="A little lost? Let's get you home."
+                    description="We couldn't find this page. Your next happy reunion might be just around the corner."
+                    icon="compass"
+                  >
+                    <Link to="/" className="button-primary">
+                      Back to home
+                    </Link>
+                  </FeedbackState>
+                </main>
+              </>
+            }
+          />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  )
+}

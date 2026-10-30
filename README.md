@@ -21,7 +21,7 @@ A community-focused lost and found web application for campuses and organization
 | Institution | Farmingdale State College |
 | Instructor | Dr. Mary Villani |
 | Semester | Fall 2026 |
-| Current stage | Backend implementation; frontend scaffolding |
+| Current stage | Integrated community UI, profiles, item posts, and chats; launch validation |
 | Development approach | Agile / Scrum |
 | Default branch | `main` |
 | Technology stack | React / TypeScript / Vite, Firebase Auth, Cloud Firestore |
@@ -34,7 +34,7 @@ The application is planned around individual campuses and organizations, helping
 
 This repository is the team's official home for source code, technical documentation, and implementation history throughout the semester.
 
-> **Project status:** The Firebase backend supports organization-scoped lost/found reports and private recovery claims, with access rules and emulator tests. The frontend is still a starter scaffold. Marketplace policy and implementation remain future work. See the [backend guide](docs/backend.md) for setup and integration.
+> **Project status:** The app includes editable profiles with photos, real community posts, personal post history, item details, and a dedicated private chats inbox. Legacy reports and recovery claims remain supported by the backend. See the [local preview and launch guide](docs/launch.md) for setup, data access, checks, and the Firebase configuration required before live launch. Marketplace policy and implementation remain future work.
 
 ## ✨ Planned features
 
@@ -123,7 +123,9 @@ npm run lint
 ```
 
 Start local Firebase services with `npm run emulators`. In another terminal, run
-`npm run seed:emulators`, then `npm --workspace lostnfound-website run dev`.
+`npm run seed:emulators`, then `npm run dev:demo` and open `http://localhost:5174`.
+The demo command uses emulator settings without changing an existing `.env`.
+Use `npm --workspace lostnfound-website run dev` to run with your existing environment instead.
 The example environment uses emulators; real Firebase settings belong in the
 ignored local `.env`. The root lockfile manages both npm workspaces and tests.
 
@@ -134,6 +136,10 @@ Implemented backend features:
 - Newest-first listings with type/status filters and cursor pagination.
 - Private recovery claims, withdrawal/rejection, and atomic acceptance.
 - Local emulator setup, demo seeding, integration tests, and deployable indexes.
+- Persistent private profiles with a separately shared display name/photo.
+- Real post browsing, search and filters, personal history, and author-controlled resolution.
+- Participant-only conversations and realtime messages linked to organization posts.
+- Browser tests for the complete profile, posting, and two-account messaging flows.
 
 See [docs/backend.md](docs/backend.md) for the service API, membership provisioning,
 real-project deployment, and the remaining scope. Pushing this code does not deploy

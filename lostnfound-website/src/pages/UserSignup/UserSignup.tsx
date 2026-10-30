@@ -1,13 +1,17 @@
-import { useState } from "react";
-import { functions } from "../../firebase/config";
-import { useNavigate } from "react-router-dom"
-import LoginNavbar from "../../components/LoginNavbar.tsx";
-import Card from "../../components/Card.tsx";
-import FormField from "../../components/FormField.tsx";
-import Footer from "../../components/Footer.tsx";
-import { FunctionsError, httpsCallable } from "firebase/functions";
-import { validateUserSignupForm, type UserSignupFormData, type UserSignupFormValidationResult } from "../../utils/formValidation.ts";
-import LoadingStateCard from "../../components/LoadingStateCard.tsx";
+import { useState } from 'react'
+import { functions } from '../../firebase/config'
+import { useNavigate } from 'react-router-dom'
+import LoginNavbar from '../../components/LoginNavbar.tsx'
+import Card from '../../components/Card.tsx'
+import FormField from '../../components/FormField.tsx'
+import Footer from '../../components/Footer.tsx'
+import { FunctionsError, httpsCallable } from 'firebase/functions'
+import {
+  validateUserSignupForm,
+  type UserSignupFormData,
+  type UserSignupFormValidationResult,
+} from '../../utils/formValidation.ts'
+import LoadingStateCard from '../../components/LoadingStateCard.tsx'
 
 export interface UserSignupData {
   userFirstName: string
@@ -17,23 +21,30 @@ export interface UserSignupData {
 }
 
 interface UserSignupResponse {
-  success: boolean;
+  success: boolean
 }
 
-const registerUser = httpsCallable<UserSignupData, UserSignupResponse>(functions, "registerUser")
+const registerUser = httpsCallable<UserSignupData, UserSignupResponse>(
+  functions,
+  'registerUser',
+)
 
 export default function UserSignup() {
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [submitError, setSubmitError] = useState("")
+  const [submitError, setSubmitError] = useState('')
   const [userCreated, setUserCreated] = useState(false)
-  const navigate = useNavigate();
+  const navigate = useNavigate()
 
   const [form, setForm] = useState({
-    userFirstName: '', userLastName: '', userEmail: '', password: '', confirmPassword: ''
+    userFirstName: '',
+    userLastName: '',
+    userEmail: '',
+    password: '',
+    confirmPassword: '',
   })
 
   const [errors, setErrors] = useState<
-    UserSignupFormValidationResult["errors"]
+    UserSignupFormValidationResult['errors']
   >({})
 
   const [touched, setTouched] = useState<
@@ -45,13 +56,13 @@ export default function UserSignup() {
     userLastName: form.userLastName,
     userEmail: form.userEmail,
     password: form.password,
-    confirmPassword: form.confirmPassword
+    confirmPassword: form.confirmPassword,
   }).isValid
 
   function handleBlur(field: keyof UserSignupFormData) {
-    setTouched(prev => ({
+    setTouched((prev) => ({
       ...prev,
-      [field]: true
+      [field]: true,
     }))
 
     const validationResult = validateUserSignupForm({
@@ -59,21 +70,21 @@ export default function UserSignup() {
       userLastName: form.userLastName,
       userEmail: form.userEmail,
       password: form.password,
-      confirmPassword: form.confirmPassword
+      confirmPassword: form.confirmPassword,
     })
 
-    setErrors(prev => ({
+    setErrors((prev) => ({
       ...prev,
-      [field]: validationResult.errors[field]
+      [field]: validationResult.errors[field],
     }))
   }
 
   // This gets executed when user submits the form, it will call a backend function to register user
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
+    e.preventDefault()
 
     // Clear previous submission errors.
-    setSubmitError("")
+    setSubmitError('')
 
     // Prevent duplicate submissions.
     if (isSubmitting) return
@@ -84,10 +95,10 @@ export default function UserSignup() {
       userLastName: form.userLastName,
       userEmail: form.userEmail,
       password: form.password,
-      confirmPassword: form.confirmPassword
+      confirmPassword: form.confirmPassword,
     })
 
-    setErrors(validationResult.errors);
+    setErrors(validationResult.errors)
 
     if (!validationResult.isValid) {
       return
@@ -100,7 +111,7 @@ export default function UserSignup() {
         userFirstName: form.userFirstName.trim(),
         userLastName: form.userLastName.trim(),
         userEmail: form.userEmail.trim(),
-        userPassword: form.password.trim(),
+        userPassword: form.password,
       })
 
       if (result.data && result.data.success === true) {
@@ -111,10 +122,9 @@ export default function UserSignup() {
       if (error instanceof FunctionsError) {
         setIsSubmitting(false)
         setSubmitError(error.message)
-      }
-      else {
+      } else {
         setIsSubmitting(false)
-        setSubmitError("An unexpected error occurred")
+        setSubmitError('An unexpected error occurred')
       }
     }
   }
@@ -125,19 +135,32 @@ export default function UserSignup() {
       <main className="flex-1 flex items-start justify-center px-4 py-12">
         <div className="w-full max-w-md">
           <div className="text-center mb-8">
-            <h1 className="text-3xl font-serif text-primary mb-2">Create your Account</h1>
+            <h1 className="text-3xl font-serif text-primary mb-2">
+              Create your Account
+            </h1>
             <p className="text-sm text-muted-foreground">
               Already have an account?{' '}
-              <button disabled={isSubmitting} onClick={() => navigate('/login')} className="text-primary font-medium hover:underline cursor-pointer disabled:cursor-not-allowed">
+              <button
+                disabled={isSubmitting}
+                onClick={() => navigate('/login')}
+                className="text-primary font-medium hover:underline cursor-pointer disabled:cursor-not-allowed"
+              >
                 Log in
               </button>
             </p>
           </div>
           {isSubmitting && submitError.trim().length === 0 && !userCreated ? (
-            <LoadingStateCard header="Submitting your Registration" body="This will only take a moment" />
+            <LoadingStateCard
+              header="Submitting your Registration"
+              body="This will only take a moment"
+            />
           ) : !userCreated && submitError.trim().length > 0 ? (
             <Card className="p-8">
-              <div role="status" aria-live="polite" className="min-h-76 flex flex-col items-center justify-center text-center">
+              <div
+                role="status"
+                aria-live="polite"
+                className="min-h-76 flex flex-col items-center justify-center text-center"
+              >
                 <div className="relative w-14 h-7 mb-6" aria-hidden="true">
                   <span className="text-4xl">❌</span>
                 </div>
@@ -148,18 +171,26 @@ export default function UserSignup() {
                   <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
                     {submitError}
                   </p>
-                  <button className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-white hover:bg-[#152f70] transition-colors"
+                  <button
+                    className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-primary-foreground hover:bg-(--primary-hover) transition-colors"
                     onClick={() => {
-                      setSubmitError("")
-                    }}>
+                      setSubmitError('')
+                    }}
+                  >
                     OK
                   </button>
                 </div>
               </div>
             </Card>
-          ) : userCreated && submitError.trim().length === 0 && !isSubmitting ? (
+          ) : userCreated &&
+            submitError.trim().length === 0 &&
+            !isSubmitting ? (
             <Card className="p-8">
-              <div role="status" aria-live="polite" className="min-h-76 flex flex-col items-center justify-center text-center">
+              <div
+                role="status"
+                aria-live="polite"
+                className="min-h-76 flex flex-col items-center justify-center text-center"
+              >
                 <div className="relative w-14 h-7 mb-6" aria-hidden="true">
                   <span className="text-4xl">✅</span>
                 </div>
@@ -170,11 +201,13 @@ export default function UserSignup() {
                   <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
                     Your account was successfully registered.
                   </p>
-                  <button className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-white hover:bg-[#152f70] transition-colors"
+                  <button
+                    className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-primary-foreground hover:bg-(--primary-hover) transition-colors"
                     onClick={() => {
                       setUserCreated(false)
                       navigate('/login')
-                    }}>
+                    }}
+                  >
                     OK
                   </button>
                 </div>
@@ -202,49 +235,109 @@ export default function UserSignup() {
                   </div>
                   <div className="flex flex-col gap-4">
                     <div className="grid grid-cols-2 gap-4">
-                      <FormField label="First name" id="userFirstName" placeholder="Jane" value={form.userFirstName} error={touched.userFirstName ? errors.userFirstName : undefined} onBlur={() => handleBlur("userFirstName")} onChange={(value) =>
-                        setForm(prev => ({
-                          ...prev,
-                          userFirstName: value
-                        }))} />
-                      <FormField label="Last name" id="userLastName" placeholder="Smith" value={form.userLastName} error={touched.userLastName ? errors.userLastName : undefined} onBlur={() => handleBlur("userLastName")} onChange={(value) =>
-                        setForm(prev => ({
-                          ...prev,
-                          userLastName: value
-                        }))} />
+                      <FormField
+                        label="First name"
+                        id="userFirstName"
+                        placeholder="Jane"
+                        value={form.userFirstName}
+                        error={
+                          touched.userFirstName
+                            ? errors.userFirstName
+                            : undefined
+                        }
+                        onBlur={() => handleBlur('userFirstName')}
+                        onChange={(value) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            userFirstName: value,
+                          }))
+                        }
+                      />
+                      <FormField
+                        label="Last name"
+                        id="userLastName"
+                        placeholder="Smith"
+                        value={form.userLastName}
+                        error={
+                          touched.userLastName ? errors.userLastName : undefined
+                        }
+                        onBlur={() => handleBlur('userLastName')}
+                        onChange={(value) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            userLastName: value,
+                          }))
+                        }
+                      />
                     </div>
-                    <FormField label="Email address" id="userEmail" type="email" placeholder="jane@exampleorg.com" value={form.userEmail} error={touched.userEmail ? errors.userEmail : undefined} onBlur={() => handleBlur("userEmail")} onChange={(value) =>
-                      setForm(prev => ({
-                        ...prev,
-                        userEmail: value
-                      }))} />
-                    <FormField label="Password" id="password" type="password" placeholder="At least 6 characters" value={form.password} error={touched.password ? errors.password : undefined} onBlur={() => handleBlur("password")} onChange={(value) =>
-                      setForm(prev => ({
-                        ...prev,
-                        password: value
-                      }))} />
-                    <FormField label="Confirm password" id="confirmPassword" type="password" placeholder="Re-enter password" value={form.confirmPassword} error={touched.confirmPassword ? errors.confirmPassword : undefined} onBlur={() => handleBlur("confirmPassword")} onChange={(value) =>
-                      setForm(prev => ({
-                        ...prev,
-                        confirmPassword: value
-                      }))} />
+                    <FormField
+                      label="Email address"
+                      id="userEmail"
+                      type="email"
+                      placeholder="jane@exampleorg.com"
+                      value={form.userEmail}
+                      error={touched.userEmail ? errors.userEmail : undefined}
+                      onBlur={() => handleBlur('userEmail')}
+                      onChange={(value) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          userEmail: value,
+                        }))
+                      }
+                    />
+                    <FormField
+                      label="Password"
+                      id="password"
+                      type="password"
+                      placeholder="At least 6 characters"
+                      value={form.password}
+                      error={touched.password ? errors.password : undefined}
+                      onBlur={() => handleBlur('password')}
+                      onChange={(value) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          password: value,
+                        }))
+                      }
+                    />
+                    <FormField
+                      label="Confirm password"
+                      id="confirmPassword"
+                      type="password"
+                      placeholder="Re-enter password"
+                      value={form.confirmPassword}
+                      error={
+                        touched.confirmPassword
+                          ? errors.confirmPassword
+                          : undefined
+                      }
+                      onBlur={() => handleBlur('confirmPassword')}
+                      onChange={(value) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          confirmPassword: value,
+                        }))
+                      }
+                    />
                   </div>
                 </div>
                 <button
                   disabled={!isFormValid || isSubmitting}
-                  className="px-8 py-3 rounded-(--radius) bg-primary text-white font-semibold text-sm hover:bg-[#152f70] transition-colors shadow-md disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
+                  className="px-8 py-3 rounded-(--radius) bg-primary text-primary-foreground font-semibold text-sm hover:bg-(--primary-hover) transition-colors shadow-md disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                >
                   Create Account
                 </button>
               </form>
             </Card>
           )}
           <p className="text-center text-xs text-muted-foreground mt-6 leading-relaxed px-4">
-            By signing up, you agree to the LostNFound Terms of Service and Privacy Policy.
+            By signing up, you agree to the LostNFound Terms of Service and
+            Privacy Policy.
           </p>
         </div>
       </main>
       {/* Footer */}
       <Footer />
     </div>
-  );
+  )
 }

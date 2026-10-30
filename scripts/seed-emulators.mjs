@@ -1,5 +1,5 @@
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, setDoc } from 'firebase/firestore'
+import { doc, setDoc, Timestamp } from 'firebase/firestore'
 
 const projectId = 'demo-lost-n-found'
 const password = 'LocalDemo123!'
@@ -86,6 +86,13 @@ try {
         restricted: false,
       })
 
+      const profile = {
+        displayName: `${firstName} Demo`, bio: firstName === 'Alice' ? 'A campus regular, library enthusiast, and firm believer that small acts make a big difference.' : 'Usually around the student center. Happy to help things find their way home.',
+        workplace: firstName === 'Alice' ? 'Campus Library' : '', school: 'Demo Campus', location: 'Farmingdale, NY', photoURL: '', updatedAt: new Date(),
+      }
+      await setDoc(doc(db, 'profiles', user.uid), profile)
+      await setDoc(doc(db, 'public_profiles', user.uid), { displayName: profile.displayName, photoURL: '', updatedAt: new Date() })
+
       await setDoc(
         doc(
           db,
@@ -102,6 +109,20 @@ try {
           active: true,
         }
       )
+    }
+
+    const demoPosts = [
+      { id: 'demo-headphones', author: 1, title: 'Headphones looking for their person', body: 'Found a pair of over-ear headphones near the quiet study area. Tell me the color and a detail about the case so I can get them back to you.', category: 'electronics', type: 'found', location: 'Library, second floor', resolved: false },
+      { id: 'demo-keys', author: 0, title: 'A little help finding my keys?', body: 'Last seen near the student center on my way to class. There is a distinctive keychain attached that I can describe. Thanks for keeping an eye out!', category: 'keys', type: 'lost', location: 'Student center', resolved: false },
+      { id: 'demo-backpack', author: 0, title: 'Blue backpack, back where it belongs', body: 'This backpack was handed in at the library desk and is now reunited with its owner. Thanks for looking out for each other.', category: 'bags', type: 'found', location: 'Campus Library', resolved: true },
+      { id: 'demo-sweater', author: 1, title: 'A cozy sweater left behind', body: 'Picked up a sweater after the afternoon lecture. If it is yours, send a message with the brand and size so we can arrange a return.', category: 'clothing', type: 'found', location: 'Science building', resolved: false },
+    ]
+    for (const [index, post] of demoPosts.entries()) {
+      await setDoc(doc(db, 'organizations/campus/posts', post.id), {
+        author_id: users[post.author].uid, creation_date: Timestamp.fromMillis(Date.now() - index * 3600000), resolved: post.resolved,
+        post_title: post.title, post_body: post.body, item_category: post.category, item_images: [], item_type: post.type,
+        item_location: post.location, occurred_at: Timestamp.fromMillis(Date.now() - 86400000),
+      })
     }
   })
 
