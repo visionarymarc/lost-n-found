@@ -321,7 +321,6 @@
     border-radius: 18px;
     background: var(--card);
     color: var(--foreground);
-    box-shadow: 0 30px 100px #10234630;
   }
   .app-dialog::backdrop {
     background: #14254370;

@@ -79,7 +79,7 @@ export default function Login() {
       <AppHeader />
       <main className="auth-layout">
         <section className="auth-story">
-          <p className="eyebrow !mb-5">WELCOME BACK TO YOUR PEOPLE</p>
+          <p className="eyebrow mb-5!">WELCOME BACK TO YOUR PEOPLE</p>
           <h1>
             A little lost.
             <br />A little found.
@@ -179,7 +179,7 @@ export default function Login() {
               )}
               <button
                 type="submit"
-                className="button-primary w-full !py-3.5"
+                className="button-primary w-full py-3.5!"
                 disabled={busy || loading}
               >
                 {busy ? 'Signing you in…' : 'Log in'}

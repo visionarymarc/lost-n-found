@@ -99,7 +99,7 @@ export default function PostCard({
         <p className="eyebrow mb-2 truncate">
           {post.organizationName || 'Your community'}
         </p>
-        <h3 className="break-words text-2xl leading-tight text-primary">
+        <h3 className="wrap-break-word text-2xl leading-tight text-primary">
           <Link
             className="hover:underline"
             to={`/items/${encodeURIComponent(post.organizationId)}/${encodeURIComponent(post.id)}`}
@@ -108,7 +108,7 @@ export default function PostCard({
           </Link>
         </h3>
         <p
-          className={`mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground ${expanded ? '' : 'line-clamp-3'}`}
+          className={`mt-3 whitespace-pre-wrap wrap-break-word text-sm leading-6 text-muted-foreground ${expanded ? '' : 'line-clamp-3'}`}
         >
           {post.post_body}
         </p>

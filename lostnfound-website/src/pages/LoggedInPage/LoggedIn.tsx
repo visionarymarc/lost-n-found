@@ -30,7 +30,7 @@ export default function Home() {
       </div>
       <Reveal><section className="discovery-banner">
         <div className="relative z-10 max-w-md">
-          <p className="eyebrow !text-[#d4b674]">
+          <p className="eyebrow text-[#d4b674]!">
             A little community. A lot of possibility.
           </p>
           <h2 className="mt-4 text-3xl leading-tight text-white sm:text-4xl">
