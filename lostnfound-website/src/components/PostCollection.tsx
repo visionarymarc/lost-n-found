@@ -40,15 +40,15 @@ export default function PostCollection({
     search ||
     type !== 'all' ||
     category !== 'all' ||
-    selectedOrganizationId !== null ||
-    status !== 'all',
+    status !== 'all' ||
+    mine
   )
   function clear() {
     setSearch('')
     setType('all')
     setCategory('all')
-    onOrganizationChange(null)
     setStatus('all')
+    onMineChange?.(false)
   }
   return (
     <section aria-label={mine ? 'Your posts' : 'Community posts'}>
@@ -88,6 +88,29 @@ export default function PostCollection({
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
+            {feed.organizations.length > 1 && (
+              <select
+                aria-label="Filter by community"
+                className="filter-select max-w-52"
+                value={selectedOrganizationId ?? 'all'}
+                onChange={(event) =>
+                  onOrganizationChange(
+                    event.target.value === 'all'
+                      ? null
+                      : event.target.value,
+                  )
+                }
+              >
+                {feed.organizations.map((organization) => (
+                  <option
+                    key={organization.id}
+                    value={organization.id}
+                  >
+                    {organization.name}
+                  </option>
+                ))}
+              </select>
+            )}
             {onMineChange && <select
               aria-label="Filter by author"
               className="filter-select"
@@ -127,31 +150,6 @@ export default function PostCollection({
               <option value="open">Active</option>
               <option value="resolved">Resolved</option>
             </select>
-            {feed.organizations.length > 1 && (
-              <select
-                aria-label="Filter by community"
-                className="filter-select max-w-52"
-                value={selectedOrganizationId ?? 'all'}
-                onChange={(event) =>
-                  onOrganizationChange(
-                    event.target.value === 'all'
-                      ? null
-                      : event.target.value,
-                  )
-                }
-              >
-                <option value="all">All communities</option>
-
-                {feed.organizations.map((organization) => (
-                  <option
-                    key={organization.id}
-                    value={organization.id}
-                  >
-                    {organization.name}
-                  </option>
-                ))}
-              </select>
-            )}
           </div>
         </div>
       </div>
@@ -183,7 +181,7 @@ export default function PostCollection({
           role="status"
           aria-label="Loading posts"
         >
-          {[1, 2].map((value) => (
+          {[1, 2, 3].map((value) => (
             <div key={value} className="skeleton-card">
               <div />
               <span />

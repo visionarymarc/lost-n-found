@@ -34,7 +34,7 @@ export default function Home() {
   // with a different organization.
   useEffect(() => {
     setSelectedOrganizationId(navigationOrgId)
-  }, [location.key])
+  }, [navigationOrgId])
 
   function setMine(value: boolean) {
     setParams(
@@ -54,6 +54,15 @@ export default function Home() {
     mine,
     selectedOrganizationId,
   )
+
+  useEffect(() => {
+    if (
+      selectedOrganizationId === null &&
+      feed.organizations.length > 0
+    ) {
+      setSelectedOrganizationId(feed.organizations[0].id)
+    }
+  }, [feed.organizations, selectedOrganizationId])
 
   return (
     <AppShell>

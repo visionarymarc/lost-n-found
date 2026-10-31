@@ -42,14 +42,14 @@ export function usePostFeed(
 
   const currentState =
     state?.mine === mine &&
-    state.selectedOrganizationId === selectedOrganizationId
+      state.selectedOrganizationId === selectedOrganizationId
       ? state
       : null
 
   const error =
     failure?.mine === mine &&
-    failure.selectedOrganizationId === selectedOrganizationId &&
-    failure.version === version
+      failure.selectedOrganizationId === selectedOrganizationId &&
+      failure.version === version
       ? failure.message
       : ''
 
@@ -68,9 +68,9 @@ export function usePostFeed(
         // Filter only the organizations used by the feed.
         const feedOrganizations = selectedOrganizationId
           ? organizations.filter(
-              (org) => org.id === selectedOrganizationId,
-            )
-          : organizations
+            (org) => org.id === selectedOrganizationId,
+          )
+          : []
 
         const pages = await Promise.all(
           feedOrganizations.map((org) =>
@@ -152,7 +152,7 @@ export function usePostFeed(
           !previous ||
           previous.mine !== mine ||
           previous.selectedOrganizationId !==
-            selectedOrganizationId
+          selectedOrganizationId
         ) {
           return previous
         }
@@ -207,7 +207,7 @@ export function usePostFeed(
         ...previous,
         posts: previous.posts.map((value) =>
           value.id === post.id &&
-          value.organizationId === post.organizationId
+            value.organizationId === post.organizationId
             ? post
             : value,
         ),
@@ -219,7 +219,7 @@ export function usePostFeed(
     posts: currentState?.posts ?? [],
 
     // All organizations, not just the selected one.
-    organizations: currentState?.organizations ?? [],
+    organizations: state?.organizations ?? [],
 
     loading:
       (!currentState ||
