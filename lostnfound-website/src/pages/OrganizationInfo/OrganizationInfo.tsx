@@ -183,7 +183,9 @@ export default function Community() {
                   )}
                 </dl>
                 <div className="mt-7 flex flex-wrap gap-3">
-                  <Link to="/loggedin" className="button-primary">
+                  <Link to="/loggedin" 
+                  state={{ selectedOrgId: org.id }}
+                  className="button-primary">
                     Browse community posts
                     <Icon name="arrow" className="size-4" />
                   </Link>

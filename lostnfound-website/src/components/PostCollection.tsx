@@ -8,15 +8,18 @@ export default function PostCollection({
   feed,
   mine = false,
   onMineChange,
+  selectedOrganizationId,
+  onOrganizationChange,
 }: {
   feed: ReturnType<typeof usePostFeed>
   mine?: boolean
   onMineChange?: (mine: boolean) => void
+  selectedOrganizationId: string | null
+  onOrganizationChange: (organizationId: string | null) => void
 }) {
   const [search, setSearch] = useState('')
   const [type, setType] = useState('all')
   const [category, setCategory] = useState('all')
-  const [org, setOrg] = useState('all')
   const [status, setStatus] = useState('all')
   const query = search.trim().toLowerCase()
   const posts = feed.posts
@@ -24,7 +27,6 @@ export default function PostCollection({
       (post) =>
         (type === 'all' || post.item_type === type) &&
         (category === 'all' || post.item_category === category) &&
-        (org === 'all' || post.organizationId === org) &&
         (status === 'all' || post.resolved === (status === 'resolved')) &&
         `${post.post_title} ${post.post_body} ${post.item_location} ${post.item_category}`
           .toLowerCase()
@@ -38,14 +40,14 @@ export default function PostCollection({
     search ||
     type !== 'all' ||
     category !== 'all' ||
-    org !== 'all' ||
+    selectedOrganizationId !== null ||
     status !== 'all',
   )
   function clear() {
     setSearch('')
     setType('all')
     setCategory('all')
-    setOrg('all')
+    onOrganizationChange(null)
     setStatus('all')
   }
   return (
@@ -129,13 +131,23 @@ export default function PostCollection({
               <select
                 aria-label="Filter by community"
                 className="filter-select max-w-52"
-                value={org}
-                onChange={(event) => setOrg(event.target.value)}
+                value={selectedOrganizationId ?? 'all'}
+                onChange={(event) =>
+                  onOrganizationChange(
+                    event.target.value === 'all'
+                      ? null
+                      : event.target.value,
+                  )
+                }
               >
                 <option value="all">All communities</option>
-                {feed.organizations.map((value) => (
-                  <option key={value.id} value={value.id}>
-                    {value.name}
+
+                {feed.organizations.map((organization) => (
+                  <option
+                    key={organization.id}
+                    value={organization.id}
+                  >
+                    {organization.name}
                   </option>
                 ))}
               </select>

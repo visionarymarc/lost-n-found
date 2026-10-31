@@ -244,7 +244,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
                   )}
                   <div className={`message-row ${own ? 'message-own' : ''}`}>
                     <div className="message-bubble">
-                      <p className="whitespace-pre-wrap break-words text-sm leading-6">
+                      <p className="whitespace-pre-wrap wrap-break-word text-sm leading-6">
                         {message.text}
                       </p>
                       <p className="mt-1.5 text-[10px] opacity-65">
@@ -288,14 +288,14 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
                 setSendError('')
                 messageId.current = crypto.randomUUID()
               }}
-              className="form-input !mt-0 resize-none"
+              className="form-input mt-0! resize-none"
               placeholder="Write a little hello…"
             />
           </label>
           <button
             type="submit"
             disabled={sending || loading || !!loadError || !draft.trim()}
-            className="button-primary !px-4"
+            className="button-primary px-4!"
             aria-label={sending ? 'Sending message' : 'Send message'}
           >
             <Icon name="send" className="size-5" />
@@ -405,7 +405,7 @@ export default function Messages() {
                 {hasMore ? '+' : ''}
               </span>
             </div>
-            <label className="search-field !h-10">
+            <label className="search-field h-10!">
               <Icon name="search" className="size-4" />
               <input
                 type="search"

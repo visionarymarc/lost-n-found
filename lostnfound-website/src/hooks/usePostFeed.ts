@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from 'react'
 import { db } from '../firebase/config'
 import { useAuth } from '../context/auth'
@@ -10,116 +11,231 @@ import {
 
 interface FeedState {
   organizations: PostOrganization[]
+  feedOrganizations: PostOrganization[]
   posts: Post[]
   cursors: Record<string, PostCursor | undefined>
   mine: boolean
+  selectedOrganizationId: string | null
   version: number
 }
-export function usePostFeed(mine = false) {
+
+interface FeedFailure {
+  message: string
+  mine: boolean
+  selectedOrganizationId: string | null
+  version: number
+}
+
+export function usePostFeed(
+  mine = false,
+  selectedOrganizationId: string | null = null,
+) {
   const { user } = useAuth()
+
   const [state, setState] = useState<FeedState | null>(null)
-  const [failure, setFailure] = useState<{ message: string; mine: boolean; version: number } | null>(null)
+  const [failure, setFailure] = useState<FeedFailure | null>(null)
   const [version, setVersion] = useState(0)
   const [loadingMore, setLoadingMore] = useState(false)
+
   const busy = useRef(false)
   const generation = useRef(0)
-  const currentState = state?.mine === mine ? state : null
-  const error = failure?.mine === mine && failure.version === version ? failure.message : ''
+
+  const currentState =
+    state?.mine === mine &&
+    state.selectedOrganizationId === selectedOrganizationId
+      ? state
+      : null
+
+  const error =
+    failure?.mine === mine &&
+    failure.selectedOrganizationId === selectedOrganizationId &&
+    failure.version === version
+      ? failure.message
+      : ''
+
   useEffect(() => {
     if (!user) return
+
     let active = true
     const current = ++generation.current
+
     const service = createPostService(db, user.uid)
+
     service
       .listOrganizations()
       .then(async (organizations) => {
+        // Keep the complete organization list for the selector.
+        // Filter only the organizations used by the feed.
+        const feedOrganizations = selectedOrganizationId
+          ? organizations.filter(
+              (org) => org.id === selectedOrganizationId,
+            )
+          : organizations
+
         const pages = await Promise.all(
-          organizations.map((org) => service.listPosts(org, mine)),
+          feedOrganizations.map((org) =>
+            service.listPosts(org, mine),
+          ),
         )
+
         if (!active || current !== generation.current) return
+
         setState({
           organizations,
+          feedOrganizations,
           posts: pages.flatMap((page) => page.posts),
           cursors: Object.fromEntries(
-            organizations.map((org, i) => [org.id, pages[i].cursor]),
+            feedOrganizations.map((org, i) => [
+              org.id,
+              pages[i].cursor,
+            ]),
           ),
           mine,
+          selectedOrganizationId,
           version,
         })
+
         setFailure(null)
       })
       .catch(() => {
-        if (active)
-          setFailure({ mine, version, message: 'We could not load your posts. Check your connection and community access, then try again.' })
+        if (active && current === generation.current) {
+          setFailure({
+            mine,
+            selectedOrganizationId,
+            version,
+            message:
+              'We could not load your posts. Check your connection and community access, then try again.',
+          })
+        }
       })
+
     return () => {
       active = false
     }
-  }, [user, mine, version])
+  }, [user, mine, selectedOrganizationId, version])
+
   async function loadMore() {
-    if (!user || !state || state.mine !== mine || busy.current) return
+    if (
+      !user ||
+      !currentState ||
+      busy.current
+    ) {
+      return
+    }
+
     busy.current = true
     setLoadingMore(true)
+
     const current = generation.current
+
     try {
       const service = createPostService(db, user.uid)
-      const pending = state.organizations.filter((org) => state.cursors[org.id])
+
+      const pending = currentState.feedOrganizations.filter(
+        (org) => currentState.cursors[org.id],
+      )
+
       const pages = await Promise.all(
         pending.map((org) =>
-          service.listPosts(org, mine, state.cursors[org.id]),
+          service.listPosts(
+            org,
+            mine,
+            currentState.cursors[org.id],
+          ),
         ),
       )
+
       if (current !== generation.current) return
-      setState(
-        (previous) =>
-          previous && {
-            ...previous,
-            posts: [
-              ...new Map(
-                [...previous.posts, ...pages.flatMap((page) => page.posts)].map(
-                  (post) => [`${post.organizationId}/${post.id}`, post],
-                ),
-              ).values(),
-            ],
-            cursors: {
-              ...previous.cursors,
-              ...Object.fromEntries(
-                pending.map((org, i) => [org.id, pages[i].cursor]),
-              ),
-            },
+
+      setState((previous) => {
+        if (
+          !previous ||
+          previous.mine !== mine ||
+          previous.selectedOrganizationId !==
+            selectedOrganizationId
+        ) {
+          return previous
+        }
+
+        return {
+          ...previous,
+          posts: [
+            ...new Map(
+              [
+                ...previous.posts,
+                ...pages.flatMap((page) => page.posts),
+              ].map((post) => [
+                `${post.organizationId}/${post.id}`,
+                post,
+              ]),
+            ).values(),
+          ],
+          cursors: {
+            ...previous.cursors,
+            ...Object.fromEntries(
+              pending.map((org, i) => [
+                org.id,
+                pages[i].cursor,
+              ]),
+            ),
           },
-      )
+        }
+      })
+
       setFailure(null)
     } catch {
-      if (current === generation.current)
-        setFailure({ mine, version, message: 'More posts could not be loaded. Please try again.' })
+      if (current === generation.current) {
+        setFailure({
+          mine,
+          selectedOrganizationId,
+          version,
+          message:
+            'More posts could not be loaded. Please try again.',
+        })
+      }
     } finally {
       busy.current = false
       setLoadingMore(false)
     }
   }
+
   function updatePost(post: Post) {
     setState((previous) => {
       if (!previous) return previous
+
       return {
         ...previous,
         posts: previous.posts.map((value) =>
-          value.id === post.id && value.organizationId === post.organizationId
+          value.id === post.id &&
+          value.organizationId === post.organizationId
             ? post
             : value,
         ),
       }
     })
   }
+
   return {
     posts: currentState?.posts ?? [],
+
+    // All organizations, not just the selected one.
     organizations: currentState?.organizations ?? [],
-    loading: (!currentState || currentState.version !== version) && !error,
+
+    loading:
+      (!currentState ||
+        currentState.version !== version) &&
+      !error,
+
     error,
     loadingMore,
-    hasMore: Object.values(currentState?.cursors ?? {}).some(Boolean),
+
+    hasMore: Object.values(
+      currentState?.cursors ?? {},
+    ).some(Boolean),
+
     loadMore,
     updatePost,
+
     retry: () => {
       setFailure(null)
       setVersion((value) => value + 1)
