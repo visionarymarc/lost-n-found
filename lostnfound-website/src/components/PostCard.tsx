@@ -142,6 +142,9 @@ export default function PostCard({
         <div className="mt-5 border-t border-border pt-4">
           <MemberIdentity
             uid={post.author_id}
+            firstName={post.first_name}
+            lastName={post.last_name}
+            profilePicture={post.profile_picture}
             subtitle={
               post.creation_date
                 ? `Posted ${post.creation_date.toDate().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
