@@ -7,7 +7,7 @@ Project: `lostnfound-website`. Deployment was authorized by the user.
 - Refreshed live rules; their SHA-256 still matched the reviewed snapshot (`0424e7bdbf5a2ef7afb262c3a1ac2fa80af86b6e43426a1548b6a1cac5f0077c`).
 - Published and verified the narrow Marketplace rules patch, preserving existing organization/location/user behavior. The exact published rules are in `firestore.production.rules` alongside this document.
 - Verified the signed-in Marketplace page now loads without a permission error; there are zero listings.
-- Added the expiration index without modifying the four existing indexes. Last observed state: `CREATING`.
+- Added the expiration index without modifying the four existing indexes. Verified state: `READY`.
 - Enabled Cloud Scheduler API during function deployment preparation.
 
 Published ruleset: `50d50651-68ac-4f13-b092-c0f8f3cdc154`.
