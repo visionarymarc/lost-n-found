@@ -1,12 +1,16 @@
 import useReducedMotion from '../hooks/useReducedMotion'
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import AppHeader from './AppHeader'
 import Icon from './Icon'
+import { useState } from 'react'
+import OrganizationSelection from './OrganizationSelection'
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion()
+  const [showOrganizationSelection, setShowOrganizationSelection] = useState(false)
+  const navigate = useNavigate()
   const navigation = [
     { to: '/loggedin', icon: 'compass', label: 'Discover', short: 'Discover' },
     { to: '/messages', icon: 'chat', label: 'Chats', short: 'Chats' },
@@ -33,6 +37,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 </>}
               </NavLink>
             ))}
+              <button type="button" className="sidebar-link organization-management-link" onClick={() => setShowOrganizationSelection(true)}>
+                  <Icon name="settings" />
+                  <span>Organization Management</span>
+                  <Icon name="chevron" className="ml-auto size-3.5 opacity-40" />
+              </button>
           </nav>
           <p className="mt-8 px-3 text-[10px] leading-5 text-muted-foreground">
             A little community goes a long way.
@@ -59,6 +68,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </>}
         </NavLink>)}
       </nav>
+        {showOrganizationSelection && (
+            <OrganizationSelection
+                onClose={() => setShowOrganizationSelection(false)}
+                onSelect={(organizationId) => {
+                    setShowOrganizationSelection(false)
+                    navigate(`/organizations/${organizationId}/manage`)
+                }}
+            />
+        )}
     </div>
   )
 }
