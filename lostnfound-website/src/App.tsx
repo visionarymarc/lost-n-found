@@ -30,6 +30,7 @@ const ItemDetail = lazy(() => import('./pages/ItemDetail/ItemDetail'))
 const Help = lazy(() => import('./pages/Help/Help'))
 const Notifications = lazy(() => import('./pages/Notifications/Notifications'))
 const Search = lazy(() => import('./pages/Search/Search'))
+const OrganizationAdminRoute = lazy(() => import('./services/OrganizationAdminRoute.tsx'))
 
 function Loading() {
   return (
@@ -129,6 +130,10 @@ export default function App() {
               </Protected>
             }
           />
+          <Route
+                path="/organizations/:organizationId/manage"
+                element={<Protected> <OrganizationAdminRoute /> </Protected>}
+            />
           <Route path="/help" element={<Help />} />
           <Route
             path="*"
