@@ -56,7 +56,7 @@ export default function Profile() {
               <Icon name="edit" className="size-4" /> Edit profile
             </button>
           </div>
-          <h2 className="mt-5 break-words text-3xl text-primary sm:text-4xl">
+          <h2 className="mt-5 wrap-break-word text-3xl text-primary sm:text-4xl">
             {loading ? 'Loading your profile…' : profile.displayName}
           </h2>
           {joined && <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
@@ -69,7 +69,7 @@ export default function Profile() {
         <div className="profile-details-grid">
           <div>
             <h2 id="profile-about" className="text-xl text-primary">About me</h2>
-            <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-muted-foreground">
+            <p className="mt-4 whitespace-pre-wrap wrap-break-word text-sm leading-7 text-muted-foreground">
               {profile.bio || 'Add a short introduction when you edit your profile.'}
             </p>
           </div>
@@ -82,7 +82,7 @@ export default function Profile() {
               <Icon name={detail.icon} className="mt-1 size-5 text-primary" />
               <div className="min-w-0">
                 <dt className="text-xs text-muted-foreground">{detail.label}</dt>
-                <dd className="mt-1 break-words text-sm font-medium">{detail.value || 'Not added yet'}</dd>
+                <dd className="mt-1 wrap-break-word text-sm font-medium">{detail.value || 'Not added yet'}</dd>
               </div>
             </div>)}
           </dl>

@@ -60,6 +60,11 @@ export default function PostCard({
     try {
       const id = await createMessageService(db, user.uid).startConversation(
         post,
+        {
+          first_name: post.first_name,
+          last_name: post.last_name,
+          profile_picture: post.profile_picture,
+        },
       )
       navigate(`/messages/${id}`)
     } catch {
@@ -135,6 +140,8 @@ export default function PostCard({
                   month: 'short',
                   day: 'numeric',
                   year: 'numeric',
+                  hour: '2-digit', 
+                  minute: '2-digit' 
                 })}
             </span>
           )}
@@ -147,7 +154,7 @@ export default function PostCard({
             profilePicture={post.profile_picture}
             subtitle={
               post.creation_date
-                ? `Posted ${post.creation_date.toDate().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                ? `Posted ${post.creation_date.toDate().toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'  })}`
                 : 'Just posted'
             }
           />

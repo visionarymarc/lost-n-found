@@ -11,7 +11,13 @@ import type { Post } from './posts'
 export interface Conversation {
   id: string
   messenger_id: string
+  messenger_first_name?: string
+  messenger_last_name?: string
+  messenger_profile_picture?: string
   poster_id: string
+  poster_first_name?: string
+  poster_last_name?: string
+  poster_profile_picture?: string
   created_at: Timestamp | null
   organization_id?: string
   post_id?: string
@@ -28,7 +34,13 @@ export function createMessageService(db: Firestore, userId: string) {
   if (!userId || userId.includes('/'))
     throw new Error('Sign in to use messages.')
   return {
-    async startConversation(post: Post) {
+    async startConversation(post: Post,
+      messenger: {
+        first_name?: string
+        last_name?: string
+        profile_picture?: string
+      }
+    ) {
       if (post.author_id === userId) throw new Error('This is your own post.')
       const key = JSON.stringify([
         post.organizationId,
@@ -48,7 +60,13 @@ export function createMessageService(db: Firestore, userId: string) {
         if (!existing.exists())
           transaction.set(ref, {
             messenger_id: userId,
+            messenger_first_name: messenger.first_name ?? '',
+            messenger_last_name: messenger.last_name ?? '',
+            messenger_profile_picture: messenger.profile_picture ?? '',
             poster_id: post.author_id,
+            poster_first_name: post.first_name ?? '',
+            poster_last_name: post.last_name ?? '',
+            poster_profile_picture: post.profile_picture ?? '',
             organization_id: post.organizationId,
             post_id: post.id,
             post_title: post.post_title,
