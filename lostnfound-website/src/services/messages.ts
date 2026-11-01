@@ -20,6 +20,7 @@ export interface Conversation {
   poster_profile_picture?: string
   created_at: Timestamp | null
   organization_id?: string
+  marketplace_listing_id?: string
   post_id?: string
   post_title?: string
 }

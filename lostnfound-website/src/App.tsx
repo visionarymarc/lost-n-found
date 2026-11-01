@@ -31,6 +31,10 @@ const Help = lazy(() => import('./pages/Help/Help'))
 const Notifications = lazy(() => import('./pages/Notifications/Notifications'))
 const Search = lazy(() => import('./pages/Search/Search'))
 
+const Marketplace = lazy(() => import('./pages/Marketplace/Marketplace'))
+const MarketplaceDetail = lazy(() => import('./pages/Marketplace/MarketplaceDetail'))
+const TransferFoundPost = lazy(() => import('./pages/Marketplace/TransferFoundPost'))
+
 function Loading() {
   return (
     <div className="grid min-h-[60vh] place-items-center" role="status">
@@ -101,6 +105,9 @@ export default function App() {
               </Protected>
             }
           />
+          <Route path="/marketplace" element={<Protected><Marketplace /></Protected>} />
+          <Route path="/marketplace/new/:organizationId/:postId" element={<Protected><TransferFoundPost /></Protected>} />
+          <Route path="/marketplace/:organizationId/:listingId" element={<Protected><MarketplaceDetail /></Protected>} />
           <Route path="/notifications" element={<Protected><Notifications /></Protected>} />
           <Route path="/account" element={<Protected><Account /></Protected>} />
           <Route path="/search" element={<Protected><Search /></Protected>} />

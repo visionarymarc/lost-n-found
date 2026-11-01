@@ -184,16 +184,25 @@ service cloud.firestore {
           && request.auth.uid == uid;
       }
 
+      // All marketplace mutations run through validated callable functions.
+      match /marketplace/{listingId} {
+        allow read: if postMember(orgId);
+      }
+
       match /posts/{postId} {
         allow read: if postMember(orgId);
         allow update: if postMember(orgId) && resource.data.author_id == request.auth.uid
+          && !('marketplace_listing_id' in resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved'])
           && request.resource.data.resolved is bool;
         allow create: if postMember(orgId)
           && request.resource.data.keys().hasAll(['author_id', 'creation_date', 'resolved',
             'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at'])
           && request.resource.data.keys().hasOnly(['author_id', 'creation_date', 'resolved',
-            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at'])
+            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at', 'first_name', 'last_name', 'profile_picture'])
+          && optionalText(request.resource.data.get('first_name', ''), 80)
+          && optionalText(request.resource.data.get('last_name', ''), 80)
+          && validAvatar(request.resource.data.get('profile_picture', ''))
           && request.resource.data.author_id == request.auth.uid
           && request.resource.data.creation_date == request.time
           && request.resource.data.resolved == false

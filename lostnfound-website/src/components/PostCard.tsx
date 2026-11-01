@@ -160,7 +160,9 @@ export default function PostCard({
           />
         </div>
         <div className="mt-5">
-          {mine ? (
+          {post.marketplace_listing_id ? (
+            <Link className="button-secondary w-full" to={`/marketplace/${post.organizationId}/${post.marketplace_listing_id}`}>View marketplace listing</Link>
+          ) : mine ? (
             <button
               onClick={() => {
                 setError('')
@@ -192,6 +194,12 @@ export default function PostCard({
             </button>
           )}
         </div>
+        {mine && post.item_type === 'found' && post.item_category !== 'identification' && !post.resolved && !post.marketplace_listing_id && (
+          <div className="mt-4 text-sm">
+            <p className="text-muted-foreground">{post.marketplace_expires_at ? `Marketplace eligibility: ${post.marketplace_expires_at.toDate().toLocaleDateString()}` : 'Marketplace eligibility is assigned by the server, 90 days after posting.'}</p>
+            <Link className="button-secondary mt-3 w-full" to={`/marketplace/new/${post.organizationId}/${post.id}`}>Marketplace options</Link>
+          </div>
+        )}
         {error && !confirm && (
           <p role="alert" className="mt-3 text-sm text-red-700">
             {error}

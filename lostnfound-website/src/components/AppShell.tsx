@@ -9,6 +9,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion()
   const navigation = [
     { to: '/loggedin', icon: 'compass', label: 'Discover', short: 'Discover' },
+    { to: '/marketplace', icon: 'bag', label: 'Marketplace', short: 'Market' },
     { to: '/messages', icon: 'chat', label: 'Chats', short: 'Chats' },
     { to: '/info', icon: 'building', label: 'My communities', short: 'Communities' },
     { to: '/help', icon: 'help', label: 'Help & tips', short: 'Help' },

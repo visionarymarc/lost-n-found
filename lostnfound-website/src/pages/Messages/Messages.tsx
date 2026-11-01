@@ -188,7 +188,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
 
       {conversation?.post_id && (
         <Link
-          to={`/items/${encodeURIComponent(conversation.organization_id ?? '')}/${encodeURIComponent(conversation.post_id)}`}
+          to={conversation.marketplace_listing_id ? `/marketplace/${encodeURIComponent(conversation.organization_id ?? '')}/${encodeURIComponent(conversation.marketplace_listing_id)}` : `/items/${encodeURIComponent(conversation.organization_id ?? '')}/${encodeURIComponent(conversation.post_id)}`}
           className="chat-item-context"
         >
           <span className="rounded-lg bg-card p-2">

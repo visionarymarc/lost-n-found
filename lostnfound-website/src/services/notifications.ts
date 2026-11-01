@@ -23,6 +23,17 @@ export interface MatchNotification {
   created_at: Timestamp | null
 }
 
+export interface MarketplaceNotification {
+  id: string
+  type: 'marketplace_eligible'
+  organization_id: string
+  post_id: string
+  post_title: string
+  read: boolean
+  created_at: Timestamp | null
+}
+export type AppNotification = MatchNotification | MarketplaceNotification
+
 export function createNotificationService(
   db: Firestore,
   userId: string,
@@ -38,7 +49,7 @@ export function createNotificationService(
   )
 
   return {
-    async listNotifications(): Promise<MatchNotification[]> {
+    async listNotifications(): Promise<AppNotification[]> {
       const snapshot = await getDocs(
         query(
           notifications,
@@ -52,7 +63,7 @@ export function createNotificationService(
           ({
             ...document.data(),
             id: document.id,
-          }) as MatchNotification,
+          }) as AppNotification,
       )
     },
 

@@ -7,13 +7,13 @@ import { useAuth } from '../../context/auth'
 import { db } from '../../firebase/config'
 import {
   createNotificationService,
-  type MatchNotification,
+  type AppNotification,
 } from '../../services/notifications'
 
 export default function Notifications() {
   const { user } = useAuth()
   const [notifications, setNotifications] =
-    useState<MatchNotification[]>([])
+    useState<AppNotification[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -41,7 +41,7 @@ export default function Notifications() {
   }, [user])
 
   async function openNotification(
-    notification: MatchNotification,
+    notification: AppNotification,
   ) {
     if (!user || notification.read) return
 
@@ -139,7 +139,7 @@ export default function Notifications() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h2 className="text-lg text-primary">
-                        Possible match found
+                        {notification.type === 'marketplace_eligible' ? 'Your found post is eligible for Marketplace' : 'Possible match found'}
                       </h2>
 
                       {!notification.read && (
@@ -150,13 +150,11 @@ export default function Notifications() {
                     </div>
 
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                      We found a possible match for your
-                      post: {notification.matched_post_title}.
+                      {notification.type === 'marketplace_eligible' ? `The 90-day holding period for “${notification.post_title}” has ended. If it is still unclaimed, you can choose to sell or donate it.` : `We found a possible match for your post: ${notification.matched_post_title}.`}
                     </p>
 
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Match score:{' '}
-                      {notification.match_score}/100
+                      {notification.type === 'possible_match' ? `Match score: ${notification.match_score}/100` : 'Nothing is transferred automatically.'}
                     </p>
 
                     {notification.created_at && (
@@ -168,7 +166,7 @@ export default function Notifications() {
                     )}
 
                     <Link
-                      to={`/items/${notification.organization_id}/${notification.matched_post_id}`}
+                      to={notification.type === 'marketplace_eligible' ? `/marketplace/new/${notification.organization_id}/${notification.post_id}` : `/items/${notification.organization_id}/${notification.matched_post_id}`}
                       onClick={() => {
                         void openNotification(
                           notification,
@@ -176,7 +174,7 @@ export default function Notifications() {
                       }}
                       className="button-secondary mt-4"
                     >
-                      View possible match
+                      {notification.type === 'marketplace_eligible' ? 'Review marketplace options' : 'View possible match'}
                       <Icon
                         name="arrow"
                         className="size-4"
