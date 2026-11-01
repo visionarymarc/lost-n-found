@@ -29,6 +29,9 @@ export interface Post {
   organizationId: string
   organizationName: string
   author_id: string
+  first_name:string
+  last_name:string
+  profile_picture:string
   creation_date: Timestamp | null
   resolved: boolean
   post_title: string
@@ -80,11 +83,11 @@ export function createPostService(db: Firestore, userId: string) {
       )
       return snapshot.exists()
         ? ({
-            ...snapshot.data(),
-            id: postId,
-            organizationId: orgId,
-            organizationName: '',
-          } as Post)
+          ...snapshot.data(),
+          id: postId,
+          organizationId: orgId,
+          organizationName: '',
+        } as Post)
         : null
     },
     async getMyCounts(orgId: string) {
@@ -116,6 +119,8 @@ export function createPostService(db: Firestore, userId: string) {
       orgId: string,
       input: ItemInput,
       postId: string,
+      displayName: string,
+      profilePicture: string,
     ): Promise<string> {
       const org = organizationRef(orgId)
       if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
@@ -143,7 +148,11 @@ export function createPostService(db: Firestore, userId: string) {
         throw new Error('Choose a date that is today or earlier.')
       // A stable ID prevents a retry from creating a second post after an uncertain response.
       const ref = doc(collection(org, 'posts'), postId)
+      const nameParts = displayName.trim().split(/\s+/)
       await setDoc(ref, {
+        first_name: nameParts[0] || '',
+        last_name: nameParts.slice(1).join(' '),
+        profile_picture: profilePicture,
         author_id: userId,
         creation_date: serverTimestamp(),
         resolved: false,

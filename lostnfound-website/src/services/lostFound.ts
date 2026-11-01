@@ -61,6 +61,7 @@ export interface Organization {
   org_room_number: string
   email_domain?: string
   allow_external_email?: boolean
+  role: string
 }
 
 export interface ListingOptions {
@@ -110,6 +111,8 @@ function itemDetails(input: Omit<ItemInput, 'type'>) {
 export function createLostFoundService(db: Firestore, userId: string) {
   id(userId)
 
+  const userRef = (userId: string) => doc(db, 'users', id(userId))
+
   const orgRef = (orgId: string) => doc(db, 'organizations', id(orgId))
   const itemsRef = (orgId: string) => collection(orgRef(orgId), 'items')
   const itemRef = (orgId: string, itemId: string) => doc(itemsRef(orgId), id(itemId))
@@ -117,24 +120,72 @@ export function createLostFoundService(db: Firestore, userId: string) {
   const claimRef = (orgId: string, itemId: string, claimantId: string) =>
     doc(itemRef(orgId, itemId), 'claims', id(claimantId))
 
-  async function getMyOrganizations(): Promise<Organization[]> {
-    const memberships = await getDocs(query(
-      collectionGroup(db, 'organization_members'), where('user_id', '==', userId)
-    ))
-    const organizations = await Promise.all(memberships.docs
-      .filter(member => member.data().active === true && member.data().banned !== true
-        && member.id === userId && member.ref.parent.parent?.parent.path === 'organizations')
-      .map(async member => {
-        const snapshot = await getDoc(member.ref.parent.parent!)
-        const name = snapshot.data()?.organization_name
-        return snapshot.exists() && typeof name === 'string' && name.trim()
-          ? { ...snapshot.data(), id: snapshot.id } as Organization : null
-      }))
-    return organizations.filter((org): org is Organization => org !== null)
-      .sort((a, b) => a.organization_name.localeCompare(b.organization_name))
+  async function cannotJoinOrg(): Promise<boolean> {
+    const userDoc = await getDoc(userRef(userId))
+    if (userDoc.exists()) {
+      const orgJoinPermission = userDoc.get('restricted')
+
+      return orgJoinPermission
+    }
+    return false
   }
 
+  async function getMyOrganizations(): Promise<Organization[]> {
+  try {
+    const memberships = await getDocs(
+      query(
+        collectionGroup(db, 'organization_members'),
+        where('user_id', '==', userId),
+        where('active', '==', true),
+      ),
+    )
+
+    const organizations = await Promise.all(
+      memberships.docs
+        .filter(
+          member =>
+            member.id === userId &&
+            member.ref.parent.parent?.parent.path === 'organizations',
+        )
+        .map(async member => {
+          const orgRef = member.ref.parent.parent!
+          const snapshot = await getDoc(orgRef)
+          const data = snapshot.data()
+          const name = data?.organization_name
+          const role = member.data().role
+
+          return snapshot.exists() &&
+            typeof name === 'string' &&
+            name.trim() &&
+            typeof role === 'string'
+            ? {
+                ...data,
+                id: snapshot.id,
+                role,
+              } as Organization
+            : null
+        }),
+    )
+
+    return organizations
+      .filter((org): org is Organization => org !== null)
+      .sort((a, b) =>
+        a.organization_name.localeCompare(b.organization_name),
+      )
+  } catch (error) {
+    console.error('Failed to retrieve organizations:', error)
+
+    if (error instanceof Error) {
+      console.error('Error message:', error.message)
+      console.error('Error code:', (error as { code?: string }).code)
+    }
+
+    throw error
+  }
+}
+
   return {
+    cannotJoinOrg,
     getMyOrganizations,
     async getOrganization(orgId: string): Promise<Organization | null> {
       const snapshot = await getDoc(orgRef(orgId))
@@ -170,9 +221,9 @@ export function createLostFoundService(db: Firestore, userId: string) {
 
       return organizationSnapshot.exists()
         ? {
-            ...organizationSnapshot.data(),
-            id: organizationSnapshot.id,
-          } as Organization
+          ...organizationSnapshot.data(),
+          id: organizationSnapshot.id,
+        } as Organization
         : null
     },
 

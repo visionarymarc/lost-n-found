@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -37,9 +38,11 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
   const messageId = useRef(crypto.randomUUID())
   const bottom = useRef<HTMLDivElement>(null)
   const latest = useRef('')
+
   useEffect(() => {
     let alive = true
     let unsubscribeMessages: (() => void) | undefined
+
     const unsubscribe = onSnapshot(
       doc(db, 'user_messages', conversationId),
       (snapshot) => {
@@ -48,7 +51,9 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
           setLoading(false)
           return
         }
+
         setConversation({ ...snapshot.data(), id: snapshot.id } as Conversation)
+
         unsubscribeMessages?.()
         unsubscribeMessages = onSnapshot(
           query(
@@ -58,12 +63,14 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
           ),
           (messagesSnapshot) => {
             if (!alive) return
+
             const next = messagesSnapshot.docs
               .map(
                 (document) =>
                   ({ ...document.data(), id: document.id }) as ChatMessage,
               )
               .reverse()
+
             setMessages(next)
             setHasMore(messagesSnapshot.size === pageSize)
             setLoading(false)
@@ -86,31 +93,39 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
         setLoading(false)
       },
     )
+
     return () => {
       alive = false
       unsubscribe()
       unsubscribeMessages?.()
     }
   }, [conversationId, pageSize, version])
+
   useEffect(() => {
     const last = messages.at(-1)?.id
+
     if (last && latest.current !== last) {
       latest.current = last
       bottom.current?.scrollIntoView({ block: 'nearest' })
     }
   }, [messages])
+
   async function send(event: FormEvent) {
     event.preventDefault()
+
     if (!user || !draft.trim() || inFlight.current) return
+
     inFlight.current = true
     setSending(true)
     setSendError('')
+
     try {
       await createMessageService(db, user.uid).sendMessage(
         conversationId,
         draft,
         messageId.current,
       )
+
       setDraft('')
       messageId.current = crypto.randomUUID()
     } catch {
@@ -122,11 +137,29 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
       setSending(false)
     }
   }
+
+  const isMessenger = conversation?.messenger_id === user?.uid
+
   const otherId = conversation
-    ? conversation.messenger_id === user?.uid
+    ? isMessenger
       ? conversation.poster_id
       : conversation.messenger_id
     : undefined
+
+  const otherIdentity = conversation
+    ? isMessenger
+      ? {
+          firstName: conversation.poster_first_name,
+          lastName: conversation.poster_last_name,
+          profilePicture: conversation.poster_profile_picture,
+        }
+      : {
+          firstName: conversation.messenger_first_name,
+          lastName: conversation.messenger_last_name,
+          profilePicture: conversation.messenger_profile_picture,
+        }
+    : undefined
+
   return (
     <div className="chat-thread">
       <div className="chat-thread-header">
@@ -137,14 +170,22 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
         >
           <Icon name="arrowLeft" />
         </Link>
-        {otherId ? (
-          <MemberIdentity uid={otherId} subtitle="Private conversation" />
+
+        {otherId && otherIdentity ? (
+          <MemberIdentity
+            uid={otherId}
+            firstName={otherIdentity.firstName}
+            lastName={otherIdentity.lastName}
+            profilePicture={otherIdentity.profilePicture}
+            subtitle="Private conversation"
+          />
         ) : (
           <span className="text-sm text-muted-foreground">
             Loading conversation…
           </span>
         )}
       </div>
+
       {conversation?.post_id && (
         <Link
           to={`/items/${encodeURIComponent(conversation.organization_id ?? '')}/${encodeURIComponent(conversation.post_id)}`}
@@ -164,6 +205,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
           <Icon name="chevron" className="ml-auto size-4" />
         </Link>
       )}
+
       <div
         className="chat-message-area"
         role="log"
@@ -179,6 +221,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
             Loading your conversation…
           </p>
         )}
+
         {loadError ? (
           <FeedbackState
             error
@@ -207,6 +250,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
                 Load earlier messages
               </button>
             )}
+
             {!loading && messages.length === 0 && (
               <div className="px-4 py-12 text-center">
                 <span className="empty-icon">
@@ -221,8 +265,10 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
                 </p>
               </div>
             )}
+
             {messages.map((message, index) => {
               const own = message.sender_id === user?.uid
+
               const date = message.sent_at
                 ?.toDate()
                 .toLocaleDateString(undefined, {
@@ -230,6 +276,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
                   day: 'numeric',
                   year: 'numeric',
                 })
+
               const previousDate = messages[index - 1]?.sent_at
                 ?.toDate()
                 .toLocaleDateString(undefined, {
@@ -237,14 +284,16 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
                   day: 'numeric',
                   year: 'numeric',
                 })
+
               return (
                 <div key={message.id}>
                   {date && date !== previousDate && (
                     <p className="chat-date">{date}</p>
                   )}
+
                   <div className={`message-row ${own ? 'message-own' : ''}`}>
                     <div className="message-bubble">
-                      <p className="whitespace-pre-wrap break-words text-sm leading-6">
+                      <p className="whitespace-pre-wrap wrap-break-word text-sm leading-6">
                         {message.text}
                       </p>
                       <p className="mt-1.5 text-[10px] opacity-65">
@@ -261,20 +310,24 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
                 </div>
               )
             })}
+
             <div ref={bottom} />
           </>
         )}
       </div>
+
       <div className="chat-composer">
         <p className="mb-3 flex items-center gap-1.5 text-[10px] leading-5 text-muted-foreground">
           <Icon name="shield" className="size-3.5" />
           Keep personal details private. Arrange returns in a public place.
         </p>
+
         {sendError && (
           <p role="alert" className="notice-error mb-3">
             {sendError}
           </p>
         )}
+
         <form onSubmit={send} className="flex items-end gap-3">
           <label className="min-w-0 flex-1">
             <span className="sr-only">Your message</span>
@@ -288,19 +341,21 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
                 setSendError('')
                 messageId.current = crypto.randomUUID()
               }}
-              className="form-input !mt-0 resize-none"
+              className="form-input mt-0! resize-none"
               placeholder="Write a little hello…"
             />
           </label>
+
           <button
             type="submit"
             disabled={sending || loading || !!loadError || !draft.trim()}
-            className="button-primary !px-4"
+            className="button-primary px-4!"
             aria-label={sending ? 'Sending message' : 'Send message'}
           >
             <Icon name="send" className="size-5" />
           </button>
         </form>
+
         <p className="mt-2 text-right text-[10px] text-muted-foreground">
           {draft.length}/5,000
         </p>
@@ -312,6 +367,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
 export default function Messages() {
   const { user } = useAuth()
   const { conversationId } = useParams()
+
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -319,11 +375,14 @@ export default function Messages() {
   const [version, setVersion] = useState(0)
   const [pageSize, setPageSize] = useState(30)
   const [hasMore, setHasMore] = useState(false)
+
   useEffect(() => {
     if (!user) return
+
     const batches: Conversation[][] = [[], []]
     const loaded = [false, false]
     const failed = [false, false]
+
     const unsubscribes = ['messenger_id', 'poster_id'].map((field, index) =>
       onSnapshot(
         query(
@@ -337,8 +396,10 @@ export default function Messages() {
             (document) =>
               ({ ...document.data(), id: document.id }) as Conversation,
           )
+
           loaded[index] = true
           failed[index] = false
+
           setConversations(
             [
               ...new Map(
@@ -352,8 +413,10 @@ export default function Messages() {
                 (a.created_at?.toMillis() ?? 0),
             ),
           )
+
           setHasMore(batches.some((batch) => batch.length === pageSize))
           setLoading(!loaded.every(Boolean))
+
           setError(
             failed.some(Boolean)
               ? 'Some conversations could not be loaded. Please retry.'
@@ -363,6 +426,7 @@ export default function Messages() {
         () => {
           failed[index] = true
           loaded[index] = true
+
           setError(
             'Your conversations could not be loaded. Check your connection and try again.',
           )
@@ -370,13 +434,16 @@ export default function Messages() {
         },
       ),
     )
+
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
   }, [user, version, pageSize])
+
   const filtered = conversations.filter((conversation) =>
     (conversation.post_title || 'Direct conversation')
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   )
+
   return (
     <AppShell>
       <div className={`page-heading ${conversationId ? 'hidden md:flex' : ''}`}>
@@ -385,11 +452,13 @@ export default function Messages() {
           <h1>Chats</h1>
           <p>A conversation today. A happy reunion tomorrow.</p>
         </div>
+
         <Link to="/loggedin" className="button-primary">
           <Icon name="plus" className="size-4" />
           Find an item to chat about
         </Link>
       </div>
+
       <section
         className={`messenger ${conversationId ? 'messenger-active' : ''}`}
         aria-label="Your inbox"
@@ -405,7 +474,8 @@ export default function Messages() {
                 {hasMore ? '+' : ''}
               </span>
             </div>
-            <label className="search-field !h-10">
+
+            <label className="search-field h-10!">
               <Icon name="search" className="size-4" />
               <input
                 type="search"
@@ -416,12 +486,14 @@ export default function Messages() {
               />
             </label>
           </div>
+
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
             {loading && (
               <p role="status" className="p-6 text-sm text-muted-foreground">
                 Loading your inbox…
               </p>
             )}
+
             {error && (
               <div role="alert" className="notice-error m-3">
                 {error}
@@ -437,6 +509,7 @@ export default function Messages() {
                 </button>
               </div>
             )}
+
             {!loading && !error && filtered.length === 0 && (
               <div className="p-6 text-center">
                 <Icon
@@ -451,6 +524,7 @@ export default function Messages() {
                     ? 'Try another item name.'
                     : 'Open an item and choose “Message about this item” to start a conversation.'}
                 </p>
+
                 {!search && (
                   <Link
                     to="/loggedin"
@@ -461,27 +535,49 @@ export default function Messages() {
                 )}
               </div>
             )}
-            {filtered.map((conversation) => (
-              <Link
-                key={conversation.id}
-                to={`/messages/${conversation.id}`}
-                aria-current={
-                  conversationId === conversation.id ? 'page' : undefined
-                }
-                className={`conversation-link ${conversationId === conversation.id ? 'selected' : ''}`}
-              >
-                <MemberIdentity
-                  uid={
-                    conversation.messenger_id === user?.uid
-                      ? conversation.poster_id
-                      : conversation.messenger_id
+
+            {filtered.map((conversation) => {
+              const isMessenger = conversation.messenger_id === user?.uid
+
+              const otherId = isMessenger
+                ? conversation.poster_id
+                : conversation.messenger_id
+
+              const otherIdentity = isMessenger
+                ? {
+                    firstName: conversation.poster_first_name,
+                    lastName: conversation.poster_last_name,
+                    profilePicture: conversation.poster_profile_picture,
                   }
-                />
-                <p className="mt-3 truncate text-xs text-muted-foreground">
-                  {conversation.post_title || 'Direct conversation'}
-                </p>
-              </Link>
-            ))}
+                : {
+                    firstName: conversation.messenger_first_name,
+                    lastName: conversation.messenger_last_name,
+                    profilePicture: conversation.messenger_profile_picture,
+                  }
+
+              return (
+                <Link
+                  key={conversation.id}
+                  to={`/messages/${conversation.id}`}
+                  aria-current={
+                    conversationId === conversation.id ? 'page' : undefined
+                  }
+                  className={`conversation-link ${conversationId === conversation.id ? 'selected' : ''}`}
+                >
+                  <MemberIdentity
+                    uid={otherId}
+                    firstName={otherIdentity.firstName}
+                    lastName={otherIdentity.lastName}
+                    profilePicture={otherIdentity.profilePicture}
+                  />
+
+                  <p className="mt-3 truncate text-xs text-muted-foreground">
+                    {conversation.post_title || 'Direct conversation'}
+                  </p>
+                </Link>
+              )
+            })}
+
             {hasMore && (
               <button
                 onClick={() => setPageSize((value) => value + 30)}
@@ -492,6 +588,7 @@ export default function Messages() {
             )}
           </div>
         </aside>
+
         <div
           className={`min-w-0 flex-1 ${conversationId ? 'flex' : 'hidden md:flex'}`}
         >

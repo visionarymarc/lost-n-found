@@ -10,7 +10,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const navigation = [
     { to: '/loggedin', icon: 'compass', label: 'Discover', short: 'Discover' },
     { to: '/messages', icon: 'chat', label: 'Chats', short: 'Chats' },
-    { to: '/info', icon: 'building', label: 'My community', short: 'Community' },
+    { to: '/info', icon: 'building', label: 'My communities', short: 'Communities' },
     { to: '/help', icon: 'help', label: 'Help & tips', short: 'Help' },
   ] as const
   return (
