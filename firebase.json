@@ -1,7 +1,6 @@
 {
   "functions": [
-    { "source": "functions/user-directory", "codebase": "user-directory" },
-    { "source": "functions/marketplace", "codebase": "marketplace" }
+    { "source": "functions/user-directory", "codebase": "user-directory" }
   ],
   "firestore": {
     "rules": "firestore.rules",

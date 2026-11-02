@@ -30,13 +30,7 @@ gcloud projects add-iam-policy-binding lostnfound-website --member=serviceAccoun
 gcloud projects add-iam-policy-binding lostnfound-website --member=serviceAccount:128228525864-compute@developer.gserviceaccount.com --role=roles/eventarc.eventReceiver
 ```
 
-Then resume from the repository root:
-
-```bash
-npx firebase deploy --only functions:marketplace --project lostnfound-website --non-interactive --force
-```
-
-The force option acknowledges the idempotent found-post trigger's retry policy. Confirm the Marketplace codebase still contains only the intended five functions before resuming.
+The Marketplace implementation has moved to the separate [lostnfound-cloudfunctions repository](https://github.com/josedherna/lostnfound-cloudfunctions), branch `codex/marketplace-functions` (commit `8b11537`). Jose should use that repo's `docs/marketplace.md` for the deployment command. This frontend repo no longer exports a Marketplace Functions codebase; do not deploy it from here.
 
 Verify the index is READY, all five functions are active, and the hourly scheduler job exists afterward. The live transfer/notification/chat flows remain unverified until deployment completes and suitable test data is authorized.
 

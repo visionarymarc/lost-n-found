@@ -15,15 +15,6 @@ import {
   updateDoc,
   type Firestore,
 } from 'firebase/firestore'
-import {
-  HOLDING_DAYS,
-  initializeExpiration,
-  notifyExpiredPost,
-  processExpirations,
-  transferFoundPost,
-  closeListing,
-  startMarketplaceChat,
-} from '../functions/marketplace/marketplace.cjs'
 
 const projectId = 'demo-marketplace'
 const app = initializeApp({ projectId }, 'marketplace-tests')
@@ -32,14 +23,6 @@ let env: RulesTestEnvironment
 const now = Timestamp.fromMillis(Date.UTC(2026, 10, 1))
 const created = Timestamp.fromMillis(now.toMillis() - 90 * 86400000)
 const source = () => admin.doc('organizations/campus/posts/found')
-const input = {
-  organizationId: 'campus',
-  postId: 'found',
-  title: 'Blue bag',
-  description: 'Unclaimed blue bag, light wear.',
-  condition: 'good',
-  listing_type: 'donation',
-}
 const client = (uid: string) =>
   env.authenticatedContext(uid).firestore() as unknown as Firestore
 before(async () => {
@@ -76,153 +59,10 @@ after(async () => {
   await deleteApp(app)
 })
 
-test('90-day expiration is server-assigned and repeat events do not extend it', async () => {
-  assert.equal(HOLDING_DAYS, 90)
-  await initializeExpiration(admin, source())
-  assert.equal(
-    (await source().get()).get('marketplace_expires_at').toMillis(),
-    now.toMillis(),
-  )
-  assert.equal(await initializeExpiration(admin, source()), false)
-  await source().update({ resolved: true })
-  await initializeExpiration(admin, source())
-  assert.equal((await source().get()).get('marketplace_state'), 'paused')
-  await source().update({ resolved: false })
-  await initializeExpiration(admin, source())
-  assert.equal(
-    (await source().get()).get('marketplace_expires_at').toMillis(),
-    now.toMillis(),
-  )
-})
-test('scheduler creates exactly one notification, including concurrent retries', async () => {
-  await initializeExpiration(admin, source())
-  assert.equal(
-    await notifyExpiredPost(
-      admin,
-      source(),
-      Timestamp.fromMillis(now.toMillis() - 1),
-    ),
-    false,
-  )
-  await Promise.all([
-    notifyExpiredPost(admin, source(), now),
-    notifyExpiredPost(admin, source(), now),
-  ])
-  const notifications = await admin
-    .collection('users/alice/notifications')
-    .get()
-  assert.equal(notifications.size, 1)
-  assert.equal(notifications.docs[0].get('type'), 'marketplace_eligible')
-  assert.equal((await source().get()).get('resolved'), false)
-  assert.equal(
-    (await admin.collection('organizations/campus/marketplace').get()).size,
-    0,
-  )
-  assert.equal(await processExpirations(admin, now), 0)
-})
-test('scheduler skips resolved posts and lost or identification posts never get expiration', async () => {
-  await initializeExpiration(admin, source())
-  await source().update({ resolved: true })
-  assert.equal(await processExpirations(admin, now), 1)
-  assert.equal(
-    (await admin.collection('users/alice/notifications').get()).size,
-    0,
-  )
-  for (const changes of [
-    { item_type: 'lost' },
-    { item_category: 'identification' },
-  ]) {
-    const ref = admin.collection('organizations/campus/posts').doc()
-    await ref.set({
-      ...(await source().get()).data(),
-      marketplace_expires_at: null,
-      resolved: false,
-      ...changes,
-    })
-    assert.equal(await initializeExpiration(admin, ref), false)
-  }
-})
-test('transfer is atomic, idempotent and preserves source history', async () => {
-  await initializeExpiration(admin, source())
-  const results = await Promise.all([
-    transferFoundPost(admin, 'alice', input, now),
-    transferFoundPost(admin, 'alice', input, now),
-  ])
-  assert.equal(results[0].listingId, 'found')
-  assert.equal(results[1].listingId, 'found')
-  const listings = await admin
-    .collection('organizations/campus/marketplace')
-    .get()
-  assert.equal(listings.size, 1)
-  assert.equal(listings.docs[0].get('listing_type'), 'donation')
-  assert.equal(listings.docs[0].get('source_post_id'), 'found')
-  assert.equal((await source().get()).get('resolved'), true)
-  assert.equal((await source().get()).get('marketplace_state'), 'transferred')
-  assert.equal(await initializeExpiration(admin, source()), false)
-})
-test('transfer rejects early, unauthenticated, wrong-author, banned and resolved requests', async () => {
-  await initializeExpiration(admin, source())
-  await assert.rejects(
-    transferFoundPost(
-      admin,
-      'alice',
-      input,
-      Timestamp.fromMillis(now.toMillis() - 1),
-    ),
-    /not eligible/,
-  )
-  await assert.rejects(
-    transferFoundPost(admin, undefined, input, now),
-    /Sign in/,
-  )
-  await assert.rejects(
-    transferFoundPost(admin, 'bob', input, now),
-    /Only the author/,
-  )
-  await admin
-    .doc('organizations/campus/organization_members/alice')
-    .update({ banned: true })
-  await assert.rejects(
-    transferFoundPost(admin, 'alice', input, now),
-    /Only the author/,
-  )
-  await admin
-    .doc('organizations/campus/organization_members/alice')
-    .update({ banned: false })
-  await source().update({ resolved: true })
-  await assert.rejects(
-    transferFoundPost(admin, 'alice', input, now),
-    /not eligible/,
-  )
-})
-test('transfer validates content and never converts lost or identification posts', async () => {
-  await initializeExpiration(admin, source())
-  for (const fields of [
-    { title: ' ' },
-    { description: 'x'.repeat(2001) },
-    { condition: 'perfect' },
-    { listing_type: 'auction' },
-  ])
-    await assert.rejects(
-      transferFoundPost(admin, 'alice', { ...input, ...fields }, now),
-    )
-  await source().update({ item_type: 'lost' })
-  await assert.rejects(
-    transferFoundPost(admin, 'alice', input, now),
-    /not eligible/,
-  )
-  await source().update({
-    item_type: 'found',
-    item_category: 'identification',
-  })
-  await assert.rejects(
-    transferFoundPost(admin, 'alice', input, now),
-    /not eligible/,
-  )
-})
 test('rules block client expiration/listing writes and permit only member reads', async () => {
-  await initializeExpiration(admin, source())
-  await transferFoundPost(admin, 'alice', input, now)
+  // Backend outcomes are fixtures here; function behavior is tested in its repo.
+  await source().update({ marketplace_expires_at: now, marketplace_state: 'transferred', marketplace_listing_id: 'found', resolved: true })
+  await admin.doc('organizations/campus/marketplace/found').set({ author_id: 'alice', source_post_id: 'found', title: 'Blue bag', description: 'Fixture listing', condition: 'good', listing_type: 'donation', status: 'available', created_at: now })
   const listingPath = 'organizations/campus/marketplace/found'
   assert.equal((await getDoc(doc(client('bob'), listingPath))).exists(), true)
   await assertFails(
@@ -252,65 +92,25 @@ test('rules block client expiration/listing writes and permit only member reads'
     ),
   )
 })
-test('marketplace chat is deduplicated, carries shared profiles and permits participant messages', async () => {
-  await initializeExpiration(admin, source())
-  await transferFoundPost(admin, 'alice', input, now)
-  const chatInput = { organizationId: 'campus', listingId: 'found' }
-  const [a, b] = await Promise.all([
-    startMarketplaceChat(admin, 'bob', chatInput),
-    startMarketplaceChat(admin, 'bob', chatInput),
-  ])
-  assert.equal(a.conversationId, b.conversationId)
-  const chat = (
-    await admin.doc(`user_messages/${a.conversationId}`).get()
-  ).data()!
-  assert.equal(chat.messenger_first_name, 'bob Demo')
-  assert.equal(chat.poster_first_name, 'alice Demo')
-  assert.equal(chat.marketplace_listing_id, 'found')
+test('marketplace conversations permit participant messages and reject outsiders', async () => {
+  const conversationId = 'marketplace-chat-fixture'
+  await admin.doc(`user_messages/${conversationId}`).set({
+    messenger_id: 'bob', poster_id: 'alice', organization_id: 'campus',
+    marketplace_listing_id: 'found', post_id: 'found', post_title: 'Blue bag',
+    messenger_first_name: 'Bob', messenger_last_name: 'Demo', messenger_profile_picture: '',
+    poster_first_name: 'Alice', poster_last_name: 'Demo', poster_profile_picture: '', created_at: now,
+  })
   const { createMessageService } =
     await import('../lostnfound-website/src/services/messages.ts')
   await createMessageService(client('bob'), 'bob').sendMessage(
-    a.conversationId,
+    conversationId,
     'Is this still available?',
     'first',
   )
   await assertFails(
-    getDoc(doc(client('outsider'), `user_messages/${a.conversationId}`)),
-  )
-  await assert.rejects(
-    startMarketplaceChat(admin, 'alice', chatInput),
-    /own listing/,
-  )
-  await assert.rejects(
-    startMarketplaceChat(admin, 'outsider', chatInput),
-    /memberships/,
+    getDoc(doc(client('outsider'), `user_messages/${conversationId}`)),
   )
 })
-test('only author can close; closed listings block new chats and cannot reopen', async () => {
-  await initializeExpiration(admin, source())
-  await transferFoundPost(admin, 'alice', input, now)
-  const close = {
-    organizationId: 'campus',
-    listingId: 'found',
-    status: 'completed',
-  }
-  await assert.rejects(
-    closeListing(admin, 'bob', close),
-    /Only the listing author/,
-  )
-  await closeListing(admin, 'alice', close)
-  await closeListing(admin, 'alice', close)
-  await assert.rejects(
-    closeListing(admin, 'alice', { ...close, status: 'available' }),
-    /Choose/,
-  )
-  await assert.rejects(
-    startMarketplaceChat(admin, 'bob', close),
-    /no longer available/,
-  )
-  assert.equal((await source().get()).get('resolved'), true)
-})
-
 test('current post writer accepts bounded identity fields but cannot assign its own eligibility', async () => {
   const { createPostService } = await import('../lostnfound-website/src/services/posts.ts')
   await createPostService(client('alice'), 'alice').createPost('campus', {

@@ -20,8 +20,7 @@
   "private": true,
   "workspaces": [
     "lostnfound-website",
-    "functions/user-directory",
-    "functions/marketplace"
+    "functions/user-directory"
   ],
   "scripts": {
     "test": "firebase emulators:exec --project demo-lost-n-found --only firestore \"tsx --test tests/*.test.ts\"",
@@ -33,10 +32,7 @@
     "seed:emulators": "node scripts/seed-emulators.mjs",
     "dev:demo": "node scripts/dev-demo.mjs",
     "test:browser": "firebase emulators:exec --project demo-lost-n-found --only auth,firestore \"npm run seed:emulators && playwright test\"",
-    "marketplace:backfill": "node functions/marketplace/backfill.cjs",
-    "test:marketplace": "firebase emulators:exec --project demo-lost-n-found --only firestore \"tsx --test tests/marketplace.test.ts\"",
-    "test:marketplace-flow": "firebase emulators:exec --project demo-lost-n-found --only auth,firestore,functions \"node scripts/test-marketplace-flow.mjs\"",
-    "seed:marketplace": "node scripts/seed-marketplace-demo.mjs"
+    "test:marketplace": "firebase emulators:exec --project demo-lost-n-found --only firestore \"tsx --test tests/marketplace.test.ts\""
   },
   "type": "module"
 }
