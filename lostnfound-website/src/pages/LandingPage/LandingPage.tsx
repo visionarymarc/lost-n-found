@@ -164,11 +164,11 @@ export default function Welcome() {
                   },
                   {
                     to: '/profile',
-                    icon: 'user',
-                    label: 'Make yourself at home',
-                    title: 'A profile that feels like you.',
-                    text: 'Add a face to your name, tell your story, and see your community activity at a glance.',
-                    action: 'Visit your profile',
+                    icon: 'chart',
+                    label: 'See your activity',
+                    title: 'Every little effort adds up.',
+                    text: 'See your posts, track what is still open, and explore your activity across your communities.',
+                    action: 'View your statistics',
                   },
                 ] as const
               ).map((feature) => (
