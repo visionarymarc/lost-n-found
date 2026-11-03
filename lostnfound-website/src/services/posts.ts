@@ -101,9 +101,14 @@ export function createPostService(db: Firestore, userId: string) {
     },
     async setResolved(orgId: string, postId: string, resolved: boolean) {
       if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
-      await updateDoc(doc(organizationRef(orgId), 'posts', postId), {
-        resolved,
-      })
+      try {
+    await updateDoc(doc(organizationRef(orgId), 'posts', postId), {
+      resolved,
+    });
+  } catch (error) {
+    // Log the underlying error internally for debugging purposes
+    console.error(`Failed to update resolved status for post ${postId} in org ${orgId}:`, error);
+  }
     },
     async listOrganizations(): Promise<PostOrganization[]> {
       const organizations = await createLostFoundService(

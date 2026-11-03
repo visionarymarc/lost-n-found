@@ -184,6 +184,7 @@ export default function OrganizationManagement({ organizationId }: OrganizationM
                         {updatingMemberId !== member.user_id && (
                         <select
                           value={member.role}
+                          className="filter-select"
                           onChange={(event) =>
                             handleRoleChange(member.user_id, event.target.value)
                           }
@@ -263,7 +264,7 @@ export default function OrganizationManagement({ organizationId }: OrganizationM
 
               <select
                 value={membershipAccess}
-                className="filter-select"
+                className="filter-select h-11"
                 onChange={(event) => setMembershipAccess(event.target.value)}
               >
                 <option value="">Select membership access</option>

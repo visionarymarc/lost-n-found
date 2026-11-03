@@ -6,7 +6,6 @@ import {
   where,
   collection,
   doc,
-  updateDoc,
   deleteDoc
 } from "firebase/firestore";
 import { db, functions } from "../firebase/config";
