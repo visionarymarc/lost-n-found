@@ -24,10 +24,7 @@
     outline: 3px solid var(--accent);
     outline-offset: 3px;
 }
-.app-header {
-    border-bottom: 1px solid var(--border);
-    background: white;
-}
+
 .app-header-inner {
     max-width: 1440px;
     margin: auto;

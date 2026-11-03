@@ -23,8 +23,8 @@ export default function Profile() {
       <div className="page-heading">
         <div>
           <p className="eyebrow mb-2">Personal details</p>
-          <h1>My profile</h1>
-          <p>Your photo, bio, and community activity.</p>
+          <h1>My stats</h1>
+          <p>Gain insight on your activity.</p>
         </div>
       </div>
       {saved && <p role="status" className="notice-success mb-5 flex items-center gap-2">
@@ -64,33 +64,6 @@ export default function Profile() {
           </p>}
         </div>
         <ProfileStats />
-      </section>
-      <section className="surface profile-details" aria-labelledby="profile-about">
-        <div className="profile-details-grid">
-          <div>
-            <h2 id="profile-about" className="text-xl text-primary">About me</h2>
-            <p className="mt-4 whitespace-pre-wrap wrap-break-word text-sm leading-7 text-muted-foreground">
-              {profile.bio || 'Add a short introduction when you edit your profile.'}
-            </p>
-          </div>
-          <dl className="space-y-5">
-            {([
-              { label: 'School', value: profile.school, icon: 'school' },
-              { label: 'Workplace', value: profile.workplace, icon: 'briefcase' },
-              { label: 'Location', value: profile.location, icon: 'pin' },
-            ] as const).map((detail) => <div key={detail.label} className="flex gap-3">
-              <Icon name={detail.icon} className="mt-1 size-5 text-primary" />
-              <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{detail.label}</dt>
-                <dd className="mt-1 wrap-break-word text-sm font-medium">{detail.value || 'Not added yet'}</dd>
-              </div>
-            </div>)}
-          </dl>
-        </div>
-        <p className="mt-7 flex items-start gap-2 border-t border-border pt-5 text-xs leading-6 text-muted-foreground">
-          <Icon name="shield" className="mt-1 size-3.5" />
-          Your bio and personal details are private. Only your name and photo are shared with other members.
-        </p>
       </section>
       {editing && <ProfileEditor
         initial={profile}
