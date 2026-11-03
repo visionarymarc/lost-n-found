@@ -39,7 +39,7 @@ export function createMessageService(db: Firestore, userId: string) {
         first_name?: string
         last_name?: string
         profile_picture?: string
-      } = {}
+      }
     ) {
       if (post.author_id === userId) throw new Error('This is your own post.')
       const key = JSON.stringify([

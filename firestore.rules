@@ -156,15 +156,7 @@ service cloud.firestore {
       allow list: if participant(resource.data);
       allow create: if request.auth != null
         && request.resource.data.keys().hasAll(['messenger_id', 'poster_id', 'organization_id', 'post_id', 'post_title', 'created_at'])
-        && request.resource.data.keys().hasOnly(['messenger_id', 'poster_id', 'organization_id', 'post_id', 'post_title', 'created_at',
-          'messenger_first_name', 'messenger_last_name', 'messenger_profile_picture',
-          'poster_first_name', 'poster_last_name', 'poster_profile_picture'])
-        && optionalText(request.resource.data.get('messenger_first_name', ''), 80)
-        && optionalText(request.resource.data.get('messenger_last_name', ''), 80)
-        && optionalText(request.resource.data.get('messenger_profile_picture', ''), 160000)
-        && optionalText(request.resource.data.get('poster_first_name', ''), 80)
-        && optionalText(request.resource.data.get('poster_last_name', ''), 80)
-        && optionalText(request.resource.data.get('poster_profile_picture', ''), 160000)
+        && request.resource.data.keys().hasOnly(['messenger_id', 'poster_id', 'organization_id', 'post_id', 'post_title', 'created_at'])
         && request.resource.data.messenger_id == request.auth.uid
         && request.resource.data.poster_id is string
         && request.resource.data.poster_id != request.auth.uid
@@ -207,11 +199,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasAll(['author_id', 'creation_date', 'resolved',
             'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at'])
           && request.resource.data.keys().hasOnly(['author_id', 'creation_date', 'resolved',
-            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at',
-            'first_name', 'last_name', 'profile_picture'])
-          && optionalText(request.resource.data.get('first_name', ''), 80)
-          && optionalText(request.resource.data.get('last_name', ''), 80)
-          && optionalText(request.resource.data.get('profile_picture', ''), 160000)
+            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at'])
           && request.resource.data.author_id == request.auth.uid
           && request.resource.data.creation_date == request.time
           && request.resource.data.resolved == false

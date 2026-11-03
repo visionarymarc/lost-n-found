@@ -119,8 +119,8 @@ export function createPostService(db: Firestore, userId: string) {
       orgId: string,
       input: ItemInput,
       postId: string,
-      displayName = '',
-      profilePicture = '',
+      displayName: string,
+      profilePicture: string,
     ): Promise<string> {
       const org = organizationRef(orgId)
       if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')

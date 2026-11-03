@@ -2247,9 +2247,9 @@ test('post organization lookup and creation use the new organization hierarchy',
   await env.withSecurityRulesDisabled(async context => {
     const database = context.firestore() as unknown as Firestore
     await setDoc(doc(database, 'organizations/campus'), { organization_name: 'Campus' })
-    await setDoc(doc(database, 'organizations/campus/organization_members/alice'), { user_id: 'alice', role: 'USER', active: true })
-    await setDoc(doc(database, 'organizations/campus/organization_members/bob'), { user_id: 'bob', role: 'USER', active: false })
-    await setDoc(doc(database, 'organizations/campus/organization_members/carol'), { user_id: 'carol', role: 'USER', active: false, banned: true })
+    await setDoc(doc(database, 'organizations/campus/organization_members/alice'), { user_id: 'alice', active: true })
+    await setDoc(doc(database, 'organizations/campus/organization_members/bob'), { user_id: 'bob', active: false })
+    await setDoc(doc(database, 'organizations/campus/organization_members/carol'), { user_id: 'carol', active: false, banned: true })
   })
   const posts = createPostService(db('alice'), 'alice')
   assert.deepEqual(await posts.listOrganizations(), [{ id: 'campus', name: 'Campus' }])
@@ -2259,14 +2259,11 @@ test('post organization lookup and creation use the new organization hierarchy',
   assert.deepEqual(await createPostService(db('bob'), 'bob').listOrganizations(), [])
   assert.deepEqual(await createPostService(db('carol'), 'carol').listOrganizations(), [])
   for (const type of ['lost', 'found'] as const) {
-    const postId = await posts.createPost('campus', { ...input, type, title: '  Blue backpack  ' }, type, 'Alice Demo', '/avatars/avatar-01.svg')
+    const postId = await posts.createPost('campus', { ...input, type, title: '  Blue backpack  ' }, type)
     const snapshot = await getDoc(doc(db('alice'), 'organizations/campus/posts', postId))
     assert.equal(snapshot.data()?.post_title, 'Blue backpack')
     assert.equal(snapshot.data()?.item_type, type)
     assert.equal(snapshot.data()?.author_id, 'alice')
-    assert.equal(snapshot.data()?.first_name, 'Alice')
-    assert.equal(snapshot.data()?.last_name, 'Demo')
-    assert.equal(snapshot.data()?.profile_picture, '/avatars/avatar-01.svg')
     assert.equal(snapshot.data()?.resolved, false)
     assert.deepEqual(snapshot.data()?.item_images, [])
     assert.ok(snapshot.data()?.creation_date instanceof Timestamp)
@@ -2284,7 +2281,6 @@ test('post organization lookup and creation use the new organization hierarchy',
     { post_body: 'x'.repeat(2001) }, { item_location: '' }, { item_type: 'sale' },
     { item_category: 'invalid' }, { item_images: ['https://example.com/image.png'] },
     { occurred_at: Timestamp.fromMillis(Date.now() + 86400000) }, { unexpected: true },
-    { first_name: 123 }, { last_name: 'x'.repeat(81) }, { profile_picture: 'x'.repeat(160001) },
   ]
   for (const [i, change] of invalid.entries()) {
     await assertFails(setDoc(doc(db('alice'), 'organizations/campus/posts', `bad-${i}`), {
@@ -2408,17 +2404,11 @@ test('item conversations are private, immutable, and messages cannot impersonate
   const post = (await posts.getPost('campus', 'chat-item'))!
   const bob = createMessageService(db('bob'), 'bob')
   const alice = createMessageService(db('alice'), 'alice')
-  const conversationId = await bob.startConversation(post, { first_name: 'Bob', last_name: 'Demo', profile_picture: '/avatars/avatar-02.svg' })
+  const conversationId = await bob.startConversation(post)
   assert.equal(await bob.startConversation(post), conversationId)
   const conversationRef = (uid: string) => doc(db(uid), 'user_messages', conversationId)
   assert.ok((await getDoc(conversationRef('alice'))).exists())
   assert.ok((await getDoc(conversationRef('bob'))).exists())
-  const conversation = (await getDoc(conversationRef('bob'))).data()!
-  assert.equal(conversation.messenger_first_name, 'Bob')
-  assert.equal(conversation.messenger_profile_picture, '/avatars/avatar-02.svg')
-  for (const change of [{ messenger_first_name: 123 }, { poster_last_name: 'x'.repeat(81) }, { messenger_profile_picture: 'x'.repeat(160001) }, { unexpected: true }]) {
-    await assertFails(setDoc(doc(db('bob'), 'user_messages', 'invalid-metadata'), { ...conversation, created_at: serverTimestamp(), ...change }))
-  }
   await assertFails(getDoc(conversationRef('carol')))
   await assertFails(getDocs(collection(db('carol'), 'user_messages')))
   assert.equal((await getDocs(query(collection(db('bob'), 'user_messages'), where('messenger_id', '==', 'bob')))).size, 1)
