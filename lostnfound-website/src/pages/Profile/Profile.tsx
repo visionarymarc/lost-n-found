@@ -1,102 +1,80 @@
 import { useState } from 'react'
-import { useAuth } from '../../context/auth'
+import { Link } from 'react-router-dom'
 import { useProfile } from '../../context/profile'
+import { usePostFeed } from '../../hooks/usePostFeed'
 import StandaloneLayout from '../../components/StandaloneLayout'
 import Avatar from '../../components/Avatar'
 import Icon from '../../components/Icon'
-import ProfileEditor from './ProfileEditor'
-import ProfileStats from './ProfileStats'
+import PostCard from '../../components/PostCard'
+import ProfilePicturePicker from './ProfilePicturePicker'
+import useProfileStats from './useProfileStats'
+import './statistics.css'
 
 export default function Profile() {
-  const { user } = useAuth()
-  const { profile, loading, error, retry } = useProfile()
-  const [editing, setEditing] = useState(false)
+  const { profile } = useProfile()
+  const { stats, error: statsError, retry: retryStats } = useProfileStats()
+  const feed = usePostFeed(true, null, true)
+  const [choosingPicture, setChoosingPicture] = useState(false)
   const [saved, setSaved] = useState(false)
-  const joined = user?.metadata.creationTime
-    ? new Date(user.metadata.creationTime).toLocaleDateString(undefined, {
-        month: 'long', year: 'numeric',
-      })
-    : ''
-
-  return (
-    <StandaloneLayout className="profile-page">
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow mb-2">Personal details</p>
-          <h1>My profile</h1>
-          <p>Your photo, bio, and community activity.</p>
-        </div>
+  const posts = [...feed.posts].sort((a, b) => (b.creation_date?.toMillis() ?? 0) - (a.creation_date?.toMillis() ?? 0))
+  const organizations = stats?.communities ?? (!feed.loading && !feed.error ? feed.organizations : undefined)
+  return <StandaloneLayout className="statistics-page">
+    <section className="profile-summary" aria-label="Your profile">
+      <button type="button" className="statistics-avatar-button" aria-label="Change profile picture" onClick={() => { setChoosingPicture(true); setSaved(false) }}>
+        <Avatar name={profile.displayName} photo={profile.photoURL || '/avatars/avatar-01.svg'} className="profile-picture" />
+        <span className="statistics-avatar-edit"><Icon name="camera" className="size-4" /></span>
+      </button>
+      <div className="profile-summary-copy">
+        <p className="eyebrow">My profile</p>
+        <h1>{profile.displayName}</h1>
+        <p>Your organizations and lost and found activity, all in one place.</p>
       </div>
-      {saved && <p role="status" className="notice-success mb-5 flex items-center gap-2">
-        <Icon name="check" className="size-4" />
-        Your profile has been saved.
-        <button type="button" onClick={() => setSaved(false)} aria-label="Dismiss confirmation" className="ml-auto">
-          <Icon name="close" className="size-4" />
-        </button>
-      </p>}
-      {error && <p role="alert" className="notice-error mb-5">
-        {error} <button type="button" onClick={retry} className="font-bold underline">Retry</button>
-      </p>}
-      <section className="profile-hero" aria-label="Profile overview">
-        <div className="profile-cover" aria-hidden="true">
-          <div className="cover-orbit orbit-one" />
-          <div className="cover-orbit orbit-two" />
-        </div>
-        <div className="relative px-6 pb-7 sm:px-8">
-          <div className="flex items-end justify-between gap-3">
-            <div className="profile-avatar-wrap">
-              <Avatar name={profile.displayName} photo={profile.photoURL} className="size-24 text-3xl sm:size-28" />
-            </div>
-            <button
-              type="button"
-              onClick={() => { setEditing(true); setSaved(false) }}
-              disabled={loading || !!error}
-              className="button-secondary mb-1"
-            >
-              <Icon name="edit" className="size-4" /> Edit profile
-            </button>
-          </div>
-          <h2 className="mt-5 wrap-break-word text-3xl text-primary sm:text-4xl">
-            {loading ? 'Loading your profile…' : profile.displayName}
-          </h2>
-          {joined && <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-            <Icon name="clock" className="size-3.5" /> Here since {joined}
-          </p>}
-        </div>
-        <ProfileStats />
-      </section>
-      <section className="surface profile-details" aria-labelledby="profile-about">
-        <div className="profile-details-grid">
-          <div>
-            <h2 id="profile-about" className="text-xl text-primary">About me</h2>
-            <p className="mt-4 whitespace-pre-wrap wrap-break-word text-sm leading-7 text-muted-foreground">
-              {profile.bio || 'Add a short introduction when you edit your profile.'}
-            </p>
-          </div>
-          <dl className="space-y-5">
-            {([
-              { label: 'School', value: profile.school, icon: 'school' },
-              { label: 'Workplace', value: profile.workplace, icon: 'briefcase' },
-              { label: 'Location', value: profile.location, icon: 'pin' },
-            ] as const).map((detail) => <div key={detail.label} className="flex gap-3">
-              <Icon name={detail.icon} className="mt-1 size-5 text-primary" />
-              <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{detail.label}</dt>
-                <dd className="mt-1 wrap-break-word text-sm font-medium">{detail.value || 'Not added yet'}</dd>
-              </div>
-            </div>)}
-          </dl>
-        </div>
-        <p className="mt-7 flex items-start gap-2 border-t border-border pt-5 text-xs leading-6 text-muted-foreground">
-          <Icon name="shield" className="mt-1 size-3.5" />
-          Your bio and personal details are private. Only your name and photo are shared with other members.
-        </p>
-      </section>
-      {editing && <ProfileEditor
-        initial={profile}
-        onClose={() => setEditing(false)}
-        onSaved={() => { setEditing(false); setSaved(true) }}
-      />}
-    </StandaloneLayout>
-  )
+    </section>
+    {saved && <p role="status" className="notice-success mb-6">Your profile picture has been updated.</p>}
+    <section className="profile-statistics" aria-label="Your statistics">
+      <dl>
+        <div><dt>Organizations</dt><dd><strong>{organizations?.length.toLocaleString() ?? '—'}</strong></dd></div>
+        <div><dt>Total posts</dt><dd><strong>{stats?.total.toLocaleString() ?? '—'}</strong></dd></div>
+        <div><dt>Active posts</dt><dd><strong>{stats ? (stats.total - stats.resolved).toLocaleString() : '—'}</strong></dd></div>
+        <div><dt>Resolved posts</dt><dd><strong>{stats?.resolved.toLocaleString() ?? '—'}</strong></dd></div>
+      </dl>
+    </section>
+    {statsError && <p role="alert" className="notice-error mb-6">Your post statistics could not be loaded. <button onClick={retryStats} className="underline">Retry statistics</button></p>}
+    <section className="profile-organizations" aria-labelledby="your-organizations-title">
+      <div className="profile-section-heading">
+        <h2 id="your-organizations-title"><Icon name="building" className="size-5" />Your organizations</h2>
+        <Link to="/info">Manage memberships<Icon name="arrow" className="size-4" /></Link>
+      </div>
+      {organizations ? organizations.length ? (
+        <ul className="profile-organization-grid">
+          {organizations.map((org) => {
+            const counts = stats?.communities.find((community) => community.id === org.id)
+            return <li key={org.id}>
+              <Link to={`/info?organization=${encodeURIComponent(org.id)}`} className="profile-organization-card" aria-label={`View ${org.name}`}>
+                <span className="profile-organization-icon"><Icon name="building" className="size-5" /></span>
+                <div>
+                  <h3>{org.name}</h3>
+                  <p>{counts ? `${counts.total.toLocaleString()} ${counts.total === 1 ? 'post' : 'posts'} · ${counts.resolved.toLocaleString()} resolved` : 'Your organization'}</p>
+                </div>
+                <Icon name="arrow" className="size-4 shrink-0" />
+              </Link>
+            </li>
+          })}
+        </ul>
+      ) : <div className="profile-empty"><Icon name="building" className="size-8" /><h3>No organizations yet</h3><p>Join an organization to connect with its members and share lost and found posts.</p><Link to="/info">Explore organizations</Link></div>
+        : statsError && feed.error ? <p role="alert" className="notice-error">Your organizations could not be loaded. <button onClick={() => { retryStats(); feed.retry() }} className="underline">Retry organizations</button></p>
+        : <p role="status" className="profile-empty">Loading your organizations…</p>}
+    </section>
+    <section className="profile-posts" aria-labelledby="your-posts-title">
+      <div className="profile-section-heading">
+        <h2 id="your-posts-title"><Icon name="grid" className="size-5" />Your posts</h2>
+        {Boolean(organizations?.length) && <Link to="/report/new">Post an item<Icon name="plus" className="size-4" /></Link>}
+      </div>
+      <p className="profile-section-description">Your posts across all your organizations, newest first.</p>
+      {feed.loading ? <p role="status" className="profile-empty">Loading your posts…</p> : feed.error && !posts.length ? <p role="alert" className="notice-error">{feed.error} <button onClick={feed.retry} className="underline">Retry posts</button></p> : posts.length ? <div className="post-grid">{posts.map((post) => <PostCard key={`${post.organizationId}/${post.id}`} post={post} onUpdate={(updated) => { feed.updatePost(updated); retryStats() }} />)}</div> : <div className="profile-empty"><Icon name="grid" className="size-8" /><h3>No posts yet</h3><p>Your lost and found posts will appear here.</p></div>}
+      {feed.error && posts.length > 0 && <p role="alert" className="notice-error mt-5">{feed.error}</p>}
+      {feed.hasMore && !feed.loading && <div className="mt-6 text-center"><button className="button-secondary" disabled={feed.loadingMore} onClick={feed.loadMore}>{feed.loadingMore ? 'Loading…' : 'Load more posts'}</button></div>}
+    </section>
+    {choosingPicture && <ProfilePicturePicker name={profile.displayName} picture={profile.photoURL} onClose={() => setChoosingPicture(false)} onSaved={() => { setChoosingPicture(false); setSaved(true) }} />}
+  </StandaloneLayout>
 }

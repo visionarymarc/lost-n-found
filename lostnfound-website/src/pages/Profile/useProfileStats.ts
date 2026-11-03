@@ -1,45 +1,35 @@
 import { useEffect, useState } from 'react'
 import { db } from '../../firebase/config'
 import { useAuth } from '../../context/auth'
-import { createPostService } from '../../services/posts'
-
-interface ProfileStats {
-  total: number
-  resolved: number
-  communities: number
-  version: number
-}
+import { getUserStatistics, type UserStatistics } from '../../services/statistics'
 
 export default function useProfileStats() {
   const { user } = useAuth()
-  const [stats, setStats] = useState<ProfileStats | null>(null)
-  const [error, setError] = useState('')
+  const uid = user?.uid
+  const [result, setResult] = useState<{
+    uid: string
+    version: number
+    stats?: UserStatistics
+    error?: string
+  } | null>(null)
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
-    if (!user) return
+    if (!uid) return
     let active = true
-    const service = createPostService(db, user.uid)
-    service.listOrganizations().then(async (organizations) => {
-      // Aggregate counts only: the profile never loads item documents or a feed.
-      const counts = await Promise.all(organizations.map((org) => service.getMyCounts(org.id)))
-      if (!active) return
-      const totals = counts.reduce((sum, count) => ({
-        total: sum.total + count.total,
-        resolved: sum.resolved + count.resolved,
-      }), { total: 0, resolved: 0 })
-      setStats({ ...totals, communities: organizations.length, version })
-      setError('')
+    getUserStatistics(db, uid).then((stats) => {
+      if (active) setResult({ uid, version, stats })
     }).catch(() => {
-      if (active) setError('Your statistics could not be loaded. Please try again.')
+      if (active) setResult({ uid, version, error: 'Your statistics could not be loaded. Please try again.' })
     })
     return () => { active = false }
-  }, [user, version])
+  }, [uid, version])
 
+  const current = result?.uid === uid && result?.version === version ? result : null
   return {
-    stats,
-    error,
-    loading: (!stats || stats.version !== version) && !error,
-    retry: () => { setError(''); setVersion((value) => value + 1) },
+    stats: current?.stats,
+    error: current?.error,
+    loading: Boolean(uid) && !current,
+    retry: () => setVersion((value) => value + 1),
   }
 }

@@ -90,6 +90,12 @@ service cloud.firestore {
 
   match /users/{uid} {
   allow get: if request.auth != null && request.auth.uid == uid;
+  // A member may change only their own picture, never account or permission fields.
+  allow update: if request.auth != null && request.auth.uid == uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['profile_picture'])
+    && (validAvatar(request.resource.data.profile_picture)
+      || (request.resource.data.profile_picture is string
+        && request.resource.data.profile_picture.matches('/avatars/avatar-(0[1-9]|10)[.]svg')));
 
   match /notifications/{notificationId} {
     allow read: if request.auth != null

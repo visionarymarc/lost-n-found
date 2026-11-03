@@ -1,4 +1,4 @@
-import { profileLimits } from '../services/profiles'
+import { maxProfilePictureLength } from '../services/profilePictures'
 
 /** Resize and strip metadata before storing a small avatar, not the original file. */
 export async function prepareProfilePhoto(file: File): Promise<string> {
@@ -30,7 +30,7 @@ export async function prepareProfilePhoto(file: File): Promise<string> {
       320,
     )
     const result = canvas.toDataURL('image/webp', 0.8)
-    if (result.length > profileLimits.photoURL)
+    if (result.length > maxProfilePictureLength)
       throw new Error('This photo is too detailed. Try a smaller image.')
     return result
   } finally {

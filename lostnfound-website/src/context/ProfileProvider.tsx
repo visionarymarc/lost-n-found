@@ -1,79 +1,48 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { doc, getDoc, onSnapshot } from 'firebase/firestore'
+import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '../firebase/config'
 import { useAuth } from './auth'
-import { ProfileContext } from './profile'
-import { emptyProfile, type UserProfile } from '../services/profiles'
+import { ProfileContext, type UserIdentity } from './profile'
 
 function ProfileSession({ children }: { children: ReactNode }) {
   const { user } = useAuth()
-  const [saved, setSaved] = useState<UserProfile | null>(null)
-  const [legacyName, setLegacyName] = useState('')
+  const [saved, setSaved] = useState<UserIdentity | null>(null)
   const [loading, setLoading] = useState(Boolean(user))
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
     if (!user) return
-    let active = true
-    getDoc(doc(db, 'users', user.uid))
-      .then((snapshot) => {
-        const data = snapshot.data()
-        if (active)
-          setLegacyName(
-            [data?.first_name, data?.last_name]
-              .filter((value) => typeof value === 'string')
-              .join(' ')
-              .trim(),
-          )
-      })
-      .catch(() => {
-        /* Legacy account data is optional; Auth still identifies the user. */
-      })
-    const unsubscribe = onSnapshot(
-      doc(db, 'profiles', user.uid),
-      (snapshot) => {
-        setSaved(
-          snapshot.exists()
-            ? ({ ...emptyProfile, ...snapshot.data() } as UserProfile)
-            : null,
-        )
-        setLoading(false)
-        setError('')
-      },
-      () => {
-        setError(
-          'Your saved profile could not be loaded. Check your connection and try again.',
-        )
-        setLoading(false)
-      },
-    )
-    return () => {
-      active = false
-      unsubscribe()
-    }
+    // The existing account document supplies identity throughout the app.
+    // This listener only reads the signed-in user's own document.
+    return onSnapshot(doc(db, 'users', user.uid), (snapshot) => {
+      const data = snapshot.data()
+      setSaved(data ? {
+        displayName: [data.first_name, data.last_name]
+          .filter((value) => typeof value === 'string')
+          .join(' ').trim(),
+        photoURL: typeof data.profile_picture === 'string' ? data.profile_picture : '',
+      } : null)
+      setLoading(false)
+      setError('')
+    }, () => {
+      setSaved(null)
+      setLoading(false)
+      setError('Your account details could not be loaded.')
+    })
   }, [user, version])
 
-  const profile = saved ?? {
-    ...emptyProfile,
-    displayName:
-      legacyName ||
-      user?.displayName ||
-      user?.email?.split('@')[0] ||
-      'Your profile',
+  const profile = {
+    displayName: saved?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Community member',
+    photoURL: saved?.photoURL || user?.photoURL || '',
   }
   return (
-    <ProfileContext.Provider
-      value={{
-        profile,
-        loading,
-        error,
-        retry: () => {
-          setLoading(true)
-          setVersion((value) => value + 1)
-        },
-      }}
-    >
+    <ProfileContext.Provider value={{
+      profile,
+      loading,
+      error,
+      retry: () => { setLoading(true); setVersion((value) => value + 1) },
+    }}>
       {children}
     </ProfileContext.Provider>
   )
@@ -81,6 +50,6 @@ function ProfileSession({ children }: { children: ReactNode }) {
 
 export default function ProfileProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
-  // Reset profile, page drafts, and listeners when the signed-in account changes.
+  // Reset identity, page state, and listeners when the signed-in account changes.
   return <ProfileSession key={user?.uid ?? 'guest'}>{children}</ProfileSession>
 }
