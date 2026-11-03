@@ -1,11 +1,8 @@
 import { createContext, useContext } from 'react'
-export interface UserIdentity {
-  displayName: string
-  photoURL: string
-}
+import type { UserProfile } from '../services/profiles'
 
 export interface ProfileContextValue {
-  profile: UserIdentity
+  profile: UserProfile
   loading: boolean
   error: string
   retry: () => void

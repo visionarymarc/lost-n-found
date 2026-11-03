@@ -16,7 +16,6 @@ interface FeedState {
   cursors: Record<string, PostCursor | undefined>
   mine: boolean
   selectedOrganizationId: string | null
-  allOrganizations: boolean
   version: number
 }
 
@@ -24,14 +23,12 @@ interface FeedFailure {
   message: string
   mine: boolean
   selectedOrganizationId: string | null
-  allOrganizations: boolean
   version: number
 }
 
 export function usePostFeed(
   mine = false,
   selectedOrganizationId: string | null = null,
-  allOrganizations = false,
 ) {
   const { user } = useAuth()
 
@@ -45,13 +42,13 @@ export function usePostFeed(
 
   const currentState =
     state?.mine === mine &&
-      state.selectedOrganizationId === selectedOrganizationId && state.allOrganizations === allOrganizations
+      state.selectedOrganizationId === selectedOrganizationId
       ? state
       : null
 
   const error =
     failure?.mine === mine &&
-      failure.selectedOrganizationId === selectedOrganizationId && failure.allOrganizations === allOrganizations &&
+      failure.selectedOrganizationId === selectedOrganizationId &&
       failure.version === version
       ? failure.message
       : ''
@@ -73,7 +70,7 @@ export function usePostFeed(
           ? organizations.filter(
             (org) => org.id === selectedOrganizationId,
           )
-          : allOrganizations ? organizations : []
+          : []
 
         const pages = await Promise.all(
           feedOrganizations.map((org) =>
@@ -95,7 +92,6 @@ export function usePostFeed(
           ),
           mine,
           selectedOrganizationId,
-          allOrganizations,
           version,
         })
 
@@ -106,7 +102,6 @@ export function usePostFeed(
           setFailure({
             mine,
             selectedOrganizationId,
-          allOrganizations,
             version,
             message:
               'We could not load your posts. Check your connection and community access, then try again.',
@@ -117,7 +112,7 @@ export function usePostFeed(
     return () => {
       active = false
     }
-  }, [user, mine, selectedOrganizationId, allOrganizations, version])
+  }, [user, mine, selectedOrganizationId, version])
 
   async function loadMore() {
     if (
@@ -193,7 +188,6 @@ export function usePostFeed(
         setFailure({
           mine,
           selectedOrganizationId,
-          allOrganizations,
           version,
           message:
             'More posts could not be loaded. Please try again.',

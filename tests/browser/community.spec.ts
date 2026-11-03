@@ -48,12 +48,12 @@ test('public pages, login return path, password reset UI, and mobile navigation'
   await expect(page).toHaveURL(/\/messages$/)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'User menu', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'My statistics' }).click()
+  await page.getByRole('menuitem', { name: 'Profile settings' }).click()
   await expect(
-    page.getByRole('heading', { name: 'My statistics', exact: true }),
+    page.getByRole('heading', { name: 'My profile', exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: 'Activity by community', exact: true }),
+    page.getByRole('heading', { name: 'Alice Demo', exact: true }),
   ).toBeVisible()
   expect(
     await page.evaluate(
@@ -65,6 +65,76 @@ test('public pages, login return path, password reset UI, and mobile navigation'
     fullPage: true,
   })
   expect(errors).toEqual([])
+})
+
+test('profile edits and a real photo persist; invalid uploads and cancelled edits are handled', async ({
+  page,
+}, testInfo) => {
+  await login(page, 'alice@example.test', '/profile')
+  await page.getByRole('button', { name: 'Edit profile', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Display name').fill('Alice Explorer')
+  await dialog
+    .getByLabel('About you', { exact: false })
+    .fill('Helping good things find their way home.')
+  await dialog
+    .getByLabel('School', { exact: true })
+    .fill('Farmingdale State College')
+  await dialog.getByLabel('Workplace', { exact: true }).fill('Campus Library')
+  await dialog.getByLabel('Location', { exact: true }).fill('Farmingdale, NY')
+  await page
+    .locator('#profile-photo')
+    .setInputFiles({
+      name: 'bad.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('not an image'),
+    })
+  await expect(dialog.getByRole('alert')).toContainText('Choose a JPG')
+  await page
+    .locator('#profile-photo')
+    .setInputFiles({
+      name: 'avatar.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM1kAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    })
+  await expect(
+    dialog.getByRole('button', { name: 'Remove photo' }),
+  ).toBeVisible()
+  await dialog.getByRole('button', { name: 'Save changes' }).click()
+  await expect(dialog).not.toBeVisible()
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Your profile has been saved.' }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(
+    page.getByRole('heading', { name: 'Alice Explorer', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Helping good things find their way home.', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Farmingdale State College', { exact: true }),
+  ).toBeVisible()
+  await expect(page.locator('.profile-avatar-wrap img')).toHaveAttribute(
+    'src',
+    /^data:image\/webp;base64,/,
+  )
+  await page.screenshot({
+    path: testInfo.outputPath('profile-desktop.png'),
+    fullPage: true,
+  })
+  await page.getByRole('button', { name: 'Edit profile', exact: true }).click()
+  await page.getByLabel('Display name').fill('Unsaved change')
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Alice Explorer', exact: true }),
+  ).toBeVisible()
 })
 
 test('create a post, find it using the Discover author filter, and resolve/reopen it', async ({

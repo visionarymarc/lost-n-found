@@ -5,7 +5,6 @@ import FormField from '../../components/FormField'
 import AppShell from '../../components/AppShell'
 import Icon from '../../components/Icon'
 import { useAuth } from '../../context/auth'
-import { useProfile } from '../../context/profile'
 import { db } from '../../firebase/config'
 import { createPostService, type PostOrganization } from '../../services/posts'
 import type { ItemCategory } from '../../services/lostFound'
@@ -23,7 +22,6 @@ const controlClass =
 
 export default function SubmitReport() {
   const { user, loading } = useAuth()
-  const { profile } = useProfile()
   const [searchParams, setSearchParams] = useSearchParams()
   const type = searchParams.get('type') === 'found' ? 'found' : 'lost'
   const [form, setForm] = useState({
@@ -123,8 +121,8 @@ export default function SubmitReport() {
           occurredAt,
         },
         postId,
-        profile.displayName,
-        profile.photoURL
+        user.displayName ?? '',
+        user.photoURL ?? ''
       )
       setChecked(true)
     } catch (error) {

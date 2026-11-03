@@ -26,8 +26,12 @@ export default function MemberIdentity({
     .join(' ')
 
   const identity = {
-    displayName: isCurrentUser ? profile.displayName : postDisplayName || 'Community member',
-    photoURL: isCurrentUser ? profile.photoURL : profile_picture || '',
+    displayName:
+      postDisplayName ||
+      (isCurrentUser ? profile.displayName : 'Community member'),
+    photoURL:
+      profile_picture ||
+      (isCurrentUser ? profile.photoURL : ''),
   }
 
   return (

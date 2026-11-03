@@ -72,7 +72,7 @@ export default function AppHeader({
               </Link>
               <ThemeToggle />
               <div className="relative" ref={menu}>
-                <button type="button" aria-label="User menu" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="flex size-10 shrink-0 items-center justify-center rounded-full p-0 ring-2 ring-transparent transition hover:ring-accent">
+                <button type="button" aria-label="User menu" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="rounded-full ring-2 ring-transparent transition hover:ring-accent">
                   <Avatar name={profile.displayName} photo={profile.photoURL} className="size-10 text-sm" />
                 </button>
                 <AnimatePresence>
@@ -81,7 +81,7 @@ export default function AppHeader({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: reduced ? 0 : -5 }} transition={{ duration: reduced ? 0 : 0.16 }}>
                   <div className="user-menu-identity"><Avatar name={profile.displayName} photo={profile.photoURL} /><span className="min-w-0"><strong>{profile.displayName}</strong><small>{user.email}</small></span></div>
-                  <Link role="menuitem" to="/profile" onClick={() => setMenuOpen(false)}><Icon name="chart" className="size-4" />My profile</Link>
+                  <Link role="menuitem" to="/profile" onClick={() => setMenuOpen(false)}><Icon name="user" className="size-4" />Profile settings</Link>
                   <Link role="menuitem" to="/account" onClick={() => setMenuOpen(false)}><Icon name="shield" className="size-4" />Account & security</Link>
                   <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); void logout() }} disabled={busy}><Icon name="logout" className="size-4" />{busy ? 'Logging out…' : 'Log out'}</button>
                 </motion.div>}
@@ -90,10 +90,19 @@ export default function AppHeader({
             </>
           ) : (
             <>
+              <ThemeToggle />
+              <Link
+                to="/profile"
+                aria-label="Your profile"
+                title="Your profile"
+                className="icon-button"
+              >
+                <Icon name="user" />
+              </Link>
               <button
                 disabled={navigationDisabled}
                 onClick={() => navigate('/login')}
-                className="text-sm font-semibold text-primary"
+                className="hidden text-sm font-semibold text-primary sm:block"
               >
                 Log in
               </button>
