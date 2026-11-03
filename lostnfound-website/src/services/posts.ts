@@ -33,6 +33,9 @@ export interface Post {
   last_name:string
   profile_picture:string
   creation_date: Timestamp | null
+  marketplace_expires_at?: Timestamp
+  marketplace_state?: string
+  marketplace_listing_id?: string
   resolved: boolean
   post_title: string
   post_body: string
