@@ -2,7 +2,7 @@ import useReducedMotion from '../hooks/useReducedMotion'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signOut } from 'firebase/auth'
-import { auth } from '../firebase/config'
+import { auth, db } from '../firebase/config'
 import { useAuth } from '../context/auth'
 import { useProfile } from '../context/profile'
 import Logo from './Logo'
@@ -12,6 +12,7 @@ import ConnectionStatus from './ConnectionStatus'
 import ThemeToggle from './ThemeToggle'
 import HeaderSearch from './HeaderSearch'
 import { AnimatePresence, motion } from 'motion/react'
+import { createNotificationService } from '../services/notifications'
 
 export default function AppHeader({
   navigationDisabled = false,
@@ -25,6 +26,8 @@ export default function AppHeader({
   const [error, setError] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
+  const [hasUnreadNotifications, setHasUnreadNotifications] =
+  useState(false)
   const reduced = useReducedMotion()
   useEffect(() => {
     function closeOutside(event: PointerEvent) {
@@ -40,6 +43,18 @@ export default function AppHeader({
       document.removeEventListener('keydown', closeOnEscape)
     }
   }, [])
+  useEffect(() => {
+  if (!user) {
+    setHasUnreadNotifications(false)
+    return
+  }
+
+  const notifications = createNotificationService(db, user.uid)
+
+  return notifications.subscribeToUnreadCount((count) => {
+    setHasUnreadNotifications(count > 0)
+  })
+}, [user])
   async function logout() {
     setBusy(true)
     try {
@@ -68,7 +83,9 @@ export default function AppHeader({
             <>
               <Link to="/notifications" aria-label="Notifications" title="Notifications" className="icon-button relative">
                 <Icon name="bell" />
-                <span aria-hidden="true" className="notification-dot" />
+                    {hasUnreadNotifications && (
+                      <span aria-hidden="true" className="notification-dot" />
+                    )}
               </Link>
               <ThemeToggle />
               <div className="relative" ref={menu}>
