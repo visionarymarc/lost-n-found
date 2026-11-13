@@ -4,6 +4,7 @@ import Card from '../../components/Card'
 import FormField from '../../components/FormField'
 import AppShell from '../../components/AppShell'
 import Icon from '../../components/Icon'
+import PostImagePicker from '../../components/PostImagePicker'
 import { useAuth } from '../../context/auth'
 import { db } from '../../firebase/config'
 import { createPostService, type PostOrganization } from '../../services/posts'
@@ -34,6 +35,7 @@ export default function SubmitReport() {
   })
   const [error, setError] = useState('')
   const [checked, setChecked] = useState(false)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
 
   const [organizations, setOrganizations] = useState<PostOrganization[]>([])
   const [orgLoading, setOrgLoading] = useState(true)
@@ -81,6 +83,11 @@ export default function SubmitReport() {
     if (inFlight.current || checked || !user) return
     setError('')
     setChecked(false)
+    // Upload-to-post integration is a later increment. Never silently drop a file.
+    if (selectedFile) {
+      setError('Image attachments are not available yet. Remove the preview to submit a text-only post.')
+      return
+    }
     if (!organizations.some((org) => org.id === form.organizationId)) {
       setError('Choose an organization.')
       return
@@ -162,8 +169,8 @@ export default function SubmitReport() {
           >
             <Icon name="shield" className="mt-1 size-5" />
             Choose your community and share a few helpful details. Keep one
-            distinguishing detail private to verify the owner. All fields are
-            required.
+            distinguishing detail private to verify the owner. Text fields are
+            required; the image preview is optional.
           </p>
           <form
             onSubmit={handleSubmit}
@@ -330,6 +337,10 @@ export default function SubmitReport() {
                 value={form.occurredAt}
                 onChange={(value) => update('occurredAt', value)}
               />
+              <PostImagePicker file={selectedFile} onChange={(file) => {
+                setSelectedFile(file)
+                setError('')
+              }} />
               {error && (
                 <p role="alert" className="text-sm text-red-700">
                   {error}
