@@ -19,12 +19,16 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore'
 import { createLostFoundService, type ItemInput } from './lostFound'
+import type { PostMedia } from './postMediaTypes'
 
 export interface PostOrganization {
   id: string
   name: string
 }
 export interface Post {
+  // Older posts omit this field; readers should use post.item_media ?? [].
+  item_media?: PostMedia[]
+  item_images?: string[]
   id: string
   organizationId: string
   organizationName: string
