@@ -61,6 +61,7 @@ export interface Organization {
   org_room_number: string
   email_domain?: string
   allow_external_email?: boolean
+  role?: string
 }
 
 export interface ListingOptions {
@@ -128,7 +129,7 @@ export function createLostFoundService(db: Firestore, userId: string) {
         const snapshot = await getDoc(member.ref.parent.parent!)
         const name = snapshot.data()?.organization_name
         return snapshot.exists() && typeof name === 'string' && name.trim()
-          ? { ...snapshot.data(), id: snapshot.id } as Organization : null
+          ? { ...snapshot.data(), id: snapshot.id, role: member.data()?.role } as Organization : null
       }))
     return organizations.filter((org): org is Organization => org !== null)
       .sort((a, b) => a.organization_name.localeCompare(b.organization_name))

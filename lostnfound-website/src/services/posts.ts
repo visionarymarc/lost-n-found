@@ -36,6 +36,7 @@ export interface Post {
   item_category: string
   item_type: 'lost' | 'found'
   item_location: string
+  location_id?: string
   occurred_at: Timestamp | null
 }
 export type PostCursor = QueryDocumentSnapshot<DocumentData>
@@ -114,7 +115,7 @@ export function createPostService(db: Firestore, userId: string) {
     },
     async createPost(
       orgId: string,
-      input: ItemInput,
+      input: ItemInput & { locationId?: string },
       postId: string,
     ): Promise<string> {
       const org = organizationRef(orgId)
@@ -143,7 +144,7 @@ export function createPostService(db: Firestore, userId: string) {
         throw new Error('Choose a date that is today or earlier.')
       // A stable ID prevents a retry from creating a second post after an uncertain response.
       const ref = doc(collection(org, 'posts'), postId)
-      await setDoc(ref, {
+      const postData: Record<string, unknown> = {
         author_id: userId,
         creation_date: serverTimestamp(),
         resolved: false,
@@ -154,7 +155,11 @@ export function createPostService(db: Firestore, userId: string) {
         item_type: input.type,
         item_location: clean(input.location, 200),
         occurred_at: Timestamp.fromDate(input.occurredAt),
-      })
+      }
+      if (input.locationId) {
+        postData.location_id = input.locationId
+      }
+      await setDoc(ref, postData)
       return ref.id
     },
   }

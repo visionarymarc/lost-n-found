@@ -7,6 +7,7 @@ import Icon from '../../components/Icon'
 import { useAuth } from '../../context/auth'
 import { db } from '../../firebase/config'
 import { createPostService, type PostOrganization } from '../../services/posts'
+import { listLocations, type OrgLocation } from '../../services/locations'
 import type { ItemCategory } from '../../services/lostFound'
 
 const categories: { value: ItemCategory; label: string }[] = [
@@ -38,6 +39,9 @@ export default function SubmitReport() {
   const [organizations, setOrganizations] = useState<PostOrganization[]>([])
   const [orgLoading, setOrgLoading] = useState(true)
   const [orgError, setOrgError] = useState('')
+  const [locations, setLocations] = useState<OrgLocation[]>([])
+  const [locationsLoading, setLocationsLoading] = useState(false)
+  const [selectedLocationId, setSelectedLocationId] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [retry, setRetry] = useState(0)
   const inFlight = useRef(false)
@@ -69,6 +73,29 @@ export default function SubmitReport() {
       active = false
     }
   }, [user, retry])
+
+  useEffect(() => {
+    if (!form.organizationId) {
+      return
+    }
+    let active = true
+    listLocations(db, form.organizationId)
+      .then((result) => {
+        if (active) {
+          setLocations(result)
+          setLocationsLoading(false)
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setLocations([])
+          setLocationsLoading(false)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [form.organizationId])
 
   function update(field: keyof typeof form, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }))
@@ -107,6 +134,11 @@ export default function SubmitReport() {
       setError('Choose a category.')
       return
     }
+    const isManaged = Boolean(
+      selectedLocationId &&
+      selectedLocationId !== '__custom__' &&
+      locations.some((loc) => loc.id === selectedLocationId && loc.name === form.location),
+    )
     inFlight.current = true
     setSubmitting(true)
     try {
@@ -119,6 +151,7 @@ export default function SubmitReport() {
           category: form.category as ItemCategory,
           location: form.location,
           occurredAt,
+          locationId: isManaged ? selectedLocationId : undefined,
         },
         postId,
       )
@@ -218,9 +251,12 @@ export default function SubmitReport() {
                   required
                   disabled={orgLoading || !!orgError}
                   value={form.organizationId}
-                  onChange={(event) =>
-                    update('organizationId', event.target.value)
-                  }
+                  onChange={(event) => {
+                    const newOrgId = event.target.value
+                    update('organizationId', newOrgId)
+                    setSelectedLocationId('')
+                    update('location', '')
+                  }}
                   className={controlClass}
                   aria-describedby="organization-help"
                 >
@@ -312,15 +348,91 @@ export default function SubmitReport() {
                   ))}
                 </select>
               </div>
-              <FormField
-                id="post-location"
-                label={
-                  type === 'lost' ? 'Last seen location' : 'Found location'
-                }
-                placeholder="e.g. Library, second floor"
-                value={form.location}
-                onChange={(value) => update('location', value)}
-              />
+              {locations.length > 0 ? (
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="post-location-select"
+                    className="text-sm font-medium"
+                  >
+                    {type === 'lost' ? 'Last seen location' : 'Found location'}
+                  </label>
+                  <select
+                    id="post-location-select"
+                    value={selectedLocationId}
+                    onChange={(event) => {
+                      const val = event.target.value
+                      setSelectedLocationId(val)
+                      if (val === '__custom__') {
+                        update('location', '')
+                      } else if (val) {
+                        const matched = locations.find((l) => l.id === val)
+                        if (matched) update('location', matched.name)
+                      } else {
+                        update('location', '')
+                      }
+                    }}
+                    className={controlClass}
+                  >
+                    <option value="">
+                      {locationsLoading
+                        ? 'Loading locations…'
+                        : 'Select an organization location'}
+                    </option>
+                    {locations.map((loc) => (
+                      <option key={loc.id} value={loc.id}>
+                        {loc.name}
+                      </option>
+                    ))}
+                    <option value="__custom__">
+                      Other / Enter custom location…
+                    </option>
+                  </select>
+
+                  {selectedLocationId === '__custom__' ? (
+                    <div className="mt-1">
+                      <FormField
+                        id="post-location-custom"
+                        label="Custom location details"
+                        placeholder="e.g. Near west entrance, second bench"
+                        value={form.location}
+                        onChange={(value) => update('location', value)}
+                      />
+                    </div>
+                  ) : selectedLocationId ? (
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/50 px-3.5 py-2 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1.5">
+                        <Icon name="pin" className="size-3.5 text-primary" />
+                        Selected location:{' '}
+                        <strong className="text-foreground">{form.location}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        className="font-medium text-primary underline hover:opacity-80"
+                        onClick={() => {
+                          setSelectedLocationId('__custom__')
+                          update('location', '')
+                        }}
+                      >
+                        Enter custom instead
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Pick a location added by your community leaders, or choose &ldquo;Other&rdquo; to type your own.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <FormField
+                  id="post-location"
+                  label={
+                    type === 'lost' ? 'Last seen location' : 'Found location'
+                  }
+                  placeholder="e.g. Library, second floor"
+                  value={form.location}
+                  onChange={(value) => update('location', value)}
+                />
+              )}
               <FormField
                 id="post-date"
                 label={type === 'lost' ? 'Date lost' : 'Date found'}

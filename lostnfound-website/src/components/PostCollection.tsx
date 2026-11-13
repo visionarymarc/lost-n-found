@@ -1,8 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { usePostFeed } from '../hooks/usePostFeed'
+import { db } from '../firebase/config'
+import { extractBuilding, listLocations, type OrgLocation } from '../services/locations'
 import Icon from './Icon'
 import PostCard from './PostCard'
 import FeedbackState from './FeedbackState'
+
+interface OrgLocationWithOrg extends OrgLocation {
+  organizationId: string
+}
 
 export default function PostCollection({
   feed,
@@ -18,18 +24,126 @@ export default function PostCollection({
   const [category, setCategory] = useState('all')
   const [org, setOrg] = useState('all')
   const [status, setStatus] = useState('all')
+  const [locations, setLocations] = useState<OrgLocationWithOrg[]>([])
+  const [locationFilter, setLocationFilter] = useState('all')
+
+  useEffect(() => {
+    if (!feed.organizations.length) return
+    let active = true
+    Promise.all(
+      feed.organizations.map((o) =>
+        listLocations(db, o.id)
+          .then((locs) => locs.map((l) => ({ ...l, organizationId: o.id })))
+          .catch(() => []),
+      ),
+    ).then((results) => {
+      if (active) {
+        setLocations(results.flat())
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [feed.organizations])
+
+  const availableLocations = org === 'all'
+    ? locations
+    : locations.filter((loc) => loc.organizationId === org)
+
+  // Identify buildings with a standalone location document
+  const standaloneBuildings = new Set(
+    availableLocations
+      .filter((l) => l.name.trim().toLowerCase() === extractBuilding(l.name).toLowerCase())
+      .map((l) => extractBuilding(l.name).toLowerCase()),
+  )
+
+  // Add virtual building filter options for buildings that only have specific sub-locations
+  const extraBuildingOptions: { id: string; name: string }[] = []
+  const seenExtra = new Set<string>()
+
+  for (const loc of availableLocations) {
+    const building = extractBuilding(loc.name)
+    const buildingLower = building.toLowerCase()
+    if (building && !standaloneBuildings.has(buildingLower) && !seenExtra.has(buildingLower)) {
+      seenExtra.add(buildingLower)
+      extraBuildingOptions.push({
+        id: `building:${building}`,
+        name: `${building} (Entire building)`,
+      })
+    }
+  }
+
+  const filterOptions = [...extraBuildingOptions, ...availableLocations].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )
+
   const query = search.trim().toLowerCase()
   const posts = feed.posts
-    .filter(
-      (post) =>
-        (type === 'all' || post.item_type === type) &&
-        (category === 'all' || post.item_category === category) &&
-        (org === 'all' || post.organizationId === org) &&
-        (status === 'all' || post.resolved === (status === 'resolved')) &&
-        `${post.post_title} ${post.post_body} ${post.item_location} ${post.item_category}`
-          .toLowerCase()
-          .includes(query),
-    )
+    .filter((post) => {
+      if (type !== 'all' && post.item_type !== type) return false
+      if (category !== 'all' && post.item_category !== category) return false
+      if (org !== 'all' && post.organizationId !== org) return false
+      if (status !== 'all' && post.resolved !== (status === 'resolved')) return false
+
+      if (locationFilter !== 'all') {
+        const postLocName = (post.item_location || '').trim().toLowerCase()
+        const postBuilding = extractBuilding(post.item_location).trim().toLowerCase()
+
+        if (locationFilter.startsWith('building:')) {
+          const targetBuilding = locationFilter.slice('building:'.length).trim().toLowerCase()
+          const matches =
+            postBuilding === targetBuilding ||
+            postLocName.startsWith(targetBuilding)
+          if (!matches) return false
+        } else {
+          const selectedLoc = locations.find((l) => l.id === locationFilter)
+          if (!selectedLoc) {
+            if (postLocName !== locationFilter.toLowerCase()) return false
+          } else {
+            const filterLocName = selectedLoc.name.trim().toLowerCase()
+            const selectedBuilding = extractBuilding(selectedLoc.name).trim().toLowerCase()
+            const isBuildingOnly = filterLocName === selectedBuilding
+
+            const isDirectIdMatch = Boolean(post.location_id && post.location_id === selectedLoc.id)
+            const isDirectNameMatch = postLocName === filterLocName
+
+            let isBuildingMatch = false
+            if (isBuildingOnly && selectedBuilding) {
+              if (postBuilding === selectedBuilding) {
+                isBuildingMatch = true
+              } else if (
+                postLocName.startsWith(selectedBuilding) &&
+                (postLocName.length === selectedBuilding.length ||
+                  /[,\s\-_/.]/.test(postLocName[selectedBuilding.length]))
+              ) {
+                isBuildingMatch = true
+              } else if (post.location_id) {
+                const postLocDoc = locations.find((l) => l.id === post.location_id)
+                if (
+                  postLocDoc &&
+                  extractBuilding(postLocDoc.name).trim().toLowerCase() === selectedBuilding
+                ) {
+                  isBuildingMatch = true
+                }
+              }
+            }
+
+            const isPrefixMatch =
+              postLocName.startsWith(filterLocName) &&
+              (postLocName.length === filterLocName.length ||
+                /[,\s\-_/.]/.test(postLocName[filterLocName.length]))
+
+            if (!isDirectIdMatch && !isDirectNameMatch && !isBuildingMatch && !isPrefixMatch) {
+              return false
+            }
+          }
+        }
+      }
+
+      return `${post.post_title} ${post.post_body} ${post.item_location} ${post.item_category}`
+        .toLowerCase()
+        .includes(query)
+    })
     .sort(
       (a, b) =>
         (b.creation_date?.toMillis() ?? 0) - (a.creation_date?.toMillis() ?? 0),
@@ -39,7 +153,8 @@ export default function PostCollection({
     type !== 'all' ||
     category !== 'all' ||
     org !== 'all' ||
-    status !== 'all',
+    status !== 'all' ||
+    locationFilter !== 'all',
   )
   function clear() {
     setSearch('')
@@ -47,6 +162,7 @@ export default function PostCollection({
     setCategory('all')
     setOrg('all')
     setStatus('all')
+    setLocationFilter('all')
   }
   return (
     <section aria-label={mine ? 'Your posts' : 'Community posts'}>
@@ -125,6 +241,21 @@ export default function PostCollection({
               <option value="open">Active</option>
               <option value="resolved">Resolved</option>
             </select>
+            {filterOptions.length > 0 && (
+              <select
+                aria-label="Filter by location"
+                className="filter-select max-w-52"
+                value={locationFilter}
+                onChange={(event) => setLocationFilter(event.target.value)}
+              >
+                <option value="all">All locations</option>
+                {filterOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.name}
+                  </option>
+                ))}
+              </select>
+            )}
             {feed.organizations.length > 1 && (
               <select
                 aria-label="Filter by community"
