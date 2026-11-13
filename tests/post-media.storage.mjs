@@ -42,7 +42,9 @@ test('rejects anonymous, nonmember, banned, inactive and impersonated uploads', 
 test('rejects empty, oversized, unsupported and published-post uploads', async () => {
   await assertFails(upload(object('alice'), 0))
   await assertFails(upload(object('alice'), 5 * 1024 * 1024 + 1))
-  await assertFails(upload(object('alice'), 8, 'video/mp4'))
+  await assertFails(upload(object('alice'), 8, 'image/svg+xml'))
+  await assertFails(upload(object('alice'), 25 * 1024 * 1024 + 1, 'video/mp4'))
+  await assertSucceeds(upload(object('alice'), 8, 'video/mp4'))
   await assertFails(upload(object('alice', 'published')))
 })
 test('another user cannot read staged images', async () => {

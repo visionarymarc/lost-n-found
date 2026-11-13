@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { POST_IMAGE_ACCEPT, validatePostImage } from '../services/postMediaTypes'
+import { POST_MEDIA_ACCEPT, validatePostMedia } from '../services/postMediaTypes'
 
 function ImagePreview({ file }: { file: File }) {
-  const image = useRef<HTMLImageElement>(null)
+  const image = useRef<HTMLImageElement | HTMLVideoElement>(null)
   useEffect(() => {
     const url = URL.createObjectURL(file)
     if (image.current) image.current.src = url
     return () => URL.revokeObjectURL(url)
   }, [file])
-  return <img ref={image} alt="Selected item preview" className="max-h-64 w-full rounded-lg object-contain" />
+  if (file.type.startsWith('video/')) return <video ref={image as React.RefObject<HTMLVideoElement>} controls preload="metadata" aria-label="Selected video preview" className="max-h-64 w-full rounded-lg" />
+  return <img ref={image as React.RefObject<HTMLImageElement>} alt="Selected item preview" className="max-h-64 w-full rounded-lg object-contain" />
 }
 
 export default function PostImagePicker({ file, onChange }: {
@@ -19,16 +20,16 @@ export default function PostImagePicker({ file, onChange }: {
   const [error, setError] = useState('')
   return (
     <div className="flex flex-col gap-3">
-      <label htmlFor="post-image" className="text-sm font-medium">Item image (optional)</label>
+      <label htmlFor="post-image" className="text-sm font-medium">Image or video (optional)</label>
       <p id="post-image-help" className="text-sm text-muted-foreground">
-        One JPG, PNG, or WebP image, up to 5 MB. Preview only for now;
-        images cannot yet be attached to submitted posts.
+        One JPG, PNG, or WebP image up to 5 MB, or an MP4/WebM video up to 25 MB.
+        The file uploads when you create the post.
       </p>
       <input
         ref={input}
         id="post-image"
         type="file"
-        accept={POST_IMAGE_ACCEPT}
+        accept={POST_MEDIA_ACCEPT}
         aria-describedby={`post-image-help${error ? ' post-image-error' : ''}`}
         aria-invalid={!!error}
         className="w-full rounded-lg border border-border p-3 text-sm"
@@ -36,7 +37,7 @@ export default function PostImagePicker({ file, onChange }: {
           const selected = event.target.files?.[0]
           if (!selected) return
           try {
-            validatePostImage(selected)
+            validatePostMedia(selected)
             setError('')
             onChange(selected)
           } catch (cause) {
@@ -54,7 +55,7 @@ export default function PostImagePicker({ file, onChange }: {
           onChange(null)
           setError('')
           if (input.current) input.current.value = ''
-        }}>Remove image</button>
+        }}>Remove attachment</button>
       </>}
     </div>
   )

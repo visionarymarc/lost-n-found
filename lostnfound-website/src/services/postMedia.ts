@@ -1,5 +1,5 @@
-import { ref, uploadBytesResumable, type FirebaseStorage } from 'firebase/storage'
-import { validatePostImage, type PostMedia } from './postMediaTypes'
+import { getDownloadURL, getMetadata, ref, uploadBytesResumable, type FirebaseStorage } from 'firebase/storage'
+import { validatePostMedia, type PostMedia } from './postMediaTypes'
 
 export interface PostImageUpload {
   organizationId: string
@@ -10,16 +10,27 @@ export interface PostImageUpload {
   onProgress?: (percent: number) => void
 }
 
-// No Firestore calls or public download URLs: the later createPost function
-// must verify this object before attaching it to a post.
-export async function uploadPostImage(storage: FirebaseStorage, input: PostImageUpload): Promise<PostMedia> {
-  validatePostImage(input.file)
+// A stable mediaId lets retries recover an upload whose completion response was lost.
+export async function uploadPostMedia(storage: FirebaseStorage, input: PostImageUpload): Promise<PostMedia> {
+  validatePostMedia(input.file)
   const segments = [input.organizationId, input.userId, input.postId, input.mediaId]
   if (segments.some((value) => !value || !/^[A-Za-z0-9_-]{1,128}$/.test(value))) {
     throw new Error('Invalid post image destination.')
   }
   const storagePath = `post-media/${segments.join('/')}`
-  const task = uploadBytesResumable(ref(storage, storagePath), input.file, {
+  const destination = ref(storage, storagePath)
+  try {
+    const existing = await getMetadata(destination)
+    if (existing.size !== input.file.size || existing.contentType !== input.file.type) {
+      throw new Error('This upload ID is already used by another file.')
+    }
+    input.onProgress?.(100)
+    return { kind: input.file.type.startsWith('video/') ? 'video' : 'image', storagePath,
+      url: await getDownloadURL(destination), contentType: input.file.type, sizeBytes: existing.size }
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'storage/object-not-found') throw error
+  }
+  const task = uploadBytesResumable(destination, input.file, {
     contentType: input.file.type,
   })
   await new Promise<void>((resolve, reject) => {
@@ -28,8 +39,9 @@ export async function uploadPostImage(storage: FirebaseStorage, input: PostImage
     }, reject, () => resolve())
   })
   return {
-    kind: 'image',
+    kind: input.file.type.startsWith('video/') ? 'video' : 'image',
     storagePath,
+    url: await getDownloadURL(destination),
     contentType: input.file.type,
     sizeBytes: task.snapshot.totalBytes,
   }

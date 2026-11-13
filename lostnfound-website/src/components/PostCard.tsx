@@ -8,6 +8,7 @@ import { createMessageService } from '../services/messages'
 import Icon, { type IconName } from './Icon'
 import MemberIdentity from './MemberIdentity'
 import Modal from './Modal'
+import PostAttachment from './PostAttachment'
 import { motion } from 'motion/react'
 
 const categoryIcons: Record<string, IconName> = {
@@ -100,6 +101,7 @@ export default function PostCard({
         />
         <span className="post-category-label">{post.item_category}</span>
       </div>
+      <PostAttachment post={post} />
       <div className="p-5 sm:p-6">
         <p className="eyebrow mb-2 truncate">
           {post.organizationName || 'Your community'}

@@ -1,26 +1,8 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  getCountFromServer,
-  limit,
-  orderBy,
-  query,
-  startAfter,
-  Timestamp,
-  updateDoc,
-  where,
-  type Firestore,
-  type QueryDocumentSnapshot,
-  type DocumentData,
-  type QueryConstraint,
-} from 'firebase/firestore'
-import { createLostFoundService, type ItemInput } from './lostFound'
+import { Timestamp, type Firestore } from 'firebase/firestore'
+import { httpsCallable } from 'firebase/functions'
+import { functions } from '../firebase/config'
+import type { ItemInput } from './lostFound'
 import type { PostMedia } from './postMediaTypes'
-
-import { functions } from "../firebase/config";
-import { httpsCallable } from 'firebase/functions';
 
 export interface PostOrganization {
   id: string
@@ -49,119 +31,52 @@ export interface Post {
   item_location: string
   occurred_at: Timestamp | null
 }
-export type PostCursor = QueryDocumentSnapshot<DocumentData>
+export type PostCursor = string
 
-export function createPostService(db: Firestore, userId: string) {
-  function organizationRef(id: string) {
-    if (!id || id.includes('/')) throw new Error('Choose a valid organization.')
-    return doc(db, 'organizations', id)
-  }
+type PostResponse = Omit<Post, 'creation_date' | 'occurred_at' | 'marketplace_expires_at'> & {
+  creation_date: number | null
+  occurred_at: number | null
+  marketplace_expires_at: number | null
+}
+function decodePost(value: PostResponse, organizationName = ''): Post {
   return {
-    async listPosts(org: PostOrganization, mine = false, cursor?: PostCursor) {
-      const constraints: QueryConstraint[] = mine
-        ? [where('author_id', '==', userId)]
-        : []
-      constraints.push(orderBy('creation_date', 'desc'))
-      if (cursor) {
-        if (cursor.ref.parent.path !== `organizations/${org.id}/posts`)
-          throw new Error('Invalid post cursor.')
-        constraints.push(startAfter(cursor))
-      }
-      constraints.push(limit(24))
-      const snapshot = await getDocs(
-        query(collection(organizationRef(org.id), 'posts'), ...constraints),
-      )
-      return {
-        posts: snapshot.docs.map(
-          (document) =>
-            ({
-              ...document.data(),
-              id: document.id,
-              organizationId: org.id,
-              organizationName: org.name,
-            }) as Post,
-        ),
-        cursor: snapshot.size === 24 ? snapshot.docs.at(-1) : undefined,
-      }
-    },
-    async getPost(orgId: string, postId: string): Promise<Post | null> {
-      if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
-      const snapshot = await getDoc(
-        doc(organizationRef(orgId), 'posts', postId),
-      )
-      return snapshot.exists()
-        ? ({
-          ...snapshot.data(),
-          id: postId,
-          organizationId: orgId,
-          organizationName: '',
-        } as Post)
-        : null
-    },
-    async getMyCounts(orgId: string) {
-      const posts = collection(organizationRef(orgId), 'posts')
-      const own = where('author_id', '==', userId)
-      const [total, resolved] = await Promise.all([
-        getCountFromServer(query(posts, own)),
-        getCountFromServer(query(posts, own, where('resolved', '==', true))),
-      ])
-      return { total: total.data().count, resolved: resolved.data().count }
-    },
-    async setResolved(orgId: string, postId: string, resolved: boolean) {
-      if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
-      try {
-        await updateDoc(doc(organizationRef(orgId), 'posts', postId), {
-          resolved,
-        });
-      } catch (error) {
-        // Log the underlying error internally for debugging purposes
-        console.error(`Failed to update resolved status for post ${postId} in org ${orgId}:`, error);
-      }
-    },
+    ...value, organizationName, item_media: value.item_media ?? [],
+    creation_date: value.creation_date == null ? null : Timestamp.fromMillis(value.creation_date),
+    occurred_at: value.occurred_at == null ? null : Timestamp.fromMillis(value.occurred_at),
+    marketplace_expires_at: value.marketplace_expires_at == null ? undefined : Timestamp.fromMillis(value.marketplace_expires_at),
+  }
+}
+
+// Keep the service factory signature compatible with existing callers. Identity
+// and all post database access are now handled by authenticated callable functions.
+export function createPostService(db: Firestore, userId: string) {
+  void db
+  void userId
+  return {
     async listOrganizations(): Promise<PostOrganization[]> {
-      const organizations = await createLostFoundService(
-        db,
-        userId,
-      ).getMyOrganizations()
-      return organizations.map((org) => ({
-        id: org.id,
-        name: org.organization_name,
-      }))
+      return (await httpsCallable<void, PostOrganization[]>(functions, 'listPostOrganizations')()).data
     },
-    async createPost(
-      organizationUid: string,
-      input: ItemInput,
-      postId: string,
-    ): Promise<string> {
-      const createPostFunction = httpsCallable<
-        {
-          organizationUid: string
-          postId: string
-          input: {
-            type: ItemInput['type']
-            title: string
-            description: string
-            category: ItemInput['category']
-            location: string
-            occurredAt: string
-          }
-        },
-        string
-      >(functions, 'createPost')
-
-      const result = await createPostFunction({
-        organizationUid,
-        postId,
-        input: {
-          type: input.type,
-          title: input.title,
-          description: input.description,
-          category: input.category,
-          location: input.location,
-          occurredAt: input.occurredAt.toISOString(),
-        },
+    async listPosts(org: PostOrganization, mine = false, cursor?: PostCursor) {
+      const result = await httpsCallable<unknown, { posts: PostResponse[]; cursor: string | null }>(functions, 'listPosts')({
+        organizationUid: org.id, mine, ...(cursor ? { cursor } : {}),
       })
-
+      return { posts: result.data.posts.map((post) => decodePost(post, org.name)), cursor: result.data.cursor ?? undefined }
+    },
+    async getPost(organizationUid: string, postId: string): Promise<Post | null> {
+      const result = await httpsCallable<unknown, PostResponse | null>(functions, 'getPost')({ organizationUid, postId })
+      return result.data ? decodePost(result.data) : null
+    },
+    async getMyCounts(organizationUid: string) {
+      return (await httpsCallable<unknown, { total: number; resolved: number }>(functions, 'getPostCounts')({ organizationUid })).data
+    },
+    async setResolved(organizationUid: string, postId: string, resolved: boolean) {
+      await httpsCallable(functions, 'setPostResolved')({ organizationUid, postId, resolved })
+    },
+    async createPost(organizationUid: string, input: ItemInput, postId: string, media: PostMedia[] = []): Promise<string> {
+      const result = await httpsCallable<unknown, string>(functions, 'createPost')({
+        organizationUid, postId, media,
+        input: { ...input, occurredAt: input.occurredAt.toISOString() },
+      })
       return result.data
     },
   }

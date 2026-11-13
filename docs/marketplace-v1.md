@@ -60,3 +60,28 @@ The merged production rules and expiration index were deployed earlier; the inde
 Any existing-post backfill is an explicitly approved operation from the backend repo, not part of deployment. It can make old reports eligible and lead to notifications on the next scheduled scan.
 
 Historical browser checks before separation passed listing load/filtering, public profile, chat author/link, notification, transfer, owner controls, and blocking unexpired posts with the emulator backend. No physical-device verification was performed.
+
+## Static Marketplace preview
+
+Start `npx firebase emulators:start --project demo-lost-n-found --only auth,firestore` and `npm run dev:demo` in separate terminals. Then run:
+
+```bash
+npm run seed:emulators
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npm run seed:marketplace-preview
+```
+
+Open http://127.0.0.1:5174/marketplace and sign in with `alice@example.test` / `LocalDemo123!`. Select Demo Campus. Three fictional Bob listings support browsing, filters, detail pages, and profile viewing. The seed uses fixed IDs and can be rerun. It writes only to the loopback emulator and hardcoded demo project. It does not implement or test expiration, transfer, closure, or chat creation; those require the separate backend's functions connected to the same emulator project.
+
+## Found-post transfer fixtures
+
+With the local Auth/Firestore emulators running and demo users seeded:
+
+```bash
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npm run seed:marketplace-found
+```
+
+Creates four untransferred, unresolved Alice reports in Demo Campus: backpack (120 days), speaker (91 days), jacket (30 days), headphones (1 day). The first two meet the 90-day threshold; the latter two initially have 60 and 89 days remaining. Ages are measured when first seeded, and then advance normally. Fixed IDs make reruns preserve existing records and completed demo transfers. A fresh emulator database gives a fresh demonstration.
+
+This is a fixture script: it supplies creation and expiration timestamps directly and leaves state `waiting`. It does not test the expiration trigger, create listings, or synthesize notifications. The separate backend's expiration processor can notify the two expired reports; its transfer callable still enforces ownership, membership and expiration when Alice submits the form. Run those functions on the same `demo-lost-n-found` project at port 5001 for the full transfer demo. Without that backend, only viewing dates and opening the forms can be demonstrated.
+
+Sign in as `alice@example.test` / `LocalDemo123!`, then select **Your found posts** from Marketplace.
