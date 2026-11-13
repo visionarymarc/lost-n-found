@@ -128,8 +128,6 @@ export default function SubmitReport() {
           occurredAt,
         },
         postId,
-        user.displayName ?? '',
-        user.photoURL ?? ''
       )
       setChecked(true)
     } catch (error) {
