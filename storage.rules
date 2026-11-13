@@ -1,0 +1,26 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function activeMember(orgId) {
+      let membership = firestore.get(/databases/(default)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid));
+      return membership.data.active == true
+        && membership.data.get('banned', false) != true;
+    }
+
+    match /post-media/{orgId}/{userId}/{postId}/{mediaId} {
+      // Staging uploads only. Published media is immutable from the browser.
+      allow create: if request.auth != null
+        && resource == null
+        && request.auth.uid == userId
+        && activeMember(orgId)
+        && !firestore.exists(/databases/(default)/documents/organizations/$(orgId)/posts/$(postId))
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+      allow get: if request.auth != null
+        && request.auth.uid == userId && activeMember(orgId);
+      // Publishing, member viewing URLs and orphan cleanup belong to backend functions.
+      allow update, delete, list: if false;
+    }
+  }
+}
