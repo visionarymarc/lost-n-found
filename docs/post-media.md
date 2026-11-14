@@ -1,39 +1,75 @@
-# Sprint 4 post media — steps 1–3
+# Sprint 4 post media
 
-Implemented: optional local image selection/preview, shared media types, a resumable
-Storage upload helper, and staging upload rules. One JPG/PNG/WebP image up to 5 MiB
-is accepted by the picker. Video is reserved in the type but not enabled.
+## Implementation
 
-The form does not call the upload helper yet. A selected preview blocks submission
-with an explanation; remove it to create a text-only post. No files upload simply
-by selecting them. Existing `item_images: []` writes remain unchanged.
+The form accepts one optional JPG/PNG/WebP image (5 MiB) or MP4/WebM video
+(25 MiB). Selection creates only a local preview; replacing/removing/unmounting
+releases the preview URL. Videos use native controls and do not autoplay.
 
-`uploadPostImage(storage, { organizationId, userId, postId, mediaId, file, onProgress })`
-returns metadata with a Storage path, never a public download URL. Generate a media
-ID once per selection. Successful uploads must be reused if the later post save
-needs a retry; overwriting an existing object is intentionally forbidden.
+On submit, uploadPostMedia uploads to Firebase Storage, reports progress, retrieves
+its download URL, then passes the post and attachment to Jose's createPost callable.
+The post is written only after the function validates the upload. The function
+stores canonical download URLs and Storage paths in item_media, and image URLs in
+item_images for compatibility. PostCard and the detail page display the saved media;
+older text-only posts continue to work. No video transcoding is included.
 
-Storage rules allow active, non-banned members to create files only in their own
-organization/user path, before the post exists. Only the owner can read staging
-objects. Client updates, deletion and listing are denied. Rules check declared MIME
-type and byte size, not file signatures. Final backend validation, one-attachment
-enforcement, member viewing access and orphan cleanup remain steps 4–7.
+Downloads use shareable token URLs, as agreed with Jose. Anyone with the URL can
+view the media, even though post discovery and direct SDK reads are restricted.
 
-Future posts may include `item_media`; readers should use `post.item_media ?? []`.
-No new Firestore reads/writes were added to this feature. Existing post services
-still use Firestore until the planned Cloud Functions migration.
+The form reuses its upload and post ID on retry. Once a save has been attempted,
+fields stay fixed until confirmation (or a definitive validation/authorization
+rejection), preventing an uncertain response from silently changing a saved post.
+The backend validates an identical submission hash before accepting a retry.
+An interrupted upload can be recovered from its stable media ID. The backend's
+daily cleanup removes old unreferenced uploads using transaction locks to avoid
+racing a saved post.
 
-## Local validation
+All operations in services/posts.ts now go through Cloud Functions: organization
+lookup, create, list, get, counts and resolved status. Date responses are converted
+back to Timestamp for existing components. Pagination uses a serializable post ID.
+Other services such as profiles and messages retain their existing database access.
+
+## Jose's branches
+
+Frontend origin/cleanup-2 was merged, including his createPost callable wrapper and
+its existing moderator-notification changes. Backend origin/writedb was merged
+into a branch based on current origin/main. The callable name, organizationUid,
+postId, input fields and string return value remain compatible. The backend also
+includes existing fix c2cafab for the marketplace created-event handler.
+
+Backend work is on codex/s4-post-media. Its original main checkout had an unfinished
+Git revert, so implementation was isolated in a managed worktree without altering
+that operation. Merge/deploy both feature branches together.
+
+## Configuration and deployment
+
+Production VITE_FIREBASE_STORAGE_BUCKET and backend POST_MEDIA_BUCKET should both
+be lostnfound-website.firebasestorage.app. The demo uses
+ demo-lost-n-found.appspot.com with local emulators.
+
+Deploy backend callables first, then coordinate the frontend and Firestore rule
+changes: the new rules deny direct post writes. Storage rules allow active members
+to create appropriately sized uploads in their own paths before a post exists;
+updates/deletes/listing are denied. Rules need cross-service Firestore permissions.
+Review and reconcile production rules rather than replacing unrelated team changes.
+Nothing is automatically deployed by this branch.
+
+## Validation
 
 ```sh
 npm run build
 npm run lint
-npx firebase emulators:exec --project demo-lost-n-found --only firestore,storage "node --test tests/post-media.storage.mjs"
-npx firebase emulators:exec --project demo-lost-n-found --only auth,firestore "npm run seed:emulators && npx playwright test tests/browser/post-media.spec.ts"
+npm test
+POST_FUNCTIONS_ROOT=/absolute/path/to/backend-checkout node scripts/test-post-media.mjs
 ```
 
-For interactive testing start the Storage emulator alongside Auth/Firestore/Functions
-(`--only auth,firestore,functions,storage`). The demo Vite runner uses a demo bucket;
-normal development requires `VITE_FIREBASE_STORAGE_BUCKET`. Nothing is deployed by
-these changes. Before deployment, reconcile these rules with any existing bucket
-rules and enable the Storage-to-Firestore rules permission when Firebase requests it.
+The combined runner starts local demo Auth/Firestore/Functions/Storage emulators.
+It checks real backend authorization, canonical URLs, file signatures, idempotency,
+pagination, video metadata and cleanup; four Storage rule cases; and browser
+selection plus upload/save/refresh/retry behavior. The backend has separate lint
+and marketplace trigger regression tests. Full frontend lint has existing errors
+in existing/merged AppHeader, ProfileProvider, useOrganizationFeed, LoggedIn and
+OrganizationInfo files; changed frontend files pass targeted lint. The broader Firestore regression
+suite passes 38 of 39 tests: the existing messages service writes messenger/poster
+identity fields that the conversation rules' hasOnly list rejects. This unrelated
+chat schema mismatch is not changed here; post media integration tests pass separately.

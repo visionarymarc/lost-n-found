@@ -201,23 +201,8 @@ service cloud.firestore {
 
       match /posts/{postId} {
         allow read: if postMember(orgId);
-        allow create: if postMember(orgId)
-          && request.resource.data.keys().hasAll(['author_id', 'creation_date', 'resolved',
-            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at','first_name',
-    'last_name','profile_picture'])
-          && request.resource.data.keys().hasOnly(['author_id', 'creation_date', 'resolved',
-            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at','first_name',
-    'last_name','profile_picture'])
-          && request.resource.data.author_id == request.auth.uid
-          && request.resource.data.creation_date == request.time
-          && request.resource.data.resolved == false
-          && text(request.resource.data.post_title, 120)
-          && text(request.resource.data.post_body, 2000)
-          && text(request.resource.data.item_location, 200)
-          && request.resource.data.item_type in ['lost', 'found']
-          && request.resource.data.item_category in ['electronics', 'clothing', 'keys', 'bags', 'identification', 'other']
-          && request.resource.data.item_images is list && request.resource.data.item_images.size() == 0
-          && request.resource.data.occurred_at is timestamp && request.resource.data.occurred_at <= request.time;
+        // Validated Cloud Functions own all post mutations.
+        allow create, update, delete: if false;
       }
 
       match /items/{itemId} {

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs'
-import { resolve, dirname } from 'node:path'
+import { resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -10,7 +10,7 @@ if (!existsSync(resolve(backend, 'functions/organizations/postAccess.js'))) {
 }
 const configPath = resolve(root, `.firebase-post-media-${process.pid}.json`)
 const config = JSON.parse(readFileSync(resolve(root, 'firebase.json'), 'utf8'))
-config.functions = [{ source: resolve(backend, 'functions'), codebase: 'default' }]
+config.functions = [{ source: relative(root, resolve(backend, 'functions')), codebase: 'default' }]
 writeFileSync(configPath, JSON.stringify(config))
 const backendTest = resolve(backend, 'functions/tests/post-media-flow.mjs')
 // Paths are passed to the shell by emulators:exec; quote them as shell literals.

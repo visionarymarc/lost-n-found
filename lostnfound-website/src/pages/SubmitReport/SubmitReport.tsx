@@ -147,8 +147,12 @@ export default function SubmitReport() {
       )
       setChecked(true)
     } catch (error) {
+      const code = (error as { code?: string }).code
+      const rejected = ['functions/invalid-argument', 'functions/permission-denied', 'functions/unauthenticated'].includes(code ?? '')
+      if (rejected) setSaveAttempted(false)
       setError(
-        'The post could not be confirmed. Check your connection and organization access, then retry. If it already appears in your organization, do not submit again.',
+        rejected && error instanceof Error ? error.message :
+          'The post could not be confirmed. Check your connection and retry. Retrying this submission will not create a duplicate.',
       )
       console.error('Error creating post:', error)
     } finally {

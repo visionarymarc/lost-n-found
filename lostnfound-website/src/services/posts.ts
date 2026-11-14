@@ -1,8 +1,12 @@
 import { Timestamp, type Firestore } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
-import { functions } from '../firebase/config'
 import type { ItemInput } from './lostFound'
 import type { PostMedia } from './postMediaTypes'
+
+async function call<Result>(name: string, data?: unknown): Promise<{ data: Result }> {
+  const { functions } = await import('../firebase/config')
+  return httpsCallable<unknown, Result>(functions, name)(data)
+}
 
 export interface PostOrganization {
   id: string
@@ -54,26 +58,26 @@ export function createPostService(db: Firestore, userId: string) {
   void userId
   return {
     async listOrganizations(): Promise<PostOrganization[]> {
-      return (await httpsCallable<void, PostOrganization[]>(functions, 'listPostOrganizations')()).data
+      return (await call<PostOrganization[]>('listPostOrganizations')).data
     },
     async listPosts(org: PostOrganization, mine = false, cursor?: PostCursor) {
-      const result = await httpsCallable<unknown, { posts: PostResponse[]; cursor: string | null }>(functions, 'listPosts')({
+      const result = await call<{ posts: PostResponse[]; cursor: string | null }>('listPosts', {
         organizationUid: org.id, mine, ...(cursor ? { cursor } : {}),
       })
       return { posts: result.data.posts.map((post) => decodePost(post, org.name)), cursor: result.data.cursor ?? undefined }
     },
     async getPost(organizationUid: string, postId: string): Promise<Post | null> {
-      const result = await httpsCallable<unknown, PostResponse | null>(functions, 'getPost')({ organizationUid, postId })
+      const result = await call<PostResponse | null>('getPost', { organizationUid, postId })
       return result.data ? decodePost(result.data) : null
     },
     async getMyCounts(organizationUid: string) {
-      return (await httpsCallable<unknown, { total: number; resolved: number }>(functions, 'getPostCounts')({ organizationUid })).data
+      return (await call<{ total: number; resolved: number }>('getPostCounts', { organizationUid })).data
     },
     async setResolved(organizationUid: string, postId: string, resolved: boolean) {
-      await httpsCallable(functions, 'setPostResolved')({ organizationUid, postId, resolved })
+      await call('setPostResolved', { organizationUid, postId, resolved })
     },
     async createPost(organizationUid: string, input: ItemInput, postId: string, media: PostMedia[] = []): Promise<string> {
-      const result = await httpsCallable<unknown, string>(functions, 'createPost')({
+      const result = await call<string>('createPost', {
         organizationUid, postId, media,
         input: { ...input, occurredAt: input.occurredAt.toISOString() },
       })
