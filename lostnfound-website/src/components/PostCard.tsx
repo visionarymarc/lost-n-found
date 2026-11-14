@@ -58,14 +58,8 @@ export default function PostCard({
     setBusy(true)
     setError('')
     try {
-      const id = await createMessageService(db, user.uid).startConversation(
-        post,
-        {
-          first_name: post.first_name,
-          last_name: post.last_name,
-          profile_picture: post.profile_picture,
-        },
-      )
+      const id = await createMessageService(db, user.uid).startConversation(post)
+      
       navigate(`/messages/${id}`)
     } catch {
       setError(
