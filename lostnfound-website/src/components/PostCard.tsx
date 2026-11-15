@@ -162,13 +162,14 @@ export default function PostCard({
                 setError('')
                 setConfirm(true)
               }}
+              disabled={busy || post.resolved}
               className="button-secondary w-full"
             >
               <Icon
-                name={post.resolved ? 'refresh' : 'check'}
+                name={post.resolved ? 'shield' : 'check'}
                 className="size-4"
               />
-              {post.resolved ? 'Reopen post' : 'Mark resolved'}
+              {post.resolved ? 'A happy reunion' : 'Mark resolved'}
             </button>
           ) : (
             <button
@@ -177,7 +178,7 @@ export default function PostCard({
               className="button-secondary w-full"
             >
               <Icon
-                name={post.resolved ? 'check' : 'chat'}
+                name={post.resolved ? 'shield' : 'chat'}
                 className="size-4"
               />
               {post.resolved
@@ -214,7 +215,7 @@ export default function PostCard({
           <p className="text-sm leading-7 text-muted-foreground">
             {post.resolved
               ? 'This item will be marked as active again, so community members can contact you.'
-              : 'Mark this post as resolved once the item has been returned or you no longer need help. You can reopen it later.'}
+              : 'Mark this post as resolved once the item has been returned or you no longer need help.'}
           </p>
           {error && (
             <p role="alert" className="mt-4 text-sm text-red-700">
