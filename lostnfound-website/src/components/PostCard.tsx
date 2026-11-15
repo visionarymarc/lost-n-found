@@ -8,6 +8,7 @@ import { createMessageService } from '../services/messages'
 import Icon, { type IconName } from './Icon'
 import MemberIdentity from './MemberIdentity'
 import Modal from './Modal'
+import SavePostButton from './SavePostButton'
 import { motion } from 'motion/react'
 
 const categoryIcons: Record<string, IconName> = {
@@ -194,6 +195,7 @@ export default function PostCard({
             </button>
           )}
         </div>
+        <SavePostButton organizationId={post.organizationId} postId={post.id} />
         {mine && post.item_type === 'found' && post.item_category !== 'identification' && !post.resolved && !post.marketplace_listing_id && (
           <div className="mt-4 text-sm">
             <p className="text-muted-foreground">{post.marketplace_expires_at ? `Marketplace eligibility: ${post.marketplace_expires_at.toDate().toLocaleDateString()}` : 'Marketplace eligibility is assigned by the server, 90 days after posting.'}</p>

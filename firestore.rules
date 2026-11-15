@@ -104,6 +104,21 @@ service cloud.firestore {
       && request.resource.data.read is bool;
   }
 }
+    // Private references only: original posts retain their membership checks.
+    match /users/{uid}/saved_posts/{savedPostId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['organization_id', 'post_id', 'saved_at'])
+        && request.resource.data.keys().hasOnly(['organization_id', 'post_id', 'saved_at'])
+        && text(request.resource.data.organization_id, 200)
+        && !request.resource.data.organization_id.matches('.*[/].*')
+        && text(request.resource.data.post_id, 200)
+        && !request.resource.data.post_id.matches('.*[/].*')
+        && request.resource.data.saved_at == request.time
+        && postMember(request.resource.data.organization_id)
+        && exists(/databases/$(database)/documents/organizations/$(request.resource.data.organization_id)/posts/$(request.resource.data.post_id));
+    }
+
     match /profiles/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid

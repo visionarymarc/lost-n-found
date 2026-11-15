@@ -30,6 +30,7 @@ const ItemDetail = lazy(() => import('./pages/ItemDetail/ItemDetail'))
 const Help = lazy(() => import('./pages/Help/Help'))
 const Notifications = lazy(() => import('./pages/Notifications/Notifications'))
 const Search = lazy(() => import('./pages/Search/Search'))
+const SavedPosts = lazy(() => import('./pages/SavedPosts/SavedPosts'))
 const OrganizationAdminRoute = lazy(() => import('./services/OrganizationAdminRoute.tsx'))
 
 const Marketplace = lazy(() => import('./pages/Marketplace/Marketplace'))
@@ -112,6 +113,7 @@ export default function App() {
           <Route path="/notifications" element={<Protected><Notifications /></Protected>} />
           <Route path="/account" element={<Protected><Account /></Protected>} />
           <Route path="/search" element={<Protected><Search /></Protected>} />
+          <Route path="/saved-posts" element={<Protected><SavedPosts /></Protected>} />
           <Route path="/chats" element={<Navigate to="/messages" replace />} />
           <Route
             path="/info"
