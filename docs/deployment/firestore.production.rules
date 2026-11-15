@@ -27,45 +27,13 @@ service cloud.firestore {
   allow read: if request.auth != null;
 }
 
-     match /user_messages/{conversationId} {  
-      // Existing non-marketplace chat access is preserved. Marketplace chat
-      // metadata is visible only to its participants and created by the server.
-      allow read: if request.auth != null
-        && (resource.data.get('marketplace_listing_id', '') == ''
-          || request.auth.uid == resource.data.messenger_id
-          || request.auth.uid == resource.data.poster_id);
-      allow create: if request.auth != null
-        && !('marketplace_listing_id' in request.resource.data);
-
-      allow delete: if request.auth != null
-                      && (request.auth.uid == resource.data.messenger_id || request.auth.uid == resource.data.poster_id);
-
-      allow update: if request.auth != null
-                && !('marketplace_listing_id' in resource.data)
-                && !('marketplace_listing_id' in request.resource.data)
-                && (request.auth.uid == resource.data.messenger_id|| request.auth.uid == resource.data.poster_id)
-                && request.resource.data.messenger_id == resource.data.messenger_id
-                && request.resource.data.poster_id == resource.data.poster_id;
+    // Chat access is authorized by Cloud Functions, never browser Firestore calls.
+    match /user_messages/{conversationId} {
+      allow read, write: if false;
+      match /messages/{messageId} {
+        allow read, write: if false;
+      }
     }
-
-    match /user_messages/{conversationId}/messages/{messageId} {
-
-      function isParticipant() {
-         let conversation = get(/databases/$(database)/documents/user_messages/$(conversationId));
-         return request.auth != null && (request.auth.uid == conversation.data.messenger_id || request.auth.uid == conversation.data.poster_id);
-    }
- 
-         allow read: if isParticipant();
-
-         allow create: if isParticipant()
-          && request.resource.data.sender_id == request.auth.uid
-          && request.resource.data.text is string
-          && request.resource.data.text.size() > 0
-          && request.resource.data.text.size() <= 5000;
-
-         allow update, delete: if false;
-     }
-
 
     function member(orgId) {
       return request.auth != null

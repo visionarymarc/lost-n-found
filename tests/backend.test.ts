@@ -2352,52 +2352,20 @@ test('search includes older posts and paginated public names while respecting or
 // Post creation, pagination, counts and resolution authorization are exercised
 // against the real callable functions by scripts/test-post-media.mjs.
 
-test('item conversations are private, immutable, and messages cannot impersonate another sender', async () => {
-  const { createMessageService } = await import('../lostnfound-website/src/services/messages.ts')
-  const post = {
-    id: 'chat-item', organizationId: 'campus', organizationName: 'Campus',
-    author_id: 'alice', first_name: '', last_name: '', profile_picture: '',
-    post_title: 'Blue backpack', post_body: 'Found at library', item_category: 'bags',
-    item_type: 'found' as const, item_location: 'Library', resolved: false,
-    creation_date: Timestamp.now(), occurred_at: Timestamp.now(),
-  }
+test('chat data is only accessible through Cloud Functions', async () => {
   await env.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), 'organizations/campus/posts/chat-item'), post)
+    await setDoc(doc(context.firestore(), 'user_messages/chat'), { messenger_id: 'bob', poster_id: 'alice' })
+    await setDoc(doc(context.firestore(), 'user_messages/chat/messages/one'), { sender_id: 'bob', text: 'Hello', sent_at: Timestamp.now() })
   })
-  const bob = createMessageService(db('bob'), 'bob')
-  const alice = createMessageService(db('alice'), 'alice')
-  const conversationId = await bob.startConversation(post, {})
-  assert.equal(await bob.startConversation(post, {}), conversationId)
-  const conversationRef = (uid: string) => doc(db(uid), 'user_messages', conversationId)
-  assert.ok((await getDoc(conversationRef('alice'))).exists())
-  assert.ok((await getDoc(conversationRef('bob'))).exists())
-  await assertFails(getDoc(conversationRef('carol')))
-  await assertFails(getDocs(collection(db('carol'), 'user_messages')))
-  assert.equal((await getDocs(query(collection(db('bob'), 'user_messages'), where('messenger_id', '==', 'bob')))).size, 1)
-  assert.equal((await getDocs(query(collection(db('alice'), 'user_messages'), where('poster_id', '==', 'alice')))).size, 1)
-  await assertFails(updateDoc(conversationRef('bob'), { poster_id: 'carol' }))
-  await assertFails(deleteDoc(conversationRef('bob')))
-  await bob.sendMessage(conversationId, 'I can describe this backpack.', 'message-one')
-  await bob.sendMessage(conversationId, 'I can describe this backpack.', 'message-one')
-  await alice.sendMessage(conversationId, 'Great! What is inside?', 'message-two')
-  const messages = (uid: string) => collection(conversationRef(uid), 'messages')
-  assert.equal((await getDocs(messages('alice'))).size, 2)
-  await assertFails(getDocs(messages('carol')))
-  await assertFails(createMessageService(db('carol'), 'carol').sendMessage(conversationId, 'Intruder', 'message-three'))
-  await assertFails(setDoc(doc(messages('bob'), 'forged'), { sender_id: 'alice', text: 'Impersonation', sent_at: serverTimestamp() }))
-  for (const change of [{ text: ' ' }, { text: 'x'.repeat(5001) }, { sent_at: Timestamp.fromMillis(0) }, { attachment: 'unvalidated' }]) {
-    await assertFails(setDoc(doc(messages('bob'), 'invalid'), { sender_id: 'bob', text: 'Hello', sent_at: serverTimestamp(), ...change }))
+  for (const uid of ['alice', 'bob', 'outsider']) {
+    const room = doc(db(uid), 'user_messages/chat')
+    const message = doc(db(uid), 'user_messages/chat/messages/one')
+    await assertFails(getDoc(room))
+    await assertFails(getDocs(collection(db(uid), 'user_messages')))
+    await assertFails(getDoc(message))
+    await assertFails(setDoc(doc(db(uid), 'user_messages/new'), { messenger_id: uid, poster_id: 'alice' }))
+    await assertFails(setDoc(doc(db(uid), 'user_messages/chat/messages/new'), { sender_id: uid, text: 'Hello', sent_at: serverTimestamp() }))
+    await assertFails(updateDoc(message, { text: 'edit' }))
+    await assertFails(deleteDoc(room))
   }
-  await assertFails(updateDoc(doc(messages('bob'), 'message-one'), { text: 'Changed after sending' }))
-  await assertFails(deleteDoc(doc(messages('bob'), 'message-one')))
-  await assertFails(createMessageService(db('outsider'), 'outsider').startConversation(post, {}))
-  await assertFails(createMessageService(db('carol'), 'carol').startConversation({ ...post, author_id: 'bob' }, {}))
-  await env.withSecurityRulesDisabled(async context => {
-    await updateDoc(doc(context.firestore(), 'organizations/campus/posts/chat-item'), { resolved: true })
-  })
-  await assertFails(createMessageService(db('carol'), 'carol').startConversation(post, {}))
-  // Existing participants retain their conversation after the post is resolved.
-  await alice.sendMessage(conversationId, 'Thanks for picking it up.', 'message-four')
-  const anonymous = env.unauthenticatedContext().firestore() as unknown as Firestore
-  await assertFails(getDoc(doc(anonymous, 'user_messages', conversationId)))
 })

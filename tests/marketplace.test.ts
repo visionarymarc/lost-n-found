@@ -92,7 +92,7 @@ test('rules block client expiration/listing writes and permit only member reads'
     ),
   )
 })
-test('marketplace conversations permit participant messages and reject outsiders', async () => {
+test('marketplace conversations require callable access for every participant', async () => {
   const conversationId = 'marketplace-chat-fixture'
   await admin.doc(`user_messages/${conversationId}`).set({
     messenger_id: 'bob', poster_id: 'alice', organization_id: 'campus',
@@ -100,13 +100,8 @@ test('marketplace conversations permit participant messages and reject outsiders
     messenger_first_name: 'Bob', messenger_last_name: 'Demo', messenger_profile_picture: '',
     poster_first_name: 'Alice', poster_last_name: 'Demo', poster_profile_picture: '', created_at: now,
   })
-  const { createMessageService } =
-    await import('../lostnfound-website/src/services/messages.ts')
-  await createMessageService(client('bob'), 'bob').sendMessage(
-    conversationId,
-    'Is this still available?',
-    'first',
-  )
+  await assertFails(getDoc(doc(client('alice'), `user_messages/${conversationId}`)))
+  await assertFails(setDoc(doc(client('bob'), `user_messages/${conversationId}/messages/first`), { sender_id: 'bob', text: 'Hello' }))
   await assertFails(
     getDoc(doc(client('outsider'), `user_messages/${conversationId}`)),
   )
