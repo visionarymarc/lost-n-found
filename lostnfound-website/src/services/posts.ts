@@ -85,12 +85,15 @@ export function createPostService(db: Firestore, userId: string) {
       const snapshot = await getDoc(
         doc(organizationRef(orgId), 'posts', postId),
       )
+
+      const orgName = await getDoc(organizationRef(orgId))
+      
       return snapshot.exists()
         ? ({
           ...snapshot.data(),
           id: postId,
           organizationId: orgId,
-          organizationName: '',
+          organizationName: orgName.get("organization_name"),
         } as Post)
         : null
     },
