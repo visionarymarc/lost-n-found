@@ -130,7 +130,6 @@ export default function OrganizationManagement({ organizationId }: OrganizationM
       description="Manage your organization and its members."
       role={currentMember?.role}
     >
-      {/* Statistics: connect to real organization data later. */}
       <Stats
         items={[
           {
