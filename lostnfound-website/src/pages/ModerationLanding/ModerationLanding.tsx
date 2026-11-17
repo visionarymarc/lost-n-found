@@ -1,10 +1,10 @@
 
 import Card from '../../components/Card'
 import { OrgLayout, Stats } from '../OrganizationManagement/OrgUI'
-import {useParams} from "react-router-dom";
+import {useParams, useSearchParams} from "react-router-dom";
 import { db } from '../../firebase/config'
 import { useAuth } from '../../context/auth';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     collection,
     query,
@@ -79,6 +79,10 @@ export default function ModerationLanding() {
     const [resolvedReports, setResolvedReports] = useState<Report[]>([]);
     const [historyLoading, setHistoryLoading] = useState(true);
     const [historyError, setHistoryError] = useState('');
+        // report opened from a moderator notification
+    const [searchParams] = useSearchParams();
+    const linkedReportId = searchParams.get('reportId');
+    const openedLinkedReportId = useRef<string | null>(null);
 
     async function viewReport(report: Report) {
         if (!organizationId) return
@@ -322,6 +326,52 @@ export default function ModerationLanding() {
 
         return () => unsubscribe();
     }, [organizationId, authorized]);
+    // when the page is opened from a notification, open that report once
+    // after the report lists have loaded
+    useEffect(() => {
+        if (!linkedReportId || !authorized) return;
+        if (reportsLoading || historyLoading) return;
+        if (openedLinkedReportId.current === linkedReportId) return;
+
+        const pendingReport = reports.find(
+            (report) => report.id === linkedReportId
+        );
+        const resolvedReport = resolvedReports.find(
+            (report) => report.id === linkedReportId
+        );
+        if (!pendingReport && !resolvedReport) return;
+        openedLinkedReportId.current = linkedReportId;
+
+        async function openLinkedReport() {
+            if (pendingReport) {
+                await viewReport(pendingReport);
+            } else if (resolvedReport) {
+                viewResolvedReport(resolvedReport);
+            }
+        }
+        void openLinkedReport();
+        // viewReport and viewResolvedReport are recreated on every render,
+        // the ref above already makes sure this only runs once per report
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        linkedReportId,
+        authorized,
+        reportsLoading,
+        historyLoading,
+        reports,
+        resolvedReports
+    ]);
+
+    // the linked report is in neither list, for example because it was removed
+    const linkedReportMissing =
+        Boolean(linkedReportId) &&
+        !selectedReport &&
+        !reportsLoading &&
+        !historyLoading &&
+        !reportsError &&
+        !historyError &&
+        !reports.some((report) => report.id === linkedReportId) &&
+        !resolvedReports.some((report) => report.id === linkedReportId);
 
     if (!organizationId) {
         return <div>Organization not found.</div>;
@@ -341,6 +391,12 @@ export default function ModerationLanding() {
             description="Review reports and manage moderation activities."
             role={member.role}
         >
+                        {linkedReportMissing && (
+                <p role="alert" className="notice-error mb-5">
+                    The report from your notification could not be found.
+                    It may have been removed.
+                </p>
+            )}
             {/* Statistics */}
             <Stats
                 items={[

@@ -229,7 +229,40 @@ service cloud.firestore {
       match /marketplace/{listingId} {
         allow read: if postMember(orgId);
       }
-
+            // Post reports: members file them, moderators and administrators review them.
+      match /reports/{reportId} {
+        function reportPost() {
+          return /databases/$(database)/documents/organizations/$(orgId)/posts/$(request.resource.data.post_id);
+        }
+        allow read: if orgManager(orgId);
+        allow create: if postMember(orgId)
+          && request.resource.data.keys().hasAll(['post_id', 'reporter_id', 'reason', 'description', 'status', 'reported_at'])
+          && request.resource.data.keys().hasOnly(['post_id', 'reporter_id', 'reporter_first_name', 'reporter_last_name',
+            'reason', 'description', 'status', 'reported_at'])
+          && request.resource.data.reporter_id == request.auth.uid
+          && request.resource.data.status == 'Pending'
+          && request.resource.data.reported_at == request.time
+          && request.resource.data.reason in ['Inappropriate content', 'Spam or misleading information',
+            'Harassment or suspicious behavior', 'Fraudulent or false listing', 'Other']
+          && optionalText(request.resource.data.description, 1000)
+          && optionalText(request.resource.data.get('reporter_first_name', ''), 80)
+          && optionalText(request.resource.data.get('reporter_last_name', ''), 80)
+          && request.resource.data.post_id is string
+          && !request.resource.data.post_id.matches('.*[/].*')
+          && exists(reportPost())
+          && get(reportPost()).data.author_id != request.auth.uid;
+        allow update: if orgManager(orgId)
+          && resource.data.status == 'Pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'action_taken',
+            'moderator_reason', 'reviewed_by', 'reviewer_first_name', 'reviewer_last_name', 'reviewed_at'])
+          && request.resource.data.status == 'Resolved'
+          && request.resource.data.action_taken in ['No action', 'Post deleted']
+          && text(request.resource.data.moderator_reason, 1000)
+          && request.resource.data.reviewed_by == request.auth.uid
+          && optionalText(request.resource.data.get('reviewer_first_name', ''), 80)
+          && optionalText(request.resource.data.get('reviewer_last_name', ''), 80)
+          && request.resource.data.reviewed_at == request.time;
+      }
       match /posts/{postId} {
         allow read: if postMember(orgId);
         // Creation (including media validation) stays in createPost.
