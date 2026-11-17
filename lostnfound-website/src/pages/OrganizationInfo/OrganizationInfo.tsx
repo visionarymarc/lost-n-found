@@ -9,6 +9,7 @@ import {
 import AppShell from '../../components/AppShell'
 import FeedbackState from '../../components/FeedbackState'
 import Icon from '../../components/Icon'
+import { isLocationManager } from '../../services/locations'
 import Modal from '../../components/Modal'
 import { useOrganizationFeed } from '../../hooks/useOrganizationFeed'
 import OrganizationList from '../../components/OrganizationList'
@@ -143,7 +144,7 @@ export default function Community() {
                   {org.role && (
                     <div>
                       <dt className="eyebrow">Your Role</dt>
-                      <dd className="mt-2">{org.role}</dd>
+                      <dd className="mt-2 text-sm font-medium">{org.role}</dd>
                     </div>
                   )}
                   {org.org_room_number && (
@@ -192,6 +193,15 @@ export default function Community() {
                   <Link to="/report/new" className="button-secondary">
                     Post an item
                   </Link>
+                  {isLocationManager(org.role) && (
+                    <Link
+                      to={`/organization-management/${org.id}`}
+                      className="button-secondary"
+                    >
+                      <Icon name="shield" className="size-4" />
+                      Manage organization
+                    </Link>
+                  )}
                 </div>
               </div>
             </section>

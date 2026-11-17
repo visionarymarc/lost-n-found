@@ -33,6 +33,7 @@ export interface Post {
   item_category: string
   item_type: 'lost' | 'found'
   item_location: string
+  location_id?: string
   occurred_at: Timestamp | null
 }
 export type PostCursor = string
@@ -68,7 +69,9 @@ export function createPostService(db: Firestore, userId: string) {
     },
     async getPost(organizationUid: string, postId: string): Promise<Post | null> {
       const result = await call<PostResponse | null>('getPost', { organizationUid, postId })
-      return result.data ? decodePost(result.data) : null
+      if (!result.data) return null
+      const organizations = (await call<PostOrganization[]>('listPostOrganizations')).data
+      return decodePost(result.data, organizations.find((org) => org.id === organizationUid)?.name ?? '')
     },
     async getMyCounts(organizationUid: string) {
       return (await call<{ total: number; resolved: number }>('getPostCounts', { organizationUid })).data
@@ -76,7 +79,7 @@ export function createPostService(db: Firestore, userId: string) {
     async setResolved(organizationUid: string, postId: string, resolved: boolean) {
       await call('setPostResolved', { organizationUid, postId, resolved })
     },
-    async createPost(organizationUid: string, input: ItemInput, postId: string, media: PostMedia[] = []): Promise<string> {
+    async createPost(organizationUid: string, input: ItemInput & { locationId?: string }, postId: string, media: PostMedia[] = []): Promise<string> {
       const result = await call<string>('createPost', {
         organizationUid, postId, media,
         input: { ...input, occurredAt: input.occurredAt.toISOString() },
