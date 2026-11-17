@@ -1,10 +1,11 @@
 import useReducedMotion from '../hooks/useReducedMotion'
+
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import AppHeader from './AppHeader'
 import Icon from './Icon'
-import { useState } from 'react'
 import OrganizationSelection from './OrganizationSelection'
 
 export default function AppShell({ children }: { children: ReactNode }) {
@@ -19,6 +20,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     { to: '/info', icon: 'building', label: 'My communities', short: 'Communities' },
     { to: '/help', icon: 'help', label: 'Help & tips', short: 'Help' },
   ] as const
+
   return (
     <div className="app-experience min-h-screen">
       <a href="#main-content" className="skip-link">
@@ -31,12 +33,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <nav aria-label="Main navigation" className="space-y-1.5">
             {navigation.map((item) => (
               <NavLink key={item.to} to={item.to} className="sidebar-link">
-                {({ isActive }) => <>
-                  {isActive && <motion.span className="navigation-highlight" layoutId="sidebar-highlight" transition={{ type: 'spring', stiffness: 380, damping: 34 }} />}
-                  <Icon name={item.icon} />
-                  {item.label}
-                  <Icon name="chevron" className="ml-auto size-3.5 opacity-40" />
-                </>}
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span
+                        className="navigation-highlight"
+                        layoutId="sidebar-highlight"
+                        transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+                      />
+                    )}
+                    <Icon name={item.icon} />
+                    {item.label}
+                    <Icon name="chevron" className="ml-auto size-3.5 opacity-40" />
+                  </>
+                )}
               </NavLink>
             ))}
             <button type="button" className="sidebar-link organization-management-link" onClick={() => setShowOrganizationSelection(true)}>

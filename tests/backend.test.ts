@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import {
   initializeTestEnvironment,
   assertFails,
+  assertSucceeds,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing'
 import {
@@ -2436,4 +2437,113 @@ test('item conversations are private, immutable, and messages cannot impersonate
   await alice.sendMessage(conversationId, 'Thanks for picking it up.', 'message-four')
   const anonymous = env.unauthenticatedContext().firestore() as unknown as Firestore
   await assertFails(getDoc(doc(anonymous, 'user_messages', conversationId)))
+})
+
+test('organization-managed locations rules enforce read permissions, deny client writes, and validate post location_id', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const database = context.firestore() as unknown as Firestore
+    await setDoc(doc(database, 'organizations/loc-org'), { organization_name: 'Location Org' })
+    await setDoc(doc(database, 'organizations/loc-org/organization_members/loc-alice'), { user_id: 'loc-alice', active: true, role: 'Moderator' })
+    await setDoc(doc(database, 'organizations/loc-org/organization_members/loc-bob'), { user_id: 'loc-bob', active: false })
+    await setDoc(doc(database, 'organizations/loc-org/organization_members/loc-carol'), { user_id: 'loc-carol', active: true, banned: true })
+
+    await setDoc(doc(database, 'organizations/loc-org/locations/library'), {
+      name: 'Campus Library',
+      normalized_name: 'campus library',
+      active: true,
+      created_by: 'loc-alice',
+      creation_date: serverTimestamp(),
+      updated_by: 'loc-alice',
+      updated_at: serverTimestamp(),
+    })
+    await setDoc(doc(database, 'organizations/loc-org/locations/old-gym'), {
+      name: 'Old Gymnasium',
+      normalized_name: 'old gymnasium',
+      active: false,
+      created_by: 'loc-alice',
+      creation_date: serverTimestamp(),
+      updated_by: 'loc-alice',
+      updated_at: serverTimestamp(),
+    })
+    await setDoc(doc(database, 'organizations/other-org'), { organization_name: 'Other Org' })
+    await setDoc(doc(database, 'organizations/other-org/locations/other-loc'), {
+      name: 'Other Campus Library',
+      normalized_name: 'other campus library',
+      active: true,
+    })
+  })
+
+  const aliceLocation = await getDoc(doc(db('loc-alice'), 'organizations/loc-org/locations/library'))
+  assert.equal(aliceLocation.exists(), true)
+  assert.equal(aliceLocation.data()?.name, 'Campus Library')
+  const aliceList = await getDocs(collection(db('loc-alice'), 'organizations/loc-org/locations'))
+  assert.equal(aliceList.size, 2)
+
+  await assertFails(getDoc(doc(db('loc-bob'), 'organizations/loc-org/locations/library')))
+  await assertFails(getDocs(collection(db('loc-bob'), 'organizations/loc-org/locations')))
+  await assertFails(getDoc(doc(db('loc-carol'), 'organizations/loc-org/locations/library')))
+  await assertFails(getDocs(collection(db('loc-carol'), 'organizations/loc-org/locations')))
+  await assertFails(getDoc(doc(db('outsider'), 'organizations/loc-org/locations/library')))
+  await assertFails(getDocs(collection(db('outsider'), 'organizations/loc-org/locations')))
+  const anonymous = env.unauthenticatedContext().firestore() as unknown as Firestore
+  await assertFails(getDoc(doc(anonymous, 'organizations/loc-org/locations/library')))
+  await assertFails(getDocs(collection(anonymous, 'organizations/loc-org/locations')))
+
+  await assertFails(setDoc(doc(db('loc-alice'), 'organizations/loc-org/locations/new-loc'), {
+    name: 'Hacker Room', active: true,
+  }))
+  await assertFails(updateDoc(doc(db('loc-alice'), 'organizations/loc-org/locations/library'), {
+    active: false,
+  }))
+  await assertFails(deleteDoc(doc(db('loc-alice'), 'organizations/loc-org/locations/library')))
+
+  await assertFails(getDoc(doc(db('loc-alice'), 'organizations/loc-org/location_names/campus library')))
+  await assertFails(setDoc(doc(db('loc-alice'), 'organizations/loc-org/location_names/hacked'), { location_id: 'x' }))
+
+  const basePost = {
+    author_id: 'loc-alice',
+    creation_date: serverTimestamp(),
+    resolved: false,
+    post_title: 'Found Keys',
+    post_body: 'Found on a table',
+    item_category: 'keys',
+    item_images: [],
+    item_type: 'found',
+    item_location: 'Campus Library',
+    occurred_at: Timestamp.now(),
+  }
+
+  await assertSucceeds(setDoc(doc(db('loc-alice'), 'organizations/loc-org/posts/post-no-loc'), basePost))
+
+  await assertSucceeds(setDoc(doc(db('loc-alice'), 'organizations/loc-org/posts/post-valid-loc'), {
+    ...basePost,
+    creation_date: serverTimestamp(),
+    location_id: 'library',
+  }))
+
+  await assertFails(setDoc(doc(db('loc-alice'), 'organizations/loc-org/posts/post-bad-loc-1'), {
+    ...basePost,
+    creation_date: serverTimestamp(),
+    location_id: 'does-not-exist',
+  }))
+
+  await assertFails(setDoc(doc(db('loc-alice'), 'organizations/loc-org/posts/post-bad-loc-2'), {
+    ...basePost,
+    creation_date: serverTimestamp(),
+    location_id: 'other-loc',
+  }))
+
+  await assertFails(setDoc(doc(db('loc-alice'), 'organizations/loc-org/posts/post-bad-loc-3'), {
+    ...basePost,
+    creation_date: serverTimestamp(),
+    item_location: 'Old Gymnasium',
+    location_id: 'old-gym',
+  }))
+
+  await assertFails(setDoc(doc(db('loc-alice'), 'organizations/loc-org/posts/post-bad-loc-4'), {
+    ...basePost,
+    creation_date: serverTimestamp(),
+    item_location: 'Different Name',
+    location_id: 'library',
+  }))
 })

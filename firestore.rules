@@ -24,6 +24,22 @@ service cloud.firestore {
         && value.matches('[\\s\\S]*[^\\s][\\s\\S]*');
     }
 
+    function validPostLocation(orgId, locId, locName) {
+      let path = /databases/$(database)/documents/organizations/$(orgId)/locations/$(locId);
+      return locId is string
+        && exists(path)
+        && get(path).data.active == true
+        && get(path).data.name == locName;
+    }
+
+    function orgManager(orgId) {
+      let path = /databases/$(database)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid);
+      return request.auth != null && exists(path)
+        && get(path).data.active == true
+        && get(path).data.get('banned', false) != true
+        && (get(path).data.get('role', '') == 'Moderator' || get(path).data.get('role', '') == 'Administrator');
+    }
+
     function validItem(d) {
       return d.keys().hasAll([
           'type',
@@ -196,7 +212,17 @@ service cloud.firestore {
 
       match /organization_members/{uid} {
         allow get: if request.auth != null
-          && request.auth.uid == uid;
+          && (request.auth.uid == uid || orgManager(orgId));
+        allow list: if orgManager(orgId);
+      }
+
+      match /locations/{locationId} {
+        allow get, list: if postMember(orgId);
+        allow write: if false;
+      }
+
+      match /location_names/{name} {
+        allow read, write: if false;
       }
 
       // All marketplace mutations run through validated callable functions.
@@ -224,6 +250,8 @@ service cloud.firestore {
           && text(request.resource.data.post_title, 120)
           && text(request.resource.data.post_body, 2000)
           && text(request.resource.data.item_location, 200)
+          && (!('location_id' in request.resource.data)
+            || validPostLocation(orgId, request.resource.data.location_id, request.resource.data.item_location))
           && request.resource.data.item_type in ['lost', 'found']
           && request.resource.data.item_category in ['electronics', 'clothing', 'keys', 'bags', 'identification', 'other']
           && request.resource.data.item_images is list && request.resource.data.item_images.size() == 0

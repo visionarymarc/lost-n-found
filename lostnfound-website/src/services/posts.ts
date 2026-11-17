@@ -43,6 +43,7 @@ export interface Post {
   item_category: string
   item_type: 'lost' | 'found'
   item_location: string
+  location_id?: string
   occurred_at: Timestamp | null
 }
 export type PostCursor = QueryDocumentSnapshot<DocumentData>

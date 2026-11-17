@@ -13,7 +13,12 @@ const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENTID,
 }
 
-//Initialize Firebase
+console.log(
+  "Firebase API key loaded:",
+  Boolean(import.meta.env.VITE_FIREBASE_APIKEY)
+);
+
+
 const app = initializeApp(firebaseConfig)
 
 const auth = getAuth(app)
