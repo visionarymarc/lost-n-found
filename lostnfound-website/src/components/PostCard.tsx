@@ -34,6 +34,7 @@ export default function PostCard({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState(false)
+  const hasMedia = Boolean(post.item_media?.[0]?.url || post.item_images?.[0])
   const mine = user?.uid === post.author_id
   const reduced = useReducedMotion()
     const [reportOpen, setReportOpen] = useState(false)
@@ -68,7 +69,7 @@ export default function PostCard({
     setError('')
     try {
       const id = await createMessageService(db, user.uid).startConversation(post)
-      
+
       navigate(`/messages/${id}`)
     } catch {
       setError(
@@ -120,10 +121,10 @@ export default function PostCard({
       whileHover={reduced ? undefined : { y: -4 }}
       transition={{ duration: reduced ? 0 : 0.25 }}>
       <div
-        className={`post-visual ${post.item_type === 'lost' ? 'post-visual-lost' : 'post-visual-found'}`}
+        className={hasMedia ? 'relative aspect-4/3 max-h-96 overflow-hidden bg-secondary' : `post-visual ${post.item_type === 'lost' ? 'post-visual-lost' : 'post-visual-found'}`}
       >
         <span
-          className={`status-badge ${post.resolved ? 'badge-resolved' : post.item_type === 'lost' ? 'badge-lost' : 'badge-found'}`}
+          className={`status-badge pointer-events-none z-10 ${post.resolved ? 'badge-resolved' : post.item_type === 'lost' ? 'badge-lost' : 'badge-found'}`}
         >
           <span className="size-1.5 rounded-full bg-current" />
           {post.resolved
@@ -132,17 +133,23 @@ export default function PostCard({
               ? 'Lost item'
               : 'Found item'}
         </span>
-        <Icon
-          name={categoryIcons[post.item_category] ?? 'grid'}
-          className="post-item-icon"
-        />
-        <span className="post-category-label">{post.item_category}</span>
+        {hasMedia ? <PostAttachment post={post} /> : (
+          <Icon
+            name={categoryIcons[post.item_category] ?? 'grid'}
+            className="post-item-icon"
+          />
+        )}
       </div>
-      <PostAttachment post={post} />
       <div className="p-5 sm:p-6">
-        <p className="eyebrow mb-2 truncate">
-          {post.organizationName || 'Your community'}
-        </p>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="eyebrow min-w-0 truncate">
+            {post.organizationName || 'Your community'}
+          </p>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs capitalize text-muted-foreground">
+            <Icon name={categoryIcons[post.item_category] ?? 'grid'} className="size-3.5" />
+            {post.item_category}
+          </span>
+        </div>
         <h3 className="wrap-break-word text-2xl leading-tight text-primary">
           <Link
             className="hover:underline"
@@ -179,8 +186,8 @@ export default function PostCard({
                   month: 'short',
                   day: 'numeric',
                   year: 'numeric',
-                  hour: '2-digit', 
-                  minute: '2-digit' 
+                  hour: '2-digit',
+                  minute: '2-digit'
                 })}
             </span>
           )}
