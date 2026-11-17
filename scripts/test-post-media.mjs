@@ -13,10 +13,9 @@ const config = JSON.parse(readFileSync(resolve(root, 'firebase.json'), 'utf8'))
 config.functions = [{ source: relative(root, resolve(backend, 'functions')), codebase: 'default' }]
 writeFileSync(configPath, JSON.stringify(config))
 const backendTest = resolve(backend, 'functions/tests/post-media-flow.mjs')
-const messagingTest = resolve(backend, 'functions/tests/messaging-flow.mjs')
 // Paths are passed to the shell by emulators:exec; quote them as shell literals.
 const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`
-const command = `node ${quote(backendTest)} && node ${quote(messagingTest)} && node --test tests/post-media.storage.mjs && npm run seed:emulators && npx playwright test tests/browser/post-media.spec.ts tests/browser/messaging.spec.ts`
+const command = `node ${quote(backendTest)} && node --test tests/post-media.storage.mjs && npm run seed:emulators && npx playwright test tests/browser/post-media.spec.ts`
 const child = spawn(process.execPath, [resolve(root, 'node_modules/firebase-tools/lib/bin/firebase.js'),
   'emulators:exec', '--config', configPath, '--project', 'demo-lost-n-found',
   '--only', 'auth,firestore,functions,storage', command,

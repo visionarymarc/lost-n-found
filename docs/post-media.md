@@ -69,6 +69,7 @@ pagination, video metadata and cleanup; four Storage rule cases; and browser
 selection plus upload/save/refresh/retry behavior. The backend has separate lint
 and marketplace trigger regression tests. Full frontend lint has existing errors
 in existing/merged AppHeader, ProfileProvider, useOrganizationFeed, LoggedIn and
-OrganizationInfo files; changed frontend files pass targeted lint. Messaging has since been migrated to callables as well; the chat schema mismatch
-is resolved by server-owned writes and both item and marketplace chat integration
-are covered by scripts/test-post-media.mjs. See docs/messaging.md for review notes.
+OrganizationInfo files; changed frontend files pass targeted lint. The broader Firestore regression
+suite passes 38 of 39 tests: the existing messages service writes messenger/poster
+identity fields that the conversation rules' hasOnly list rejects. This unrelated
+chat schema mismatch is not changed here; post media integration tests pass separately.

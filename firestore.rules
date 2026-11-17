@@ -130,11 +130,46 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
-    // Chat access is authorized by Cloud Functions, never browser Firestore calls.
     match /user_messages/{conversationId} {
-      allow read, write: if false;
+      function participant(data) {
+        return request.auth != null
+          && (request.auth.uid == data.get('messenger_id', '') || request.auth.uid == data.get('poster_id', ''));
+      }
+      function recipientIsMember(d) {
+        let path = /databases/$(database)/documents/organizations/$(d.organization_id)/organization_members/$(d.poster_id);
+        return exists(path) && get(path).data.active == true && get(path).data.get('banned', false) != true;
+      }
+      function validPost(d) {
+        let path = /databases/$(database)/documents/organizations/$(d.organization_id)/posts/$(d.post_id);
+        return exists(path) && get(path).data.author_id == d.poster_id
+          && get(path).data.post_title == d.post_title && get(path).data.resolved == false;
+      }
+      // Reading a missing ID allows an idempotent create transaction.
+      allow get: if request.auth != null
+        && (!exists(/databases/$(database)/documents/user_messages/$(conversationId)) || participant(resource.data));
+      allow list: if participant(resource.data);
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasAll(['messenger_id', 'poster_id', 'organization_id', 'post_id', 'post_title', 'created_at'])
+        && request.resource.data.keys().hasOnly(['messenger_id', 'poster_id', 'organization_id', 'post_id', 'post_title', 'created_at'])
+        && request.resource.data.messenger_id == request.auth.uid
+        && request.resource.data.poster_id is string
+        && request.resource.data.poster_id != request.auth.uid
+        && request.resource.data.organization_id is string && request.resource.data.post_id is string
+        && text(request.resource.data.post_title, 120)
+        && request.resource.data.created_at == request.time
+        && postMember(request.resource.data.organization_id)
+        && recipientIsMember(request.resource.data) && validPost(request.resource.data);
       match /messages/{messageId} {
-        allow read, write: if false;
+        function inConversation() {
+          return participant(get(/databases/$(database)/documents/user_messages/$(conversationId)).data);
+        }
+        allow read: if inConversation();
+        allow create: if inConversation()
+          && request.resource.data.keys().hasAll(['sender_id', 'text', 'sent_at'])
+          && request.resource.data.keys().hasOnly(['sender_id', 'text', 'sent_at'])
+          && request.resource.data.sender_id == request.auth.uid
+          && text(request.resource.data.text, 5000)
+          && request.resource.data.sent_at == request.time;
       }
     }
 

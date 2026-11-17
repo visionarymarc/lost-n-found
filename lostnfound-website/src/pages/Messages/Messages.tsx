@@ -1,6 +1,15 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import {
+  collection,
+  doc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  where,
+} from 'firebase/firestore'
 import { db } from '../../firebase/config'
 import { useAuth } from '../../context/auth'
 import {
@@ -22,7 +31,6 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
   const [sendError, setSendError] = useState('')
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
-  const [uncertain, setUncertain] = useState(false)
   const [version, setVersion] = useState(0)
   const [pageSize, setPageSize] = useState(50)
   const [hasMore, setHasMore] = useState(false)
@@ -32,21 +40,66 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
   const latest = useRef('')
 
   useEffect(() => {
-    if (!user) return
-    return createMessageService(db, user.uid).watchThread(conversationId, pageSize,
-      ({ conversation, messages, hasMore }) => {
-        setConversation(conversation)
-        setMessages(messages)
-        setHasMore(hasMore)
+    let alive = true
+    let unsubscribeMessages: (() => void) | undefined
+
+    const unsubscribe = onSnapshot(
+      doc(db, 'user_messages', conversationId),
+      (snapshot) => {
+        if (!snapshot.exists()) {
+          setLoadError('This conversation could not be found.')
+          setLoading(false)
+          return
+        }
+
+        setConversation({ ...snapshot.data(), id: snapshot.id } as Conversation)
+
+        unsubscribeMessages?.()
+        unsubscribeMessages = onSnapshot(
+          query(
+            collection(db, 'user_messages', conversationId, 'messages'),
+            orderBy('sent_at', 'desc'),
+            limit(pageSize),
+          ),
+          (messagesSnapshot) => {
+            if (!alive) return
+
+            const next = messagesSnapshot.docs
+              .map(
+                (document) =>
+                  ({ ...document.data(), id: document.id }) as ChatMessage,
+              )
+              .reverse()
+
+            setMessages(next)
+            setHasMore(messagesSnapshot.size === pageSize)
+            setLoading(false)
+            setLoadError('')
+          },
+          () => {
+            if (alive) {
+              setLoadError(
+                'Messages could not be loaded. Check your connection and try again.',
+              )
+              setLoading(false)
+            }
+          },
+        )
+      },
+      () => {
+        setLoadError(
+          'This chat is unavailable. Check your connection and that you are signed in to the right account.',
+        )
         setLoading(false)
-        setLoadError('')
-      }, () => {
-        setConversation(null)
-        setMessages([])
-        setLoadError('This chat is unavailable. Check your connection and account, then retry.')
-        setLoading(false)
-      })
-  }, [user, conversationId, pageSize, version])
+      },
+    )
+
+    return () => {
+      alive = false
+      unsubscribe()
+      unsubscribeMessages?.()
+    }
+  }, [conversationId, pageSize, version])
 
   useEffect(() => {
     const last = messages.at(-1)?.id
@@ -65,7 +118,6 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
     inFlight.current = true
     setSending(true)
     setSendError('')
-    setUncertain(true)
 
     try {
       await createMessageService(db, user.uid).sendMessage(
@@ -74,11 +126,9 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
         messageId.current,
       )
 
-      setUncertain(false)
       setDraft('')
       messageId.current = crypto.randomUUID()
-    } catch (error) {
-      if (['functions/invalid-argument', 'functions/permission-denied', 'functions/unauthenticated'].includes((error as { code?: string }).code ?? '')) setUncertain(false)
+    } catch {
       setSendError(
         'Your message could not be confirmed. Your draft is kept below; retry to confirm delivery without sending a duplicate.',
       )
@@ -285,7 +335,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
               rows={2}
               maxLength={5000}
               value={draft}
-              disabled={sending || uncertain || loading || !!loadError}
+              disabled={sending || loading || !!loadError}
               onChange={(event) => {
                 setDraft(event.target.value)
                 setSendError('')
@@ -314,7 +364,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
   )
 }
 
-function MessagesInbox() {
+export default function Messages() {
   const { user } = useAuth()
   const { conversationId } = useParams()
 
@@ -329,17 +379,63 @@ function MessagesInbox() {
   useEffect(() => {
     if (!user) return
 
-    return createMessageService(db, user.uid).watchInbox(pageSize,
-      ({ conversations, hasMore }) => {
-        setConversations(conversations)
-        setHasMore(hasMore)
-        setLoading(false)
-        setError('')
-      }, () => {
-        setConversations([])
-        setError('Your conversations could not be loaded. Check your connection and try again.')
-        setLoading(false)
-      })
+    const batches: Conversation[][] = [[], []]
+    const loaded = [false, false]
+    const failed = [false, false]
+
+    const unsubscribes = ['messenger_id', 'poster_id'].map((field, index) =>
+      onSnapshot(
+        query(
+          collection(db, 'user_messages'),
+          where(field, '==', user.uid),
+          orderBy('created_at', 'desc'),
+          limit(pageSize),
+        ),
+        (snapshot) => {
+          batches[index] = snapshot.docs.map(
+            (document) =>
+              ({ ...document.data(), id: document.id }) as Conversation,
+          )
+
+          loaded[index] = true
+          failed[index] = false
+
+          setConversations(
+            [
+              ...new Map(
+                batches
+                  .flat()
+                  .map((conversation) => [conversation.id, conversation]),
+              ).values(),
+            ].sort(
+              (a, b) =>
+                (b.created_at?.toMillis() ?? 0) -
+                (a.created_at?.toMillis() ?? 0),
+            ),
+          )
+
+          setHasMore(batches.some((batch) => batch.length === pageSize))
+          setLoading(!loaded.every(Boolean))
+
+          setError(
+            failed.some(Boolean)
+              ? 'Some conversations could not be loaded. Please retry.'
+              : '',
+          )
+        },
+        () => {
+          failed[index] = true
+          loaded[index] = true
+
+          setError(
+            'Your conversations could not be loaded. Check your connection and try again.',
+          )
+          setLoading(false)
+        },
+      ),
+    )
+
+    return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
   }, [user, version, pageSize])
 
   const filtered = conversations.filter((conversation) =>
@@ -519,9 +615,4 @@ function MessagesInbox() {
       </section>
     </AppShell>
   )
-}
-
-export default function Messages() {
-  const { user } = useAuth()
-  return <MessagesInbox key={user?.uid ?? 'signed-out'} />
 }
