@@ -111,14 +111,15 @@ test('marketplace conversations permit participant messages and reject outsiders
     getDoc(doc(client('outsider'), `user_messages/${conversationId}`)),
   )
 })
-test('current post writer accepts bounded identity fields but cannot assign its own eligibility', async () => {
-  const { createPostService } = await import('../lostnfound-website/src/services/posts.ts')
-  await createPostService(client('alice'), 'alice').createPost('campus', {
-    title: 'A new found bag', description: 'Found by the library desk.', category: 'bags', type: 'found',
-    location: 'Library', occurredAt: new Date('2026-01-01'),
-  }, 'fresh', 'Alice Demo', '')
-  const saved = await getDoc(doc(client('alice'), 'organizations/campus/posts/fresh'))
-  assert.equal(saved.data()?.first_name, 'Alice')
-  assert.equal(saved.data()?.marketplace_expires_at, undefined)
-  await assertFails(updateDoc(doc(client('alice'), 'organizations/campus/posts/fresh'), { marketplace_state: 'eligible' }))
+test('clients cannot create posts or assign marketplace eligibility', async () => {
+  const ref = doc(client('alice'), 'organizations/campus/posts/fresh')
+  await assertFails(setDoc(ref, {
+    author_id: 'alice', post_title: 'A new found bag', item_images: [], resolved: false,
+  }))
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'organizations/campus/posts/fresh'), {
+      author_id: 'alice', post_title: 'A new found bag', resolved: false,
+    })
+  })
+  await assertFails(updateDoc(ref, { marketplace_state: 'eligible' }))
 })

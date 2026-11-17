@@ -18,7 +18,7 @@ import {
 } from 'firebase/firestore'
 import { createLostFoundService, type ItemInput } from './lostFound'
 
-import { functions } from "../firebase/config";
+import type { PostMedia } from './postMediaTypes'
 import { httpsCallable } from 'firebase/functions';
 
 export interface PostOrganization {
@@ -26,6 +26,8 @@ export interface PostOrganization {
   name: string
 }
 export interface Post {
+  item_media?: PostMedia[]
+  item_images?: string[]
   id: string
   organizationId: string
   organizationName: string
@@ -88,7 +90,7 @@ export function createPostService(db: Firestore, userId: string) {
       )
 
       const orgName = await getDoc(organizationRef(orgId))
-      
+
       return snapshot.exists()
         ? ({
           ...snapshot.data(),
@@ -116,6 +118,7 @@ export function createPostService(db: Firestore, userId: string) {
       } catch (error) {
         // Log the underlying error internally for debugging purposes
         console.error(`Failed to update resolved status for post ${postId} in org ${orgId}:`, error);
+        throw error;
       }
     },
     async listOrganizations(): Promise<PostOrganization[]> {
@@ -130,38 +133,15 @@ export function createPostService(db: Firestore, userId: string) {
     },
     async createPost(
       organizationUid: string,
-      input: ItemInput,
+      input: ItemInput & { locationId?: string },
       postId: string,
+      media: PostMedia[] = [],
     ): Promise<string> {
-      const createPostFunction = httpsCallable<
-        {
-          organizationUid: string
-          postId: string
-          input: {
-            type: ItemInput['type']
-            title: string
-            description: string
-            category: ItemInput['category']
-            location: string
-            occurredAt: string
-          }
-        },
-        string
-      >(functions, 'createPost')
-
-      const result = await createPostFunction({
-        organizationUid,
-        postId,
-        input: {
-          type: input.type,
-          title: input.title,
-          description: input.description,
-          category: input.category,
-          location: input.location,
-          occurredAt: input.occurredAt.toISOString(),
-        },
+      const { functions } = await import('../firebase/config')
+      const result = await httpsCallable<unknown, string>(functions, 'createPost')({
+        organizationUid, postId, media,
+        input: { ...input, occurredAt: input.occurredAt.toISOString() },
       })
-
       return result.data
     },
   }

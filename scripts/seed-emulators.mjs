@@ -1,7 +1,7 @@
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { doc, setDoc, Timestamp } from 'firebase/firestore'
 
-const projectId = process.env.VITE_FIREBASE_PROJECTID || 'lostnfound-website'
+const projectId = process.env.VITE_FIREBASE_PROJECTID || 'demo-lost-n-found'
 const password = 'LocalDemo123!'
 const authUrl =
   'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:'

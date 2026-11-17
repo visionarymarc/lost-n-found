@@ -4,9 +4,12 @@ import Card from '../../components/Card'
 import FormField from '../../components/FormField'
 import AppShell from '../../components/AppShell'
 import Icon from '../../components/Icon'
+import PostImagePicker from '../../components/PostImagePicker'
 import { useAuth } from '../../context/auth'
-import { db } from '../../firebase/config'
+import { db, storage } from '../../firebase/config'
 import { createPostService, type PostOrganization } from '../../services/posts'
+import { uploadPostMedia } from '../../services/postMedia'
+import type { PostMedia } from '../../services/postMediaTypes'
 import { listLocations, type OrgLocation } from '../../services/locations'
 import type { ItemCategory } from '../../services/lostFound'
 
@@ -35,6 +38,11 @@ export default function SubmitReport() {
   })
   const [error, setError] = useState('')
   const [checked, setChecked] = useState(false)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const [saveAttempted, setSaveAttempted] = useState(false)
+  const mediaId = useRef(crypto.randomUUID())
+  const uploaded = useRef<{ organizationId: string; media: PostMedia } | null>(null)
 
   const [organizations, setOrganizations] = useState<PostOrganization[]>([])
   const [orgLoading, setOrgLoading] = useState(true)
@@ -142,6 +150,20 @@ export default function SubmitReport() {
     inFlight.current = true
     setSubmitting(true)
     try {
+      let media: PostMedia[] = []
+      if (selectedFile) {
+        if (!uploaded.current || uploaded.current.organizationId !== form.organizationId) {
+          setUploadProgress(0)
+          const attachment = await uploadPostMedia(storage, {
+            organizationId: form.organizationId, userId: user.uid, postId,
+            mediaId: mediaId.current, file: selectedFile, onProgress: setUploadProgress,
+          })
+          uploaded.current = { organizationId: form.organizationId, media: attachment }
+        }
+        media = [uploaded.current.media]
+      }
+      setUploadProgress(null)
+      setSaveAttempted(true)
       await createPostService(db, user.uid).createPost(
         form.organizationId,
         {
@@ -154,14 +176,20 @@ export default function SubmitReport() {
           locationId: isManaged ? selectedLocationId : undefined,
         },
         postId,
+        media,
       )
       setChecked(true)
     } catch (error) {
+      const code = (error as { code?: string }).code
+      const rejected = ['functions/invalid-argument', 'functions/permission-denied', 'functions/unauthenticated'].includes(code ?? '')
+      if (rejected) setSaveAttempted(false)
       setError(
-        'The post could not be confirmed. Check your connection and organization access, then retry. If it already appears in your organization, do not submit again.',
+        rejected && error instanceof Error ? error.message :
+          'The post could not be confirmed. Check your connection and retry. Retrying this submission will not create a duplicate.',
       )
       console.error('Error creating post:', error)
     } finally {
+      setUploadProgress(null)
       inFlight.current = false
       setSubmitting(false)
     }
@@ -193,8 +221,8 @@ export default function SubmitReport() {
           >
             <Icon name="shield" className="mt-1 size-5" />
             Choose your community and share a few helpful details. Keep one
-            distinguishing detail private to verify the owner. All fields are
-            required.
+            distinguishing detail private to verify the owner. Text fields are
+            required; an image or video is optional.
           </p>
           <form
             onSubmit={handleSubmit}
@@ -205,6 +233,7 @@ export default function SubmitReport() {
               disabled={submitting || checked}
               className="flex flex-col gap-5"
             >
+              <fieldset disabled={saveAttempted} className="contents">
               <fieldset>
                 <legend className="mb-2 text-sm font-medium">Post type</legend>
                 <div className="flex flex-wrap gap-4">
@@ -440,6 +469,14 @@ export default function SubmitReport() {
                 value={form.occurredAt}
                 onChange={(value) => update('occurredAt', value)}
               />
+              <PostImagePicker file={selectedFile} onChange={(file) => {
+                setSelectedFile(file)
+                mediaId.current = crypto.randomUUID()
+                uploaded.current = null
+                setError('')
+              }} />
+              </fieldset>
+              {saveAttempted && !checked && <p className="text-sm text-muted-foreground">Your submission is kept unchanged so retrying cannot create a duplicate post.</p>}
               {error && (
                 <p role="alert" className="text-sm text-red-700">
                   {error}
@@ -463,7 +500,7 @@ export default function SubmitReport() {
                   }
                   className="disabled:opacity-50 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
                 >
-                  {submitting ? 'Posting…' : checked ? 'Posted' : 'Create post'}
+                  {submitting ? (uploadProgress !== null ? `Uploading… ${uploadProgress}%` : 'Posting…') : checked ? 'Posted' : 'Create post'}
                 </button>
                 {!checked && (
                   <Link

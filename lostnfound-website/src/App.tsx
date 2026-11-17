@@ -25,9 +25,6 @@ const Messages = lazy(() => import('./pages/Messages/Messages'))
 const Community = lazy(
   () => import('./pages/OrganizationInfo/OrganizationInfo'),
 )
-const OrganizationManagement = lazy(
-  () => import('./pages/OrganizationManagement/OrganizationManagement'),
-)
 const SubmitReport = lazy(() => import('./pages/SubmitReport/SubmitReport'))
 const ItemDetail = lazy(() => import('./pages/ItemDetail/ItemDetail'))
 const Help = lazy(() => import('./pages/Help/Help'))
@@ -130,7 +127,7 @@ export default function App() {
             path="/organization-management/:organizationId"
             element={
               <Protected>
-                <OrganizationManagement />
+                <OrganizationAdminRoute />
               </Protected>
             }
           />

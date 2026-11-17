@@ -83,7 +83,7 @@ export default function PostCollection({
 
   const query = search.trim().toLowerCase()
   const posts = feed.posts
- 
+
 .filter((post) => {
   if (type !== 'all' && post.item_type !== type) return false
   if (category !== 'all' && post.item_category !== category) return false

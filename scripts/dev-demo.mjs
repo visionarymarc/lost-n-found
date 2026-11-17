@@ -14,7 +14,7 @@ const child = spawn(process.execPath, [
     VITE_FIREBASE_AUTH_DOMAIN: 'demo-lost-n-found.firebaseapp.com',
     VITE_FIREBASE_PROJECTID: 'demo-lost-n-found',
     VITE_FIREBASE_APPID: 'demo-app-id',
-    VITE_FIREBASE_STORAGE_BUCKET: '',
+    VITE_FIREBASE_STORAGE_BUCKET: 'demo-lost-n-found.appspot.com',
     VITE_FIREBASE_MESSAGING_SENDERID: '',
     VITE_FIREBASE_MEASUREMENTID: '',
     VITE_FIREBASE_USE_EMULATORS: 'true',

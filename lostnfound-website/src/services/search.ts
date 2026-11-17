@@ -19,9 +19,8 @@ export interface SearchData {
 
 // Firestore has no native full-text search. Read permitted records in pages,
 // then match locally. Never query private profiles or the legacy users collection.
-export async function loadSearchData(db: Firestore, uid: string, signal?: AbortSignal): Promise<SearchData> {
+export async function loadSearchData(db: Firestore, uid: string, signal?: AbortSignal, postsService = createPostService(db, uid)): Promise<SearchData> {
   signal?.throwIfAborted()
-  const postsService = createPostService(db, uid)
   async function loadUsers() {
     const users: SearchUser[] = []
     let cursor: QueryDocumentSnapshot<DocumentData> | undefined
