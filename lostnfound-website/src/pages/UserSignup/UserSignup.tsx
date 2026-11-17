@@ -20,7 +20,7 @@ export interface UserSignupData {
   userPassword: string
 }
 
-interface UserSignupResponse {
+export interface UserSignupResponse {
   success: boolean
 }
 
