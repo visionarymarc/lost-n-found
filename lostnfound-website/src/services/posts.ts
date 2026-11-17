@@ -132,9 +132,11 @@ export function createPostService(db: Firestore, userId: string) {
       organizationUid: string,
       input: ItemInput & { locationId?: string },
       postId: string,
+      displayName?: string,
+      profilePicture?: string,
     ): Promise<string> {
       // In node/test environments without functions emulator or client window, write directly to Firestore
-      if (typeof window === 'undefined' || !functions) {
+      if (typeof window === 'undefined') {
         const org = organizationRef(organizationUid)
         if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
         const clean = (value: string, max: number) => {
@@ -161,7 +163,11 @@ export function createPostService(db: Firestore, userId: string) {
           throw new Error('Choose a date that is today or earlier.')
         // A stable ID prevents a retry from creating a second post after an uncertain response.
         const ref = doc(collection(org, 'posts'), postId)
+        const nameParts = (displayName || '').trim().split(/\s+/)
         const postData: Record<string, unknown> = {
+          first_name: nameParts[0] || '',
+          last_name: nameParts.slice(1).join(' '),
+          profile_picture: profilePicture || '',
           author_id: userId,
           creation_date: serverTimestamp(),
           resolved: false,

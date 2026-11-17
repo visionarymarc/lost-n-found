@@ -3,7 +3,8 @@ import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions'
 
-const env = (typeof import.meta !== 'undefined' && import.meta.env) || {}
+const env: Record<string, string | undefined> =
+  (typeof import.meta !== 'undefined' && import.meta.env) || {}
 
 const firebaseConfig = {
   apiKey: env.VITE_FIREBASE_APIKEY || 'demo-key',
