@@ -1,7 +1,7 @@
 
 import { useState, useEffect, type FormEvent } from 'react'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
-import { db } from '../../firebase/config'
+import { db, functions } from '../../firebase/config'
 import Card from '../../components/Card'
 import FormField from '../../components/FormField'
 import PhoneFormField from '../../components/PhoneFormField.tsx'
@@ -24,6 +24,11 @@ import {
 } from '../../services/locations'
 
 import { OrgLayout, Stats } from './OrgUI'
+import Modal from '../../components/Modal'
+import { validateUserSignupForm, type UserSignupFormData, type UserSignupFormValidationResult } from '../../utils/formValidation.ts'
+import { FunctionsError, httpsCallable } from 'firebase/functions'
+import type { UserSignupData, UserSignupResponse } from '../UserSignup/UserSignup.tsx'
+import LoadingStateCard from '../../components/LoadingStateCard.tsx'
 
 interface OrganizationManagementProps {
   organizationId: string;
@@ -33,6 +38,20 @@ interface Notice {
   type: 'success' | 'error'
   text: string
 }
+
+export interface OrgUserSignupData {
+  organizationUid: string
+  userFirstName: string
+  userLastName: string
+  userEmail: string
+  userPassword: string
+  memberRole: string
+}
+
+const orgRegisterUser = httpsCallable<OrgUserSignupData, UserSignupResponse>(
+  functions,
+  'orgRegisterUser',
+)
 
 export default function OrganizationManagement({
   organizationId
@@ -59,6 +78,110 @@ export default function OrganizationManagement({
   const [locationsVersion, setLocationsVersion] = useState(0)
 
   const [notice, setNotice] = useState<Notice | null>(null)
+
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+  const [userCreated, setUserCreated] = useState(false)
+  const [showUserCreationModal, setShowUserCreationModal] = useState(false)
+
+  const [form, setForm] = useState({
+    userFirstName: '',
+    userLastName: '',
+    userEmail: '',
+    password: '',
+    confirmPassword: '',
+    memberRole: 'User'
+  })
+
+  const [errors, setErrors] = useState<
+    UserSignupFormValidationResult['errors']
+  >({})
+
+  const [touched, setTouched] = useState<
+    Partial<Record<keyof UserSignupFormData, boolean>>
+  >({})
+
+  const isFormValid = validateUserSignupForm({
+    userFirstName: form.userFirstName,
+    userLastName: form.userLastName,
+    userEmail: form.userEmail,
+    password: form.password,
+    confirmPassword: form.confirmPassword,
+  }).isValid
+
+  function handleBlur(field: keyof UserSignupFormData) {
+    setTouched((prev) => ({
+      ...prev,
+      [field]: true,
+    }))
+
+    const validationResult = validateUserSignupForm({
+      userFirstName: form.userFirstName,
+      userLastName: form.userLastName,
+      userEmail: form.userEmail,
+      password: form.password,
+      confirmPassword: form.confirmPassword,
+    })
+
+    setErrors((prev) => ({
+      ...prev,
+      [field]: validationResult.errors[field],
+    }))
+  }
+
+  // This gets executed when user submits the form, it will call a backend function to register user
+  async function handleUserCreationSubmit(e: React.SubmitEvent<HTMLFormElement>) {
+    e.preventDefault()
+
+    // Clear previous submission errors.
+    setSubmitError('')
+
+    // Prevent duplicate submissions.
+    if (isSubmitting) return
+
+    // Validate all form fields before contacting Firebase
+    const validationResult = validateUserSignupForm({
+      userFirstName: form.userFirstName,
+      userLastName: form.userLastName,
+      userEmail: form.userEmail,
+      password: form.password,
+      confirmPassword: form.confirmPassword,
+    })
+
+    setErrors(validationResult.errors)
+
+    if (!validationResult.isValid) {
+      return
+    }
+
+    setIsSubmitting(true)
+
+    try {
+      const result = await orgRegisterUser({
+        organizationUid: organizationId,
+        userFirstName: form.userFirstName.trim(),
+        userLastName: form.userLastName.trim(),
+        userEmail: form.userEmail.trim(),
+        userPassword: form.password,
+        memberRole: form.memberRole.trim()
+      })
+
+      if (result.data && result.data.success === true) {
+        setIsSubmitting(false)
+        setUserCreated(true)
+        
+        await fetchMembers()
+      }
+    } catch (error) {
+      if (error instanceof FunctionsError) {
+        setIsSubmitting(false)
+        setSubmitError(error.message)
+      } else {
+        setIsSubmitting(false)
+        setSubmitError('An unexpected error occurred')
+      }
+    }
+  }
 
   async function handleSaveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -224,35 +347,35 @@ export default function OrganizationManagement({
     }
   }, [organizationId])
 
-  useEffect(() => {
-    let active = true
+  async function fetchMembers(isActive: () => boolean = () => true) {
+  try {
+    setMembersLoading(true)
 
-    async function fetchMembers() {
-      try {
-        setMembersLoading(true)
+    const membersList = await getOrganizationMembers(organizationId)
 
-        const membersList = await getOrganizationMembers(organizationId)
-
-        if (active) {
-          setMembers(membersList)
-        }
-      } catch (error) {
-        if (!active) return
-
-        console.error('Error fetching members:', error)
-      } finally {
-        if (active) {
-          setMembersLoading(false)
-        }
-      }
+    if (isActive()) {
+      setMembers(membersList)
     }
+  } catch (error) {
+    if (!isActive()) return
 
-    void fetchMembers()
-
-    return () => {
-      active = false
+    console.error('Error fetching members:', error)
+  } finally {
+    if (isActive()) {
+      setMembersLoading(false)
     }
-  }, [organizationId])
+  }
+}
+
+useEffect(() => {
+  let active = true
+
+  void fetchMembers(() => active)
+
+  return () => {
+    active = false
+  }
+}, [organizationId])
 
   useEffect(() => {
     let active = true
@@ -322,11 +445,10 @@ export default function OrganizationManagement({
       {notice && (
         <div
           role="alert"
-          className={`mb-6 flex items-center justify-between gap-3 rounded-(--radius) p-4 text-sm font-medium ${
-            notice.type === 'success'
-              ? 'border border-emerald-500/20 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : 'border border-red-500/20 bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300'
-          }`}
+          className={`mb-6 flex items-center justify-between gap-3 rounded-(--radius) p-4 text-sm font-medium ${notice.type === 'success'
+            ? 'border border-emerald-500/20 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+            : 'border border-red-500/20 bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300'
+            }`}
         >
           <div className="flex items-center gap-2">
             <Icon
@@ -469,6 +591,16 @@ export default function OrganizationManagement({
         <Card className="app-panel">
           <div className="app-section-title">
             <h2>Members</h2>
+            {!membersLoading && isAdmin && (
+              <button
+                type="button"
+                className="button-primary shrink-0"
+                onClick={() => setShowUserCreationModal(true)}
+              >
+                <Icon name="plus" className="size-4" />
+                Create User
+              </button>
+            )}
           </div>
 
           <div
@@ -541,9 +673,6 @@ export default function OrganizationManagement({
                             </option>
                             <option value="Moderator">
                               Moderator
-                            </option>
-                            <option value="Manager">
-                              Manager
                             </option>
                             <option value="User">
                               User
@@ -683,6 +812,212 @@ export default function OrganizationManagement({
             })
           }}
         />
+      )}
+
+      {showUserCreationModal && (
+        <Modal title="Create New User" onClose={() => setShowUserCreationModal(false)}>
+          {isSubmitting ? (
+            <LoadingStateCard
+              header="Creating User Account"
+              body="This will only take a moment."
+            />
+          ) : !userCreated && submitError.trim().length > 0 ? (
+            <Card className="p-8">
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="min-h-76 flex flex-col items-center justify-center text-center"
+              >
+                <div className="relative w-14 h-7 mb-6" aria-hidden="true">
+                  <span className="text-4xl">❌</span>
+                </div>
+
+                <h2 className="text-2xl font-serif text-primary mb-2">
+                  User Registration Failed
+                </h2>
+
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
+                    {submitError}
+                  </p>
+
+                  <button
+                    type="button"
+                    className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-primary-foreground hover:bg-(--primary-hover) transition-colors"
+                    onClick={() => setSubmitError('')}
+                  >
+                    OK
+                  </button>
+                </div>
+              </div>
+            </Card>
+          ) : userCreated ? (
+            <Card className="p-8">
+              <div
+                role="status"
+                aria-live="polite"
+                className="min-h-76 flex flex-col items-center justify-center text-center"
+              >
+                <div className="relative w-14 h-7 mb-6" aria-hidden="true">
+                  <span className="text-4xl">✅</span>
+                </div>
+
+                <h2 className="text-2xl font-serif text-primary mb-2">
+                  User Account Created
+                </h2>
+
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
+                    The user account was successfully registered and added to your organization.
+                  </p>
+
+                  <button
+                    type="button"
+                    className="px-5 py-2 text-sm font-semibold rounded-(--radius) bg-primary text-primary-foreground hover:bg-(--primary-hover) transition-colors"
+                    onClick={() => setShowUserCreationModal(false)}
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            </Card>
+          ) : (
+            <form onSubmit={handleUserCreationSubmit} className="flex flex-col gap-5">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground">
+                    User Information
+                  </h2>
+                </div>
+
+                <div className="flex flex-col gap-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      label="First name"
+                      id="userFirstName"
+                      placeholder="Jane"
+                      value={form.userFirstName}
+                      error={
+                        touched.userFirstName
+                          ? errors.userFirstName
+                          : undefined
+                      }
+                      onBlur={() => handleBlur('userFirstName')}
+                      onChange={(value) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          userFirstName: value,
+                        }))
+                      }
+                    />
+
+                    <FormField
+                      label="Last name"
+                      id="userLastName"
+                      placeholder="Smith"
+                      value={form.userLastName}
+                      error={
+                        touched.userLastName ? errors.userLastName : undefined
+                      }
+                      onBlur={() => handleBlur('userLastName')}
+                      onChange={(value) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          userLastName: value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <FormField
+                    label="Email address"
+                    id="userEmail"
+                    type="email"
+                    placeholder="jane@exampleorg.com"
+                    value={form.userEmail}
+                    error={touched.userEmail ? errors.userEmail : undefined}
+                    onBlur={() => handleBlur('userEmail')}
+                    onChange={(value) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        userEmail: value,
+                      }))
+                    }
+                  />
+
+                  <FormField
+                    label="Password"
+                    id="password"
+                    type="password"
+                    placeholder="At least 6 characters"
+                    value={form.password}
+                    error={touched.password ? errors.password : undefined}
+                    onBlur={() => handleBlur('password')}
+                    onChange={(value) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        password: value,
+                      }))
+                    }
+                  />
+
+                  <FormField
+                    label="Confirm password"
+                    id="confirmPassword"
+                    type="password"
+                    placeholder="Re-enter password"
+                    value={form.confirmPassword}
+                    error={
+                      touched.confirmPassword
+                        ? errors.confirmPassword
+                        : undefined
+                    }
+                    onBlur={() => handleBlur('confirmPassword')}
+                    onChange={(value) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        confirmPassword: value,
+                      }))
+                    }
+                  />
+
+                  <div className="flex flex-col gap-2">
+                    <label
+                      htmlFor="memberRole"
+                      className="text-sm font-medium"
+                    >
+                      User role
+                    </label>
+
+                    <select
+                      id="memberRole"
+                      value={form.memberRole}
+                      className="filter-select h-11"
+                      onChange={(event) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          memberRole: event.target.value,
+                        }))
+                      }
+                    >
+                      <option value="User">User</option>
+                      <option value="Moderator">Moderator</option>
+                      <option value="Administrator">Administrator</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-8 py-3 rounded-(--radius) bg-primary text-primary-foreground font-semibold text-sm hover:bg-(--primary-hover) transition-colors shadow-md disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+              >
+                Create Account
+              </button>
+            </form>
+          )}
+        </Modal>
       )}
     </OrgLayout>
   )
