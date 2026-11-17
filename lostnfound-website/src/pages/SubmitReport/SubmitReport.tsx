@@ -122,7 +122,7 @@ export default function SubmitReport() {
         return
       }
     }
-    const occurredAt = new Date(`${form.occurredAt}T00:00:00`)
+    const occurredAt = new Date(form.occurredAt)
     if (
       !Number.isFinite(occurredAt.getTime()) ||
       occurredAt.getTime() > Date.now()
@@ -435,8 +435,8 @@ export default function SubmitReport() {
               )}
               <FormField
                 id="post-date"
-                label={type === 'lost' ? 'Date lost' : 'Date found'}
-                type="date"
+                label={type === 'lost' ? 'Date & time lost' : 'Date & time found'}
+                type="datetime-local"
                 value={form.occurredAt}
                 onChange={(value) => update('occurredAt', value)}
               />

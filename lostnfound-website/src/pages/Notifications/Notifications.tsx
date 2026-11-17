@@ -7,13 +7,88 @@ import { useAuth } from '../../context/auth'
 import { db } from '../../firebase/config'
 import {
   createNotificationService,
-  type MatchNotification,
+  type AppNotification,
 } from '../../services/notifications'
+
+function notificationTitle(notification: AppNotification) {
+  switch (notification.type) {
+    case 'marketplace_eligible':
+      return 'Your found post is eligible for Marketplace'
+    case 'moderation_report':
+      return notification.report_kind === 'user'
+        ? 'User report needs review'
+        : 'Reported content needs review'
+    case 'moderation_high_value':
+      return 'High-value item needs review'
+    default:
+      return 'Possible match found'
+  }
+}
+
+function notificationDescription(notification: AppNotification) {
+  switch (notification.type) {
+    case 'marketplace_eligible':
+      return `The 90-day holding period for “${notification.post_title}” has ended. If it is still unclaimed, you can choose to sell or donate it.`
+    case 'moderation_report':
+      return `A new policy report was submitted: ${notification.report_title}.`
+    case 'moderation_high_value':
+      return `“${notification.post_title}” was marked for high-value review.`
+    default:
+      return `We found a possible match for your post: ${notification.matched_post_title}.`
+  }
+}
+
+function notificationMeta(notification: AppNotification) {
+  switch (notification.type) {
+    case 'marketplace_eligible':
+      return 'Nothing is transferred automatically.'
+    case 'moderation_report':
+      return notification.report_kind === 'user'
+        ? 'Reported user requires moderator review.'
+        : notification.report_kind === 'post'
+          ? 'Reported post requires moderator review.'
+          : 'Reported content requires moderator review.'
+    case 'moderation_high_value':
+      return 'Review the item before taking moderation action.'
+    default:
+      return `Match score: ${notification.match_score}/100`
+  }
+}
+
+function notificationLink(notification: AppNotification) {
+  switch (notification.type) {
+    case 'marketplace_eligible':
+      return `/marketplace/new/${notification.organization_id}/${notification.post_id}`
+    case 'moderation_report':
+      return notification.reported_post_id
+        ? `/items/${notification.organization_id}/${notification.reported_post_id}`
+        : null
+    case 'moderation_high_value':
+      return `/items/${notification.organization_id}/${notification.post_id}`
+    default:
+      return `/items/${notification.organization_id}/${notification.matched_post_id}`
+  }
+}
+
+function notificationAction(notification: AppNotification) {
+  switch (notification.type) {
+    case 'marketplace_eligible':
+      return 'Review marketplace options'
+    case 'moderation_report':
+      return notification.reported_post_id
+        ? 'View reported post'
+        : 'Mark as read'
+    case 'moderation_high_value':
+      return 'Review item'
+    default:
+      return 'View possible match'
+  }
+}
 
 export default function Notifications() {
   const { user } = useAuth()
   const [notifications, setNotifications] =
-    useState<MatchNotification[]>([])
+    useState<AppNotification[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -41,7 +116,7 @@ export default function Notifications() {
   }, [user])
 
   async function openNotification(
-    notification: MatchNotification,
+    notification: AppNotification,
   ) {
     if (!user || notification.read) return
 
@@ -53,9 +128,9 @@ export default function Notifications() {
 
       setNotifications((current) =>
         current.map((item) =>
-          item.id === notification.id ?
-            {...item, read: true} :
-            item,
+          item.id === notification.id
+            ? { ...item, read: true }
+            : item,
         ),
       )
     } catch {
@@ -72,7 +147,7 @@ export default function Notifications() {
           </p>
           <h1>Notifications</h1>
           <p>
-            Possible matches and community updates.
+            Possible matches, moderator alerts, and community updates.
           </p>
         </div>
 
@@ -103,7 +178,7 @@ export default function Notifications() {
         notifications.length === 0 && (
           <FeedbackState
             title="You're all caught up"
-            description="Possible matches and community notifications will appear here."
+            description="Possible matches, moderator alerts, and community notifications will appear here."
             icon="bell"
           >
             <Link
@@ -122,70 +197,91 @@ export default function Notifications() {
       {!loading &&
         notifications.length > 0 && (
           <div className="space-y-3">
-            {notifications.map((notification) => (
-              <article
-                key={notification.id}
-                className={`surface p-5 ${
-                  notification.read ?
-                    '' :
-                    'border-l-4 border-l-accent'
-                }`}
-              >
-                <div className="flex items-start gap-4">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
-                    <Icon name="bell" />
-                  </span>
+            {notifications.map((notification) => {
+              const destination = notificationLink(notification)
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="text-lg text-primary">
-                        Possible match found
-                      </h2>
+              return (
+                <article
+                  key={notification.id}
+                  className={`surface p-5 ${
+                    notification.read
+                      ? ''
+                      : 'border-l-4 border-l-accent'
+                  }`}
+                >
+                  <div className="flex items-start gap-4">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
+                      <Icon
+                        name={notification.type.startsWith('moderation_') ? 'shield' : 'bell'}
+                      />
+                    </span>
 
-                      {!notification.read && (
-                        <span className="member-chip">
-                          New
-                        </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="text-lg text-primary">
+                          {notificationTitle(notification)}
+                        </h2>
+
+                        {!notification.read && (
+                          <span className="member-chip">
+                            New
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                        {notificationDescription(notification)}
+                      </p>
+
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        {notificationMeta(notification)}
+                      </p>
+
+                      {notification.created_at && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {notification.created_at
+                            .toDate()
+                            .toLocaleString()}
+                        </p>
+                      )}
+
+                      {destination ? (
+                        <Link
+                          to={destination}
+                          onClick={() => {
+                            void openNotification(notification)
+                          }}
+                          className="button-secondary mt-4"
+                        >
+                          {notificationAction(notification)}
+                          <Icon
+                            name="arrow"
+                            className="size-4"
+                          />
+                        </Link>
+                      ) : (
+                       <button
+                            type="button"
+                            onClick={() => {
+                              void openNotification(notification)
+                            }}
+                            disabled={notification.read}
+                            className="button-secondary mt-4"
+                          >
+                            {notification.read
+                              ? 'Read'
+                              : notificationAction(notification)}
+                            <Icon
+                              name="check"
+                              className="size-4"
+                            />
+                          </button>
                       )}
                     </div>
-
-                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                      We found a possible match for your
-                      post: {notification.matched_post_title}.
-                    </p>
-
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Match score:{' '}
-                      {notification.match_score}/100
-                    </p>
-
-                    {notification.created_at && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {notification.created_at
-                          .toDate()
-                          .toLocaleString()}
-                      </p>
-                    )}
-
-                    <Link
-                      to={`/items/${notification.organization_id}/${notification.matched_post_id}`}
-                      onClick={() => {
-                        void openNotification(
-                          notification,
-                        )
-                      }}
-                      className="button-secondary mt-4"
-                    >
-                      View possible match
-                      <Icon
-                        name="arrow"
-                        className="size-4"
-                      />
-                    </Link>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              )
+            })}
           </div>
         )}
     </AppShell>

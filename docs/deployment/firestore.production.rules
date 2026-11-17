@@ -1,0 +1,381 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Existing rules: users can access their own user document.
+    match /users/{userId} {
+      // BIG NOTICE: users can read any other users data now, please change later on. this is only just for a quick workaround in regards to messaging
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+                    && request.auth.uid == userId;
+                    
+      allow update, delete: if request.auth != null
+                    && request.auth.uid == userId;
+    }
+
+    // Marketplace eligibility notifications are private to the recipient.
+    match /users/{userId}/notifications/{notificationId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+    }
+
+    match /public_profiles/{userId} {
+  allow read: if request.auth != null;
+}
+
+     match /user_messages/{conversationId} {  
+      // Existing non-marketplace chat access is preserved. Marketplace chat
+      // metadata is visible only to its participants and created by the server.
+      allow read: if request.auth != null
+        && (resource.data.get('marketplace_listing_id', '') == ''
+          || request.auth.uid == resource.data.messenger_id
+          || request.auth.uid == resource.data.poster_id);
+      allow create: if request.auth != null
+        && !('marketplace_listing_id' in request.resource.data);
+
+      allow delete: if request.auth != null
+                      && (request.auth.uid == resource.data.messenger_id || request.auth.uid == resource.data.poster_id);
+
+      allow update: if request.auth != null
+                && !('marketplace_listing_id' in resource.data)
+                && !('marketplace_listing_id' in request.resource.data)
+                && (request.auth.uid == resource.data.messenger_id|| request.auth.uid == resource.data.poster_id)
+                && request.resource.data.messenger_id == resource.data.messenger_id
+                && request.resource.data.poster_id == resource.data.poster_id;
+    }
+
+    match /user_messages/{conversationId}/messages/{messageId} {
+
+      function isParticipant() {
+         let conversation = get(/databases/$(database)/documents/user_messages/$(conversationId));
+         return request.auth != null && (request.auth.uid == conversation.data.messenger_id || request.auth.uid == conversation.data.poster_id);
+    }
+ 
+         allow read: if isParticipant();
+
+         allow create: if isParticipant()
+          && request.resource.data.sender_id == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 5000;
+
+         allow update, delete: if false;
+     }
+
+
+    function member(orgId) {
+      return request.auth != null
+        && exists(
+          /databases/$(database)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid)
+        );
+    }
+
+    function postMember(orgId) {
+      let path = /databases/$(database)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid);
+      return request.auth != null && exists(path)
+        && get(path).data.active == true
+        && get(path).data.get('banned', false) != true;
+    }
+
+    function isOrgAdmin(orgId) {
+       return request.auth != null
+        && exists(/databases/$(database)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid)).data.role == "Administrator";
+    }
+
+    function text(value, maxLength) {
+      return value is string
+        && value.size() > 0
+        && value.size() <= maxLength
+        && value.matches('[\\s\\S]*[^\\s][\\s\\S]*');
+    }
+
+    function validItem(d) {
+      return d.keys().hasAll([
+          'type',
+          'title',
+          'description',
+          'category',
+          'location',
+          'occurredAt',
+          'createdBy',
+          'createdAt',
+          'updatedAt',
+          'status',
+          'acceptedClaimId'
+        ])
+        && d.keys().hasOnly([
+          'type',
+          'title',
+          'description',
+          'category',
+          'location',
+          'occurredAt',
+          'createdBy',
+          'createdAt',
+          'updatedAt',
+          'status',
+          'acceptedClaimId'
+        ])
+        && d.type in ['lost', 'found']
+        && text(d.title, 120)
+        && text(d.description, 2000)
+        && text(d.location, 200)
+        && d.category in [
+          'electronics',
+          'clothing',
+          'keys',
+          'bags',
+          'identification',
+          'other'
+        ]
+        && d.occurredAt is timestamp
+        && d.occurredAt <= request.time
+        && d.createdBy is string
+        && d.createdAt is timestamp
+        && d.updatedAt == request.time
+        && d.status in [
+          'open',
+          'resolved',
+          'archived'
+        ]
+        && (
+          d.acceptedClaimId == null
+          || d.acceptedClaimId is string
+        );
+    }
+
+    match /organizations/{orgId} {
+
+      allow get: if member(orgId);
+
+      allow list: if request.auth != null && resource.data.allow_external_email == true;
+      
+      allow update: if isOrgAdmin(orgId)
+
+      match /organization_members/{uid} {
+        allow get: if request.auth != null
+          && request.auth.uid == uid;
+
+        allow list: if isOrgAdmin(orgId);
+
+        allow update: if 
+          isOrgAdmin(orgId)
+          && uid != request.auth.uid
+          && resource.data.role != "Administrator"
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role"])
+          && request.resource.data.role in ["Administrator", "User"];
+          //currently only two roles, add more later
+
+        allow delete: if isOrgAdmin(orgId)
+          && uid != request.auth.uid
+          && resource.data.role != "Administrator";
+      }
+ 
+      match /location/{locationId}{
+          allow read: if request.auth != null;
+
+          allow create: if isOrgAdmin(orgId)
+            && request.resource.data.keys().hasOnly(["locationName"])
+            && request.resource.data.keys().hasAll(["locationName"])
+            && request.resource.data.locationName is string
+            && request.resource.data.locationName.size() > 0;
+
+         allow update: if isOrgAdmin(orgId)
+            && request.resource.data.keys().hasOnly(["locationName"])
+            && request.resource.data.keys().hasAll(["locationName"])
+            && request.resource.data.locationName is string
+            && request.resource.data.locationName.size() > 0;
+
+         allow delete: if isOrgAdmin(orgId);
+      }
+       
+      match /marketplace/{listingId} {
+        allow read: if postMember(orgId);
+        // Callable functions own all listing writes.
+      }
+
+      match /posts/{postId} {
+        allow read: if postMember(orgId);
+        allow create: if postMember(orgId)
+          && request.resource.data.keys().hasAll(['author_id', 'creation_date', 'resolved',
+            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at','first_name',
+    'last_name','profile_picture'])
+          && request.resource.data.keys().hasOnly(['author_id', 'creation_date', 'resolved',
+            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at','first_name',
+    'last_name','profile_picture'])
+          && request.resource.data.author_id == request.auth.uid
+          && request.resource.data.creation_date == request.time
+          && request.resource.data.resolved == false
+          && text(request.resource.data.post_title, 120)
+          && text(request.resource.data.post_body, 2000)
+          && text(request.resource.data.item_location, 200)
+          && request.resource.data.item_type in ['lost', 'found']
+          && request.resource.data.item_category in ['electronics', 'clothing', 'keys', 'bags', 'identification', 'other']
+          && request.resource.data.item_images is list && request.resource.data.item_images.size() == 0
+          && request.resource.data.occurred_at is timestamp && request.resource.data.occurred_at <= request.time;
+      }
+
+      match /items/{itemId} {
+
+        function claimAccepted(claimId) {
+          let claim = getAfter(
+            /databases/$(database)/documents/organizations/$(orgId)/items/$(itemId)/claims/$(claimId)
+          ).data;
+
+          return claim.status == 'accepted'
+            && claim.updatedAt == request.time;
+        }
+
+        allow read: if member(orgId);
+
+        allow create: if member(orgId)
+          && validItem(request.resource.data)
+          && request.resource.data.createdBy
+            == request.auth.uid
+          && request.resource.data.createdAt
+            == request.time
+          && request.resource.data.status == 'open'
+          && request.resource.data.acceptedClaimId
+            == null;
+
+        allow update: if member(orgId)
+          && resource.data.createdBy == request.auth.uid
+          && validItem(request.resource.data)
+          && resource.data.status == 'open'
+          && request.resource.data
+            .diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'title',
+              'description',
+              'category',
+              'location',
+              'occurredAt',
+              'updatedAt',
+              'status',
+              'acceptedClaimId'
+            ])
+          && (
+            (
+              request.resource.data.acceptedClaimId == null
+              && request.resource.data.status
+                in ['open', 'archived']
+            )
+            || (
+              request.resource.data.status == 'resolved'
+              && request.resource.data.acceptedClaimId
+                is string
+              && claimAccepted(
+                request.resource.data.acceptedClaimId
+              )
+            )
+          );
+
+        match /claims/{claimantId} {
+
+          function item() {
+            return get(
+              /databases/$(database)/documents/organizations/$(orgId)/items/$(itemId)
+            ).data;
+          }
+
+          function itemAfter() {
+            return getAfter(
+              /databases/$(database)/documents/organizations/$(orgId)/items/$(itemId)
+            ).data;
+          }
+
+          // Claim evidence is visible only to its
+          // author and the report author.
+          allow read: if member(orgId)
+            && (
+              request.auth.uid == claimantId
+              || request.auth.uid == item().createdBy
+            );
+
+          allow create: if member(orgId)
+            && request.auth.uid == claimantId
+            && request.auth.uid != item().createdBy
+            && item().status == 'open'
+            && request.resource.data.keys().hasAll([
+              'message',
+              'status',
+              'createdAt',
+              'updatedAt'
+            ])
+            && request.resource.data.keys().hasOnly([
+              'message',
+              'status',
+              'createdAt',
+              'updatedAt'
+            ])
+            && text(
+              request.resource.data.message,
+              2000
+            )
+            && request.resource.data.status
+              == 'pending'
+            && request.resource.data.createdAt
+              == request.time
+            && request.resource.data.updatedAt
+              == request.time;
+
+          allow update: if member(orgId)
+            && item().status == 'open'
+            && resource.data.status == 'pending'
+            && request.resource.data
+              .diff(resource.data)
+              .affectedKeys()
+              .hasOnly([
+                'status',
+                'updatedAt'
+              ])
+            && request.resource.data.updatedAt
+              == request.time
+            && (
+              (
+                request.auth.uid == claimantId
+                && request.resource.data.status
+                  == 'withdrawn'
+              )
+              || (
+                request.auth.uid == item().createdBy
+                && (
+                  request.resource.data.status
+                    == 'rejected'
+                  || (
+                    request.resource.data.status
+                      == 'accepted'
+                    && itemAfter().status
+                      == 'resolved'
+                    && itemAfter().acceptedClaimId
+                      == claimantId
+                    && itemAfter().updatedAt
+                      == request.time
+                  )
+                )
+              )
+            );
+        }
+      }
+    }
+
+ 
+    match /{path=**}/organization_members/{uid} {
+
+      allow get: if request.auth != null
+        && request.auth.uid == uid;
+
+      allow list: if request.auth != null
+        && resource.data.user_id
+          == request.auth.uid;
+    }
+
+    // All other paths and deletes are denied by default.
+  }
+}
