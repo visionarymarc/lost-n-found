@@ -1,5 +1,5 @@
 import { useEffect, useRef, useId, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import {Link, useNavigate, useParams, useLocation} from 'react-router-dom'
 import Card from '../../components/Card'
 import './orgstyle.css'
 import { useProfile } from '../../context/profile'
@@ -20,8 +20,12 @@ export function OrgLayout({
   action?: ReactNode
 }) {
   const { profile } = useProfile()
+  const navigate = useNavigate()
+  const {organizationId} = useParams<{organizationId: string}>();
+  const location = useLocation();
+  const isModerationPage = location.pathname.includes('/moderate');
 
-  return (
+    return (
     <div className="app-shell">
       <a className="app-skip" href="#app-main">
         Skip to content
@@ -46,6 +50,21 @@ export function OrgLayout({
               <small>{role}</small>
             </div>
           </div>
+            <div className="app-person">
+                <button
+                    type="button"
+                    className="app-button"
+                    onClick={() => {
+                        if (isModerationPage) {
+                            navigate(`/organizations/${organizationId}/manage`);
+                        } else {
+                            navigate(`/organizations/${organizationId}/moderate`);
+                        }
+                    }}
+                >
+                    {isModerationPage ? 'Management Page' : 'Moderator Page'}
+                </button>
+            </div>
         </aside>
 
         <main id="app-main" className="app-main" tabIndex={-1}>

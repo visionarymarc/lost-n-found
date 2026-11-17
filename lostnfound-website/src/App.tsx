@@ -31,7 +31,7 @@ const Help = lazy(() => import('./pages/Help/Help'))
 const Notifications = lazy(() => import('./pages/Notifications/Notifications'))
 const Search = lazy(() => import('./pages/Search/Search'))
 const OrganizationAdminRoute = lazy(() => import('./services/OrganizationAdminRoute.tsx'))
-
+const ModerationLanding = lazy(() => import ('./pages/ModerationLanding/ModerationLanding'))
 const Marketplace = lazy(() => import('./pages/Marketplace/Marketplace'))
 const MarketplaceDetail = lazy(() => import('./pages/Marketplace/MarketplaceDetail'))
 const TransferFoundPost = lazy(() => import('./pages/Marketplace/TransferFoundPost'))
@@ -141,6 +141,9 @@ export default function App() {
                 path="/organizations/:organizationId/manage"
                 element={<Protected> <OrganizationAdminRoute /> </Protected>}
             />
+          <Route path="organizations/:organizationId/moderate"
+                 element={<Protected> <ModerationLanding/> </Protected>}
+          />
           <Route path="/help" element={<Help />} />
           <Route
             path="*"

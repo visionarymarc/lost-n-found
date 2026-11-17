@@ -1,10 +1,15 @@
 import {
-  collection,
-  doc,
-  runTransaction,
-  serverTimestamp,
-  type Firestore,
-  type Timestamp,
+    collection,
+    doc,
+    runTransaction,
+    serverTimestamp,
+    getDocs,
+    query,
+    where,
+    writeBatch,
+    type Firestore,
+    type Timestamp,
+    deleteDoc,
 } from 'firebase/firestore'
 import type { Post } from './posts'
 
@@ -109,4 +114,43 @@ export function createMessageService(db: Firestore, userId: string) {
       })
     },
   }
+}
+
+export async function deletePostConversations(db: Firestore, organizationId: string, postId: string){
+    // Find conversations associated with this post and organization.
+    const conversationsQuery = query(
+        collection(db, 'user_messages'),
+        where('post_id', '==', postId),
+        where('organization_id', '==', organizationId)
+    );
+
+    const conversationsSnapshot = await getDocs(conversationsQuery);
+
+    for (const conversation of conversationsSnapshot.docs) {
+        // Retrieve all messages in this conversation.
+        const messagesRef = collection(
+            db,
+            'user_messages',
+            conversation.id,
+            'messages'
+        );
+
+        const messagesSnapshot = await getDocs(messagesRef);
+
+        // Delete messages in batches of 450.
+        for (let i = 0; i < messagesSnapshot.docs.length; i += 450) {
+            const batch = writeBatch(db);
+
+            const messageChunk = messagesSnapshot.docs.slice(i, i + 450);
+
+            messageChunk.forEach(message => {
+                batch.delete(message.ref);
+            });
+
+            await batch.commit();
+        }
+
+        // Delete the conversation after its messages are deleted.
+        await deleteDoc(conversation.ref);
+    }
 }
