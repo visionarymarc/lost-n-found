@@ -8,6 +8,7 @@ import { createMessageService } from '../services/messages'
 import Icon, { type IconName } from './Icon'
 import MemberIdentity from './MemberIdentity'
 import Modal from './Modal'
+import SavePostButton from './SavePostButton'
 import { motion } from 'motion/react'
 import {addDoc, collection, doc, getDoc, serverTimestamp} from "firebase/firestore";
 
@@ -231,6 +232,7 @@ export default function PostCard({
             </button>
           )}
         </div>
+        <SavePostButton organizationId={post.organizationId} postId={post.id} />
           {!mine && (
               <div className="mt-3 flex justify-end">
                   <button

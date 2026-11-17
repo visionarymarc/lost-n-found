@@ -14,6 +14,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const navigation = [
     { to: '/loggedin', icon: 'compass', label: 'Discover', short: 'Discover' },
     { to: '/marketplace', icon: 'bag', label: 'Marketplace', short: 'Market' },
+    { to: '/saved-posts', icon: 'bookmark', label: 'Saved posts', short: 'Saved' },
     { to: '/messages', icon: 'chat', label: 'Chats', short: 'Chats' },
     { to: '/info', icon: 'building', label: 'My communities', short: 'Communities' },
     { to: '/help', icon: 'help', label: 'Help & tips', short: 'Help' },
@@ -60,7 +61,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {children}
         </motion.main>
       </div>
-      <nav className="mobile-dock" aria-label="Mobile navigation">
+      <nav className="mobile-dock" aria-label="Mobile navigation" style={{ gridTemplateColumns: `repeat(${navigation.length}, minmax(0, 1fr))` }}>
         {navigation.map((item) => <NavLink key={item.to} to={item.to}>
           {({ isActive }) => <>
             {isActive && <motion.span className="navigation-highlight" layoutId="mobile-highlight" transition={{ type: 'spring', stiffness: 380, damping: 34 }} />}
