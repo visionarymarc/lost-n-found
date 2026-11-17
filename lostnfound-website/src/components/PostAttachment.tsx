@@ -8,7 +8,7 @@ export default function PostAttachment({ post }: { post: Post }) {
   if (!url) return null
   if (failedUrl === url) return <p role="status" className="grid h-full place-items-center p-4 text-sm text-muted-foreground">The attachment could not be loaded.</p>
   if (media?.kind === 'video') {
-    return <video src={url} controls preload="metadata" playsInline aria-label={`Video of ${post.post_title}`} className="h-full w-full bg-black object-contain" onError={() => setFailedUrl(url)} />
+    return <video src={url} controls preload="metadata" playsInline aria-label={`Video of ${post.post_title}`} className="absolute inset-0 block h-full w-full bg-black object-cover object-center" onError={() => setFailedUrl(url)} />
   }
-  return <img src={url} alt={post.post_title} loading="lazy" className="h-full w-full object-contain" onError={() => setFailedUrl(url)} />
+  return <img src={url} alt={post.post_title} loading="lazy" className="absolute inset-0 block h-full w-full object-cover object-center" onError={() => setFailedUrl(url)} />
 }

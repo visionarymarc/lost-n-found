@@ -121,7 +121,7 @@ export default function PostCard({
       whileHover={reduced ? undefined : { y: -4 }}
       transition={{ duration: reduced ? 0 : 0.25 }}>
       <div
-        className={hasMedia ? 'relative aspect-4/3 max-h-96 overflow-hidden bg-secondary' : `post-visual ${post.item_type === 'lost' ? 'post-visual-lost' : 'post-visual-found'}`}
+        className={hasMedia ? 'relative w-full aspect-4/3 max-h-96 overflow-hidden bg-secondary' : `post-visual ${post.item_type === 'lost' ? 'post-visual-lost' : 'post-visual-found'}`}
       >
         <span
           className={`status-badge pointer-events-none z-10 ${post.resolved ? 'badge-resolved' : post.item_type === 'lost' ? 'badge-lost' : 'badge-found'}`}
