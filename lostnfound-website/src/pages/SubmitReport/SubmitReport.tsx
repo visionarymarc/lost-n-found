@@ -76,9 +76,12 @@ export default function SubmitReport() {
 
   useEffect(() => {
     if (!form.organizationId) {
+      setLocations([])
+      setSelectedLocationId('')
       return
     }
     let active = true
+    setLocationsLoading(true)
     listLocations(db, form.organizationId)
       .then((result) => {
         if (active) {
