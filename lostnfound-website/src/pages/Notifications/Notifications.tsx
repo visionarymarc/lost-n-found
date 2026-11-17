@@ -60,8 +60,9 @@ function notificationLink(notification: AppNotification) {
     case 'marketplace_eligible':
       return `/marketplace/new/${notification.organization_id}/${notification.post_id}`
     case 'moderation_report':
-      return notification.reported_post_id
-        ? `/items/${notification.organization_id}/${notification.reported_post_id}`
+      // opens the exact report on the Moderator Landing Page
+      return notification.report_id
+        ? `/organizations/${notification.organization_id}/moderate?reportId=${encodeURIComponent(notification.report_id)}`
         : null
     case 'moderation_high_value':
       return `/items/${notification.organization_id}/${notification.post_id}`
@@ -75,8 +76,8 @@ function notificationAction(notification: AppNotification) {
     case 'marketplace_eligible':
       return 'Review marketplace options'
     case 'moderation_report':
-      return notification.reported_post_id
-        ? 'View reported post'
+      return notification.report_id
+        ? 'Review report'
         : 'Mark as read'
     case 'moderation_high_value':
       return 'Review item'
