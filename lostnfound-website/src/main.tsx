@@ -10,6 +10,7 @@ import { AuthProvider } from './context/AuthContext.tsx'
 import ProfileProvider from './context/ProfileProvider.tsx'
 import AppErrorBoundary from './components/AppErrorBoundary.tsx'
 import ThemeProvider from './context/ThemeProvider.tsx'
+import SavedPostsProvider from './context/SavedPostsProvider.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -18,7 +19,9 @@ createRoot(document.getElementById('root')!).render(
         <ThemeProvider>
           <AuthProvider>
             <ProfileProvider>
-              <App />
+              <SavedPostsProvider>
+                <App />
+              </SavedPostsProvider>
             </ProfileProvider>
           </AuthProvider>
         </ThemeProvider>
