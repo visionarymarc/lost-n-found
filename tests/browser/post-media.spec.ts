@@ -5,6 +5,7 @@ test('post image selection validates, previews, replaces and removes locally', a
   page.on('request', (request) => {
     if (request.url().includes(':9199') || request.url().includes('firebasestorage.googleapis.com')) storageRequests++
   })
+  await page.route(/\/(listPostOrganizations|listPosts|getPost|getPostCounts|setPostResolved)$/, (route) => route.abort())
   await page.goto('/report/new')
   await page.getByLabel('Email address', { exact: true }).fill('alice@example.test')
   await page.getByLabel('Password', { exact: true }).fill('LocalDemo123!')
@@ -33,6 +34,7 @@ test('post image selection validates, previews, replaces and removes locally', a
 
 
 test('upload, save, refresh and recover a lost submission response without duplicates', async ({ page }) => {
+  await page.route(/\/(listPostOrganizations|listPosts|getPost|getPostCounts|setPostResolved)$/, (route) => route.abort())
   await page.goto('/report/new')
   await page.getByLabel('Email address', { exact: true }).fill('alice@example.test')
   await page.getByLabel('Password', { exact: true }).fill('LocalDemo123!')

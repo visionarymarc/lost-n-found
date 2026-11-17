@@ -2243,7 +2243,7 @@ test(
     )
   }
 )
-test('post writes require Cloud Functions and reads require active membership', async () => {
+test('post creation requires Cloud Functions; authors can resolve through Firestore', async () => {
   await env.withSecurityRulesDisabled(async context => {
     const database = context.firestore() as unknown as Firestore
     await setDoc(doc(database, 'organizations/campus/organization_members/alice'), { user_id: 'alice', active: true })
@@ -2256,7 +2256,7 @@ test('post writes require Cloud Functions and reads require active membership', 
     await assertFails(setDoc(doc(db(uid), 'organizations/campus/posts/new'), {
       author_id: uid, post_title: 'Bag', resolved: false, item_images: [],
     }))
-    await assertFails(updateDoc(doc(db(uid), 'organizations/campus/posts/found'), { resolved: true }))
+    await (uid === 'alice' ? assertSucceeds : assertFails)(updateDoc(doc(db(uid), 'organizations/campus/posts/found'), { resolved: true }))
     await assertFails(deleteDoc(doc(db(uid), 'organizations/campus/posts/found')))
   }
   await assertFails(getDoc(doc(db('outsider'), 'organizations/campus/posts/found')))
@@ -2510,4 +2510,28 @@ test('organization-managed locations rules enforce read permissions and require 
     item_location: 'Different Name',
     location_id: 'library',
   }))
+})
+
+
+test('post service loads organizations, reads, counts and resolves without Functions', async () => {
+  const { createPostService } = await import('../lostnfound-website/src/services/posts.ts')
+  await env.withSecurityRulesDisabled(async context => {
+    const database = context.firestore()
+    await setDoc(doc(database, 'organizations/direct-posts'), { organization_name: 'Direct Community' })
+    await setDoc(doc(database, 'organizations/direct-posts/organization_members/alice'), { user_id: 'alice', active: true, role: 'User' })
+    await setDoc(doc(database, 'organizations/direct-posts/posts/bag'), {
+      author_id: 'alice', creation_date: Timestamp.now(), resolved: false,
+      post_title: 'Bag', item_media: [{ kind: 'image', url: 'https://example.test/bag.png' }],
+    })
+  })
+  const posts = createPostService(db('alice'), 'alice')
+  assert.ok((await posts.listOrganizations()).some(org => org.id === 'direct-posts'))
+  const page = await posts.listPosts({ id: 'direct-posts', name: 'Direct Community' })
+  assert.equal(page.posts[0].item_media?.[0].kind, 'image')
+  assert.equal((await posts.getPost('direct-posts', 'bag'))?.organizationName, 'Direct Community')
+  assert.deepEqual(await posts.getMyCounts('direct-posts'), { total: 1, resolved: 0 })
+  await posts.setResolved('direct-posts', 'bag', true)
+  assert.deepEqual(await posts.getMyCounts('direct-posts'), { total: 1, resolved: 1 })
+  await assertFails(updateDoc(doc(db('alice'), 'organizations/direct-posts/posts/bag'), { post_title: 'Tampered' }))
+  await assertFails(createPostService(db('outsider'), 'outsider').setResolved('direct-posts', 'bag', true))
 })

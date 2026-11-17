@@ -24,10 +24,11 @@ An interrupted upload can be recovered from its stable media ID. The backend's
 daily cleanup removes old unreferenced uploads using transaction locks to avoid
 racing a saved post.
 
-All operations in services/posts.ts now go through Cloud Functions: organization
-lookup, create, list, get, counts and resolved status. Date responses are converted
-back to Timestamp for existing components. Pagination uses a serializable post ID.
-Other services such as profiles and messages retain their existing database access.
+Organization lookup, post reads, counts, pagination, and resolution use main's
+existing direct Firestore approach and security rules. Only post creation calls
+`createPost`; media cleanup runs on its backend schedule. The frontend does not
+require listPostOrganizations, listPosts, getPost, getPostCounts, or setPostResolved
+to be deployed. Existing unrelated features retain their own backend dependencies.
 
 ## Jose's branches
 
@@ -48,7 +49,7 @@ be lostnfound-website.firebasestorage.app. The demo uses
  demo-lost-n-found.appspot.com with local emulators.
 
 Deploy backend callables first, then coordinate the frontend and Firestore rule
-changes: the new rules deny direct post writes. Storage rules allow active members
+changes: the rules deny direct post creation/deletion and permit author-only resolved-status updates. Storage rules allow active members
 to create appropriately sized uploads in their own paths before a post exists;
 updates/deletes/listing are denied. Rules need cross-service Firestore permissions.
 Review and reconcile production rules rather than replacing unrelated team changes.

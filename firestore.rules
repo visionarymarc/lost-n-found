@@ -232,8 +232,12 @@ service cloud.firestore {
 
       match /posts/{postId} {
         allow read: if postMember(orgId);
-        // Validated Cloud Functions own all post mutations.
-        allow create, update, delete: if false;
+        // Creation (including media validation) stays in createPost.
+        allow create, delete: if false;
+        allow update: if postMember(orgId) && resource.data.author_id == request.auth.uid
+          && !('marketplace_listing_id' in resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved'])
+          && request.resource.data.resolved is bool;
       }
 
       match /items/{itemId} {
