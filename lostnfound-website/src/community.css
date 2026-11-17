@@ -215,6 +215,24 @@
     position: sticky;
     top: 115px;
   }
+  .organization-option{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      text-align: left;
+      transition: background 0.2s, border-color 0.2s;
+  }
+  .organization-option:hover{
+      background: var(--surface-hover);
+  }
+  .organization-management-link{
+      justify-content: flex-start;
+      text-align: left;
+  }
   .sidebar-link {
     display: flex;
     align-items: center;
@@ -321,7 +339,6 @@
     border-radius: 18px;
     background: var(--card);
     color: var(--foreground);
-    box-shadow: 0 30px 100px #10234630;
   }
   .app-dialog::backdrop {
     background: #14254370;

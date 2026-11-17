@@ -60,6 +60,8 @@ test('search finds users, organizations, and items with working destinations and
   await expect(page.getByRole('heading', { name: 'Bob Demo' })).toBeVisible()
   await page.getByRole('link', { name: /Headphones looking for their person/ }).click()
   await expect(page).toHaveURL(/\/items\/campus\/demo-headphones$/)
+  // The URL changes before the lazy route replaces the previous page's header.
+  await expect(page.getByRole('heading', { name: 'A little closer to home.', exact: true })).toBeVisible()
   await search(page, 'demo campus')
   await page.getByRole('button', { name: /^Organizations \d/ }).click()
   await expect(page.getByRole('heading', { name: 'Items', exact: true })).toHaveCount(0)

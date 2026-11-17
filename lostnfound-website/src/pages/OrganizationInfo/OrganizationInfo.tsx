@@ -9,36 +9,61 @@ import {
 import AppShell from '../../components/AppShell'
 import FeedbackState from '../../components/FeedbackState'
 import Icon from '../../components/Icon'
+import Modal from '../../components/Modal'
+import { useOrganizationFeed } from '../../hooks/useOrganizationFeed'
+import OrganizationList from '../../components/OrganizationList'
 import { isLocationManager } from '../../services/locations'
 
 export default function Community() {
   const { user } = useAuth()
   const [params] = useSearchParams()
   const selectedId = params.get('organization')
+  const organizationFeed = useOrganizationFeed()
   const [organizations, setOrganizations] = useState<Organization[]>([])
+  const [cannotJoinOrg, setCannotJoinOrg] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
+  const [showOrgListModal, setOrgListModal] = useState(false)
+
+  async function loadMyOrganizations(isActive: () => boolean = () => true) {
+    if (!user) {
+      setOrganizations([])
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setError('')
+
+    try {
+      const service = createLostFoundService(db, user.uid)
+
+      const cannotJoin = await service.cannotJoinOrg()
+      const myOrganizations = await service.getMyOrganizations()
+
+      if (!isActive()) return
+
+      setCannotJoinOrg(cannotJoin)
+      setOrganizations(myOrganizations)
+    } catch {
+      if (isActive()) {
+        setError(
+          'Your communities could not be loaded. Check your connection and try again.',
+        )
+      }
+    } finally {
+      if (isActive()) {
+        setLoading(false)
+      }
+    }
+  }
+
   useEffect(() => {
-    if (!user) return
     let active = true
-    createLostFoundService(db, user.uid)
-      .getMyOrganizations()
-      .then((value) => {
-        if (active) {
-          setOrganizations(value)
-          setLoading(false)
-          setError('')
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setError(
-            'Your communities could not be loaded. Check your connection and try again.',
-          )
-          setLoading(false)
-        }
-      })
+
+    loadMyOrganizations(() => active)
+
     return () => {
       active = false
     }
@@ -48,13 +73,21 @@ export default function Community() {
       <div className="page-heading">
         <div>
           <p className="eyebrow mb-2">FAMILIAR PLACES. HELPFUL PEOPLE.</p>
-          <h1>My community</h1>
+          <h1>My communities</h1>
           <p>A shared space for the places you belong.</p>
         </div>
-        <Link to="/help" className="button-secondary">
-          How membership works
-          <Icon name="help" className="size-4" />
-        </Link>
+        <div className="flex gap-4">
+          {organizations.length !== 0 ?
+            <button className="button-primary" disabled={cannotJoinOrg || loading} onClick={() => setOrgListModal(prev => !prev)}>
+              Join an Organization
+              <Icon name="plus" className="size-4" />
+            </button> : null
+          }
+          <Link to="/help" className="button-secondary">
+            How membership works
+            <Icon name="help" className="size-4" />
+          </Link>
+        </div>
       </div>
       {loading ? (
         <p
@@ -79,15 +112,13 @@ export default function Community() {
       ) : organizations.length === 0 ? (
         <FeedbackState
           title="Let's get you connected"
-          description="Ask your campus or workplace administrator to add your account to their organization. Once your membership is active, its posts and contact information will appear here."
+          description="Press Join an Organization to see a list of public organization communities to join. Once you join an organization, its contact information will appear here and you will be able to see its posts."
           icon="building"
         >
-          <Link to="/help" className="button-primary">
-            Read the membership guide
-          </Link>
-          <Link to="/org-signup" className="button-secondary">
-            Register an organization
-          </Link>
+          <button className="button-primary" disabled={cannotJoinOrg || loading} onClick={() => setOrgListModal(prev => !prev)}>
+            Join an Organization
+            <Icon name="plus" className="size-4" />
+          </button>
         </FeedbackState>
       ) : selectedId && !organizations.some((org) => org.id === selectedId) ? (
         <FeedbackState title="This organization isn't available" description="You can view organizations where you have an active membership." icon="building">
@@ -101,7 +132,7 @@ export default function Community() {
                 <span className="rounded-2xl bg-white/15 p-4">
                   <Icon name="building" className="size-8" />
                 </span>
-                <span className="member-chip !bg-white/15 !text-white">
+                <span className="member-chip bg-white/15! text-white!">
                   Active member
                 </span>
               </div>
@@ -109,9 +140,6 @@ export default function Community() {
                 <h2 className="text-3xl text-primary">
                   {org.organization_name}
                 </h2>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Your local lost-and-found connection.
-                </p>
                 <dl className="mt-6 space-y-5">
                   {org.role && (
                     <div>
@@ -149,14 +177,16 @@ export default function Community() {
                           className="text-sm font-medium text-primary hover:underline"
                           href={`tel:${org.org_phone_number.replace(/[^+0-9]/g, '')}`}
                         >
-                          {org.org_phone_number}
+                          {String(org.org_phone_number).replace(/^(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3')}
                         </a>
                       </dd>
                     </div>
                   )}
                 </dl>
                 <div className="mt-7 flex flex-wrap gap-3">
-                  <Link to="/loggedin" className="button-primary">
+                  <Link to="/loggedin" 
+                  state={{ selectedOrgId: org.id }}
+                  className="button-primary">
                     Browse community posts
                     <Icon name="arrow" className="size-4" />
                   </Link>
@@ -165,7 +195,7 @@ export default function Community() {
                   </Link>
                   {isLocationManager(org.role) && (
                     <Link
-                      to={`/organization-management/${org.id}`}
+                      to={`/organizations/${org.id}/manage`}
                       className="button-secondary"
                     >
                       <Icon name="shield" className="size-4" />
@@ -178,11 +208,28 @@ export default function Community() {
           ))}
         </div>
       )}
-      <p className="mt-7 flex items-start gap-2 text-xs leading-6 text-muted-foreground">
-        <Icon name="shield" className="mt-1 size-4" />
-        Memberships are managed by your organization. Contact its administrator
-        if your access needs to be updated.
-      </p>
+      {cannotJoinOrg ?
+        <p className="mt-7 flex items-start gap-2 text-xs leading-6 text-muted-foreground">
+          <Icon name="shield" className="mt-1 size-4" />
+          Memberships are managed by your organization. Contact your administrator
+          if your access needs to be updated.
+        </p> : null
+      }
+      {showOrgListModal ?
+        <Modal
+          title="Select an organization"
+          onClose={() => {
+            if (showOrgListModal) setOrgListModal(false)
+          }}
+        ><OrganizationList
+            feed={organizationFeed}
+            onJoinSuccess={() => {
+              setOrgListModal(false)
+              setVersion((value) => value + 1)
+            }}
+          />
+        </Modal> : null
+      }
     </AppShell>
   )
 }

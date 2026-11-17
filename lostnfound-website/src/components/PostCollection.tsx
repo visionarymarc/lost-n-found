@@ -14,15 +14,18 @@ export default function PostCollection({
   feed,
   mine = false,
   onMineChange,
+  selectedOrganizationId,
+  onOrganizationChange,
 }: {
   feed: ReturnType<typeof usePostFeed>
   mine?: boolean
   onMineChange?: (mine: boolean) => void
+  selectedOrganizationId: string | null
+  onOrganizationChange: (organizationId: string | null) => void
 }) {
   const [search, setSearch] = useState('')
   const [type, setType] = useState('all')
   const [category, setCategory] = useState('all')
-  const [org, setOrg] = useState('all')
   const [status, setStatus] = useState('all')
   const [locations, setLocations] = useState<OrgLocationWithOrg[]>([])
   const [locationFilter, setLocationFilter] = useState('all')
@@ -46,9 +49,9 @@ export default function PostCollection({
     }
   }, [feed.organizations])
 
-  const availableLocations = org === 'all'
-    ? locations
-    : locations.filter((loc) => loc.organizationId === org)
+  const availableLocations = selectedOrganizationId
+    ? locations.filter((loc) => loc.organizationId === selectedOrganizationId)
+    : locations
 
   // Identify buildings with a standalone location document
   const standaloneBuildings = new Set(
@@ -82,7 +85,7 @@ export default function PostCollection({
     .filter((post) => {
       if (type !== 'all' && post.item_type !== type) return false
       if (category !== 'all' && post.item_category !== category) return false
-      if (org !== 'all' && post.organizationId !== org) return false
+      if (selectedOrganizationId && post.organizationId !== selectedOrganizationId) return false
       if (status !== 'all' && post.resolved !== (status === 'resolved')) return false
 
       if (locationFilter !== 'all') {
@@ -148,22 +151,27 @@ export default function PostCollection({
       (a, b) =>
         (b.creation_date?.toMillis() ?? 0) - (a.creation_date?.toMillis() ?? 0),
     )
+
   const filtered = Boolean(
     search ||
     type !== 'all' ||
     category !== 'all' ||
-    org !== 'all' ||
     status !== 'all' ||
-    locationFilter !== 'all',
+    mine ||
+    locationFilter !== 'all' ||
+    selectedOrganizationId,
   )
+
   function clear() {
     setSearch('')
     setType('all')
     setCategory('all')
-    setOrg('all')
     setStatus('all')
     setLocationFilter('all')
+    onMineChange?.(false)
+    onOrganizationChange?.(null)
   }
+
   return (
     <section aria-label={mine ? 'Your posts' : 'Community posts'}>
       <div className="feed-controls">
@@ -202,15 +210,41 @@ export default function PostCollection({
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            {onMineChange && <select
-              aria-label="Filter by author"
-              className="filter-select"
-              value={mine ? 'mine' : 'all'}
-              onChange={(event) => onMineChange(event.target.value === 'mine')}
-            >
-              <option value="all">All members</option>
-              <option value="mine">My posts</option>
-            </select>}
+            {feed.organizations.length > 1 && (
+              <select
+                aria-label="Filter by community"
+                className="filter-select max-w-52"
+                value={selectedOrganizationId ?? 'all'}
+                onChange={(event) =>
+                  onOrganizationChange(
+                    event.target.value === 'all'
+                      ? null
+                      : event.target.value,
+                  )
+                }
+              >
+                <option value="all">All communities</option>
+                {feed.organizations.map((organization) => (
+                  <option
+                    key={organization.id}
+                    value={organization.id}
+                  >
+                    {organization.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {onMineChange && (
+              <select
+                aria-label="Filter by author"
+                className="filter-select"
+                value={mine ? 'mine' : 'all'}
+                onChange={(event) => onMineChange(event.target.value === 'mine')}
+              >
+                <option value="all">All members</option>
+                <option value="mine">My posts</option>
+              </select>
+            )}
             <select
               aria-label="Filter by category"
               className="filter-select"
@@ -256,21 +290,6 @@ export default function PostCollection({
                 ))}
               </select>
             )}
-            {feed.organizations.length > 1 && (
-              <select
-                aria-label="Filter by community"
-                className="filter-select max-w-52"
-                value={org}
-                onChange={(event) => setOrg(event.target.value)}
-              >
-                <option value="all">All communities</option>
-                {feed.organizations.map((value) => (
-                  <option key={value.id} value={value.id}>
-                    {value.name}
-                  </option>
-                ))}
-              </select>
-            )}
           </div>
         </div>
       </div>
@@ -286,14 +305,16 @@ export default function PostCollection({
               Clear filters
             </button>
           )}
-          {!(feed.error && feed.posts.length === 0) && <button
-            onClick={feed.retry}
-            disabled={feed.loading || feed.loadingMore}
-            className="flex items-center gap-1.5 font-semibold text-primary"
-          >
-            <Icon name="refresh" className="size-3.5" />
-            Refresh
-          </button>}
+          {!(feed.error && feed.posts.length === 0) && (
+            <button
+              onClick={feed.retry}
+              disabled={feed.loading || feed.loadingMore}
+              className="flex items-center gap-1.5 font-semibold text-primary"
+            >
+              <Icon name="refresh" className="size-3.5" />
+              Refresh
+            </button>
+          )}
         </div>
       </div>
       {feed.loading ? (
@@ -302,7 +323,7 @@ export default function PostCollection({
           role="status"
           aria-label="Loading posts"
         >
-          {[1, 2].map((value) => (
+          {[1, 2, 3].map((value) => (
             <div key={value} className="skeleton-card">
               <div />
               <span />

@@ -29,7 +29,13 @@ export interface Post {
   organizationId: string
   organizationName: string
   author_id: string
+  first_name: string
+  last_name: string
+  profile_picture: string
   creation_date: Timestamp | null
+  marketplace_expires_at?: Timestamp
+  marketplace_state?: string
+  marketplace_listing_id?: string
   resolved: boolean
   post_title: string
   post_body: string
@@ -79,13 +85,16 @@ export function createPostService(db: Firestore, userId: string) {
       const snapshot = await getDoc(
         doc(organizationRef(orgId), 'posts', postId),
       )
+
+      const orgName = await getDoc(organizationRef(orgId))
+      
       return snapshot.exists()
         ? ({
-            ...snapshot.data(),
-            id: postId,
-            organizationId: orgId,
-            organizationName: '',
-          } as Post)
+          ...snapshot.data(),
+          id: postId,
+          organizationId: orgId,
+          organizationName: orgName.get("organization_name"),
+        } as Post)
         : null
     },
     async getMyCounts(orgId: string) {
@@ -99,9 +108,15 @@ export function createPostService(db: Firestore, userId: string) {
     },
     async setResolved(orgId: string, postId: string, resolved: boolean) {
       if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
-      await updateDoc(doc(organizationRef(orgId), 'posts', postId), {
-        resolved,
-      })
+      try {
+        await updateDoc(doc(organizationRef(orgId), 'posts', postId), {
+          resolved,
+        });
+      } catch (error) {
+        // Log the underlying error internally for debugging purposes
+        console.error(`Failed to update resolved status for post ${postId} in org ${orgId}:`, error);
+        throw error;
+      }
     },
     async listOrganizations(): Promise<PostOrganization[]> {
       const organizations = await createLostFoundService(
@@ -114,53 +129,91 @@ export function createPostService(db: Firestore, userId: string) {
       }))
     },
     async createPost(
-      orgId: string,
+      organizationUid: string,
       input: ItemInput & { locationId?: string },
       postId: string,
     ): Promise<string> {
-      const org = organizationRef(orgId)
-      if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
-      const clean = (value: string, max: number) => {
-        if (!value.trim() || value.trim().length > max)
-          throw new Error('Check the post field lengths.')
-        return value.trim()
+      // In node/test environments without functions emulator or client window, write directly to Firestore
+      if (typeof window === 'undefined' || !functions) {
+        const org = organizationRef(organizationUid)
+        if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
+        const clean = (value: string, max: number) => {
+          if (!value.trim() || value.trim().length > max)
+            throw new Error('Check the post field lengths.')
+          return value.trim()
+        }
+        if (
+          !['lost', 'found'].includes(input.type) ||
+          ![
+            'electronics',
+            'clothing',
+            'keys',
+            'bags',
+            'identification',
+            'other',
+          ].includes(input.category)
+        )
+          throw new Error('Choose a valid post type and category.')
+        if (
+          !Number.isFinite(input.occurredAt.getTime()) ||
+          input.occurredAt.getTime() > Date.now()
+        )
+          throw new Error('Choose a date that is today or earlier.')
+        // A stable ID prevents a retry from creating a second post after an uncertain response.
+        const ref = doc(collection(org, 'posts'), postId)
+        const postData: Record<string, unknown> = {
+          author_id: userId,
+          creation_date: serverTimestamp(),
+          resolved: false,
+          post_title: clean(input.title, 120),
+          post_body: clean(input.description, 2000),
+          item_category: input.category,
+          item_images: [],
+          item_type: input.type,
+          item_location: clean(input.location, 200),
+          occurred_at: Timestamp.fromDate(input.occurredAt),
+        }
+        if (input.locationId) {
+          postData.location_id = input.locationId
+        }
+        await setDoc(ref, postData)
+        return ref.id
       }
-      if (
-        !['lost', 'found'].includes(input.type) ||
-        ![
-          'electronics',
-          'clothing',
-          'keys',
-          'bags',
-          'identification',
-          'other',
-        ].includes(input.category)
-      )
-        throw new Error('Choose a valid post type and category.')
-      if (
-        !Number.isFinite(input.occurredAt.getTime()) ||
-        input.occurredAt.getTime() > Date.now()
-      )
-        throw new Error('Choose a date that is today or earlier.')
-      // A stable ID prevents a retry from creating a second post after an uncertain response.
-      const ref = doc(collection(org, 'posts'), postId)
-      const postData: Record<string, unknown> = {
-        author_id: userId,
-        creation_date: serverTimestamp(),
-        resolved: false,
-        post_title: clean(input.title, 120),
-        post_body: clean(input.description, 2000),
-        item_category: input.category,
-        item_images: [],
-        item_type: input.type,
-        item_location: clean(input.location, 200),
-        occurred_at: Timestamp.fromDate(input.occurredAt),
-      }
-      if (input.locationId) {
-        postData.location_id = input.locationId
-      }
-      await setDoc(ref, postData)
-      return ref.id
+
+      const { functions } = await import('../firebase/config')
+      const { httpsCallable } = await import('firebase/functions')
+      const createPostFunction = httpsCallable<
+        {
+          organizationUid: string
+          postId: string
+          input: {
+            type: ItemInput['type']
+            title: string
+            description: string
+            category: ItemInput['category']
+            location: string
+            occurredAt: string
+            locationId?: string
+          }
+        },
+        string
+      >(functions, 'createPost')
+
+      const result = await createPostFunction({
+        organizationUid,
+        postId,
+        input: {
+          type: input.type,
+          title: input.title,
+          description: input.description,
+          category: input.category,
+          location: input.location,
+          occurredAt: input.occurredAt.toISOString(),
+          ...(input.locationId ? { locationId: input.locationId } : {}),
+        },
+      })
+
+      return result.data
     },
   }
 }

@@ -1,491 +1,445 @@
-import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
-import AppShell from '../../components/AppShell'
-import FeedbackState from '../../components/FeedbackState'
-import Icon from '../../components/Icon'
+import { useState, useEffect } from 'react'
+import { useParams } from 'react-router-dom'
+import { doc, getDoc, updateDoc } from 'firebase/firestore'
+import { db } from '../../firebase/config'
 import Card from '../../components/Card'
-import Avatar from '../../components/Avatar'
+import FormField from '../../components/FormField'
+import Icon from '../../components/Icon'
 import AddLocationModal from '../../components/AddLocationModal'
 import { useAuth } from '../../context/auth'
-import { db } from '../../firebase/config'
 import {
-  createLostFoundService,
-  type Organization,
-} from '../../services/lostFound'
+  getOrganizationMembers,
+  updateMemberRole,
+  removeOrganizationMember,
+  type OrganizationMember,
+} from '../../services/organizationService.ts'
 import {
   listLocations,
   removeLocation,
-  isLocationManager,
   type OrgLocation,
 } from '../../services/locations'
-import {
-  listOrgMembers,
-  updateMemberRole,
-  AVAILABLE_ROLES,
-  type OrgMember,
-  type OrgRole,
-} from '../../services/organizationManagement'
+import { OrgLayout, Stats } from './OrgUI'
+import PhoneFormField from '../../components/PhoneFormField.tsx'
 
-export default function OrganizationManagement() {
-  const { organizationId } = useParams<{ organizationId: string }>()
+interface OrganizationManagementProps {
+  organizationId?: string
+}
+
+export default function OrganizationManagement(props: OrganizationManagementProps) {
+  const { organizationId: routeOrgId } = useParams()
+  const organizationId = props.organizationId || routeOrgId || ''
   const { user } = useAuth()
-
-  const [organization, setOrganization] = useState<Organization | null>(null)
-  const [currentUserRole, setCurrentUserRole] = useState<string>('')
-  const [members, setMembers] = useState<OrgMember[]>([])
-  const [locations, setLocations] = useState<OrgLocation[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
-  const [version, setVersion] = useState(0)
-
-  // Modals state
-  const [showAddLocationModal, setShowAddLocationModal] = useState(false)
+  const [organizationName, setOrganizationName] = useState('')
+  const [membershipAccess, setMembershipAccess] = useState('')
+  const [organizationEmail, setOrganizationEmail] = useState('')
+  const [phoneNumber, setPhoneNumber] = useState('')
+  const [roomNumber, setRoomNumber] = useState('')
+  const [members, setMembers] = useState<OrganizationMember[]>([])
+  const [membersLoading, setMembersLoading] = useState(true)
   const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null)
+
+  // Locations state
+  const [locations, setLocations] = useState<OrgLocation[]>([])
+  const [locationsLoading, setLocationsLoading] = useState(true)
+  const [showAddLocationModal, setShowAddLocationModal] = useState(false)
   const [removingLocationId, setRemovingLocationId] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!organizationId || !user) return
-    let active = true
-
-    const lostFoundService = createLostFoundService(db, user.uid)
-    Promise.all([
-      lostFoundService.getMyOrganizations(),
-      listOrgMembers(db, organizationId).catch((err) => {
-        console.warn('Could not list members directly:', err)
-        return []
-      }),
-      listLocations(db, organizationId).catch((err) => {
-        console.warn('Could not list locations:', err)
-        return []
-      }),
-    ])
-      .then(async ([myOrgs, membersData, locationsData]) => {
-        if (!active) return
-
-        const currentOrg = myOrgs.find((o) => o.id === organizationId)
-
-        if (!currentOrg) {
-          const orgDoc = await lostFoundService.getOrganization(organizationId)
-          if (!active) return
-          if (!orgDoc) {
-            setError('Organization not found.')
-            setLoading(false)
-            return
-          }
-          setOrganization(orgDoc)
-        } else {
-          setOrganization(currentOrg)
-          setCurrentUserRole(currentOrg.role || '')
-        }
-
-        const role = currentOrg?.role
-        if (role && !isLocationManager(role)) {
-          setError('You do not have administrative permissions for this organization.')
-          setLoading(false)
-          return
-        }
-
-        setMembers(membersData)
-        setLocations(locationsData)
-        setLoading(false)
-        setError('')
-      })
-      .catch((err) => {
-        if (!active) return
-        console.error('Failed to load organization data:', err)
-        setError('Unable to load organization details. Please check your network connection.')
-        setLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [organizationId, user, version])
-
-  function reloadData() {
-    setError('')
-    setLoading(true)
-    setVersion((v) => v + 1)
-  }
-
-  async function handleRoleChange(member: OrgMember, newRole: OrgRole) {
-    if (!organizationId || updatingMemberId) return
-    if (member.role === newRole) return
-
-    setUpdatingMemberId(member.user_id)
-    setNotice(null)
+  async function handleSaveSettings(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
 
     try {
-      await updateMemberRole(organizationId, member.user_id, newRole)
-      setMembers((prev) =>
-        prev.map((m) =>
-          m.user_id === member.user_id ? { ...m, role: newRole } : m,
+      const organizationRef = doc(db, 'organizations', organizationId)
+      await updateDoc(organizationRef, {
+        organization_name: organizationName,
+        organization_email: organizationEmail,
+        org_phone_number: phoneNumber,
+        org_room_number: roomNumber,
+        allow_external_email: membershipAccess === 'Public',
+      })
+      alert('Organization settings saved!')
+    } catch (error) {
+      console.error('Error saving organization settings:', error)
+      alert('Unable to save organization settings.')
+    }
+  }
+
+  async function handleRoleChange(memberId: string, newRole: string) {
+    try {
+      setUpdatingMemberId(memberId)
+
+      await updateMemberRole(organizationId, memberId, newRole)
+      setMembers((currentMembers) =>
+        currentMembers.map((member) =>
+          member.user_id === memberId ? { ...member, role: newRole } : member,
         ),
       )
-      setNotice({
-        type: 'success',
-        text: `Updated ${member.displayName} to ${newRole}.`,
-      })
-    } catch (err: unknown) {
-      console.error('Failed to update member role:', err)
-      const message =
-        err instanceof Error ? err.message : 'Could not update role. Please try again.'
-      setNotice({ type: 'error', text: message })
+    } catch (error) {
+      console.error('Error updating member role:', error)
+      alert('Unable to update member role.')
     } finally {
       setUpdatingMemberId(null)
     }
   }
 
-  async function handleRemoveLocation(location: OrgLocation) {
-    if (!organizationId || removingLocationId) return
-    if (!confirm(`Are you sure you want to remove "${location.name}"?`)) return
+  async function handleRemoveMember(memberId: string) {
+    const confirmed = window.confirm(
+      'Are you sure you want to remove this member from the organization?',
+    )
 
-    setRemovingLocationId(location.id)
-    setNotice(null)
+    if (!confirmed) return
 
     try {
+      await removeOrganizationMember(organizationId, memberId)
+
+      setMembers((currentMembers) =>
+        currentMembers.filter((member) => member.user_id !== memberId),
+      )
+    } catch (error) {
+      console.error('Error removing member:', error)
+      alert('Unable to remove member.')
+    }
+  }
+
+  async function handleRemoveLocation(location: OrgLocation) {
+    const confirmed = window.confirm(
+      `Are you sure you want to remove "${location.name}"?`,
+    )
+    if (!confirmed) return
+
+    try {
+      setRemovingLocationId(location.id)
       await removeLocation(organizationId, location.id)
-      setLocations((prev) => prev.filter((loc) => loc.id !== location.id))
-      setNotice({
-        type: 'success',
-        text: `Location "${location.name}" has been removed.`,
-      })
-    } catch (err: unknown) {
-      console.error('Failed to remove location:', err)
-      const message =
-        err instanceof Error ? err.message : 'Could not remove location. Please try again.'
-      setNotice({ type: 'error', text: message })
+      setLocations((currentLocations) =>
+        currentLocations.filter((loc) => loc.id !== location.id),
+      )
+    } catch (error) {
+      console.error('Error removing location:', error)
+      alert('Unable to remove location.')
     } finally {
       setRemovingLocationId(null)
     }
   }
 
-  if (loading) {
-    return (
-      <AppShell>
-        <div className="surface p-12 text-center text-muted-foreground" role="status">
-          <span className="loading-spinner inline-block size-8 mb-4" />
-          <p>Loading organization management workspace…</p>
-        </div>
-      </AppShell>
-    )
-  }
+  useEffect(() => {
+    async function fetchOrganization() {
+      try {
+        const organizationRef = doc(db, 'organizations', organizationId)
+        const organizationSnapshot = await getDoc(organizationRef)
 
-  if (error || !organization) {
-    return (
-      <AppShell>
-        <FeedbackState
-          error
-          title="Organization Access Restricted"
-          description={error || 'We could not find this organization.'}
-          icon="shield"
-        >
-          <div className="flex flex-wrap gap-3">
+        if (organizationSnapshot.exists()) {
+          const data = organizationSnapshot.data()
+          setOrganizationName(data.organization_name ?? '')
+          setOrganizationEmail(data.organization_email ?? '')
+          setPhoneNumber(data.org_phone_number ?? '')
+          setRoomNumber(data.org_room_number ?? '')
+          setMembershipAccess(
+            data.allow_external_email ? 'Public' : 'Restricted',
+          )
+        }
+      } catch (error) {
+        console.error('Error loading organization:', error)
+      }
+    }
+    fetchOrganization()
+  }, [organizationId])
+
+  useEffect(() => {
+    async function fetchMembers() {
+      try {
+        setMembersLoading(true)
+        const membersList = await getOrganizationMembers(organizationId)
+        setMembers(membersList)
+      } catch (error) {
+        console.error('Error fetching members:', error)
+      } finally {
+        setMembersLoading(false)
+      }
+    }
+    fetchMembers()
+  }, [organizationId])
+
+  useEffect(() => {
+    async function fetchLocations() {
+      try {
+        setLocationsLoading(true)
+        const locList = await listLocations(db, organizationId)
+        setLocations(locList)
+      } catch (error) {
+        console.error('Error fetching locations:', error)
+      } finally {
+        setLocationsLoading(false)
+      }
+    }
+    fetchLocations()
+  }, [organizationId])
+
+  const currentMember = members.find((member) => member.user_id === user?.uid)
+  const isAdmin = currentMember?.role === 'Administrator'
+
+  return (
+    <OrgLayout
+      title="Organization Management"
+      description="Manage your organization, locations, and members."
+      role={currentMember?.role}
+    >
+      <Stats
+        items={[
+          {
+            label: 'Active members',
+            value: members.filter((member) => member.active).length,
+          },
+          {
+            label: 'Active locations',
+            value: locations.length,
+          },
+        ]}
+      />
+
+      <div className="preview-split space-y-6">
+        {/* Locations section */}
+        <Card className="app-panel">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4">
+            <div className="app-section-title mb-0">
+              <h2>Building & Room Locations</h2>
+            </div>
             <button
               type="button"
               className="button-primary"
-              onClick={reloadData}
+              onClick={() => setShowAddLocationModal(true)}
             >
-              Try again
+              <Icon name="plus" className="size-4 mr-1.5" />
+              Add Location
             </button>
-            <Link to="/info" className="button-secondary">
-              Back to communities
-            </Link>
           </div>
-        </FeedbackState>
-      </AppShell>
-    )
-  }
-
-  return (
-    <AppShell>
-      {/* Header section */}
-      <div className="page-heading">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="eyebrow">ORGANIZATION MANAGEMENT</span>
-            {currentUserRole && (
-              <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
-                {currentUserRole}
-              </span>
-            )}
-          </div>
-          <h1>{organization.organization_name}</h1>
-          <p>
-            Manage member permissions and configure campus buildings, floors, and
-            rooms.
+          <p className="text-sm text-muted-foreground mb-4">
+            Manage campus buildings, floors, and rooms that members can select
+            when posting lost or found items.
           </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Link to="/info" className="button-secondary">
-            <Icon name="arrow" className="size-4 rotate-180" />
-            View Community
-          </Link>
-          <button
-            type="button"
-            className="button-primary"
-            onClick={() => setShowAddLocationModal(true)}
-          >
-            <Icon name="plus" className="size-4" />
-            Add Location
-          </button>
-        </div>
-      </div>
 
-      {/* Notice feedback banner */}
-      {notice && (
-        <div
-          role="alert"
-          className={`mb-6 flex items-center justify-between gap-3 rounded-(--radius) p-4 text-sm font-medium ${
-            notice.type === 'success'
-              ? 'border border-emerald-500/20 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : 'border border-red-500/20 bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <Icon
-              name={notice.type === 'success' ? 'check' : 'shield'}
-              className="size-5 shrink-0"
-            />
-            <span>{notice.text}</span>
-          </div>
-          <button
-            type="button"
-            className="text-xs underline hover:no-underline"
-            onClick={() => setNotice(null)}
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Main Content Layout */}
-      <div className="space-y-10">
-        {/* SECTION 1: Locations Management */}
-        <section aria-labelledby="locations-heading">
-          <Card className="p-6 sm:p-8">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
-              <div>
-                <h2 id="locations-heading" className="text-2xl text-primary">
-                  Building & Room Locations
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Locations available for members when posting lost or found
-                  items.
-                </p>
-              </div>
+          {locationsLoading ? (
+            <p className="text-sm text-muted-foreground">Loading locations...</p>
+          ) : locations.length === 0 ? (
+            <div className="rounded-(--radius) border border-dashed border-border p-6 text-center">
+              <p className="text-sm text-muted-foreground">
+                No organization locations added yet.
+              </p>
               <button
                 type="button"
-                className="button-primary shrink-0"
+                className="button-secondary mt-3"
                 onClick={() => setShowAddLocationModal(true)}
               >
-                <Icon name="plus" className="size-4" />
-                Add Location
+                <Icon name="plus" className="size-4 mr-1.5" />
+                Add First Location
               </button>
             </div>
-
-            {locations.length === 0 ? (
-              <div className="rounded-(--radius) border border-dashed border-border p-8 text-center">
-                <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-accent/20 text-accent-foreground mb-3">
-                  <Icon name="pin" className="size-6" />
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {locations.map((loc) => (
+                <div
+                  key={loc.id}
+                  className="flex items-center justify-between gap-3 p-3 rounded-(--radius) border border-border bg-card"
+                >
+                  <div className="min-w-0 flex items-start gap-2.5">
+                    <div className="mt-0.5 rounded-md bg-primary/10 p-1.5 text-primary">
+                      <Icon name="pin" className="size-4 shrink-0" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm text-foreground truncate">
+                        {loc.name}
+                      </p>
+                      <span className="text-xs text-muted-foreground">
+                        Active location
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="text-xs text-red-600 hover:underline disabled:opacity-50 shrink-0 font-medium"
+                    disabled={removingLocationId === loc.id}
+                    onClick={() => void handleRemoveLocation(loc)}
+                  >
+                    {removingLocationId === loc.id ? 'Removing...' : 'Remove'}
+                  </button>
                 </div>
-                <h3 className="text-base font-semibold text-foreground">
-                  No organization locations yet
-                </h3>
-                <p className="mt-1 text-sm text-muted-foreground max-w-md mx-auto">
-                  Add buildings, floors, and room numbers to help your members
-                  easily pinpoint where items were found.
-                </p>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        {/* Members section */}
+        <Card className="app-panel">
+          <div className="app-section-title">
+            <h2>Members</h2>
+          </div>
+
+          <div
+            className="app-table-wrap"
+            role="region"
+            aria-label="Organization members"
+            tabIndex={0}
+          >
+            <table className="app-table">
+              <caption className="sr-only">Organization members</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Member</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                  <th scope="col">Kick</th>
+                </tr>
+              </thead>
+              <tbody>
+                {membersLoading ? (
+                  <tr>
+                    <td colSpan={5}>Loading members...</td>
+                  </tr>
+                ) : members.length === 0 ? (
+                  <tr>
+                    <td colSpan={5}>No members found.</td>
+                  </tr>
+                ) : (
+                  members.map((member) => (
+                    <tr key={member.user_id}>
+                      <td>
+                        {member.first_name} {member.last_name}
+                      </td>
+                      <td>{member.role}</td>
+                      <td>{member.active ? 'Active' : 'Inactive'}</td>
+                      <td>
+                        {updatingMemberId !== member.user_id && (
+                          <select
+                            value={member.role}
+                            className="filter-select"
+                            onChange={(event) =>
+                              handleRoleChange(member.user_id, event.target.value)
+                            }
+                            disabled={
+                              updatingMemberId === member.user_id ||
+                              member.user_id === user?.uid ||
+                              member.role === 'Administrator'
+                            }
+                            aria-label={`Change role for ${member.first_name} ${member.last_name}`}
+                          >
+                            <option value="Administrator">Administrator</option>
+                            <option value="Moderator">Moderator</option>
+                            <option value="Manager">Manager</option>
+                            <option value="User">User</option>
+                          </select>
+                        )}
+                        {updatingMemberId === member.user_id && (
+                          <div
+                            className="relative w-7 h-7 mb-6"
+                            aria-hidden="true"
+                          >
+                            <div className="absolute inset-0 rounded-full border-4 border-secondary" />
+                            <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-primary animate-spin" />
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveMember(member.user_id)}
+                          disabled={
+                            member.user_id === user?.uid ||
+                            member.role === 'Administrator'
+                          }
+                          className="button-secondary"
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        {/* Settings section */}
+        {!membersLoading && isAdmin && (
+          <Card className="app-panel">
+            <h2>Organization settings</h2>
+
+            <form className="app-form" onSubmit={handleSaveSettings}>
+              <FormField
+                id="org-name"
+                label="Organization name"
+                value={organizationName}
+                onChange={setOrganizationName}
+              />
+
+              <FormField
+                id="org-email"
+                label="Organization email"
+                value={organizationEmail}
+                onChange={setOrganizationEmail}
+              />
+
+              <PhoneFormField
+                id="org-phone"
+                label="Phone number"
+                value={phoneNumber}
+                onChange={setPhoneNumber}
+              />
+
+              <FormField
+                id="org-room"
+                label="Room number"
+                value={roomNumber}
+                onChange={setRoomNumber}
+              />
+              <label className="">
+                <span>Membership access</span>
+              </label>
+
+              <select
+                value={membershipAccess}
+                className="filter-select h-11"
+                onChange={(event) => setMembershipAccess(event.target.value)}
+              >
+                <option value="">Select membership access</option>
+                <option value="Restricted">Restricted</option>
+                <option value="Public">Public</option>
+              </select>
+
+              <div className="app-actions">
+                <button type="submit" className="button-primary">
+                  Save settings
+                </button>
                 <button
                   type="button"
-                  className="button-secondary mt-5"
-                  onClick={() => setShowAddLocationModal(true)}
+                  className="button-secondary"
+                  onClick={() => {
+                    setOrganizationName('')
+                    setMembershipAccess('')
+                  }}
                 >
-                  <Icon name="plus" className="size-4" />
-                  Add First Location
+                  Clear
                 </button>
               </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {locations.map((location) => (
-                  <div
-                    key={location.id}
-                    className="surface flex items-center justify-between gap-3 p-4 rounded-(--radius) border border-border"
-                  >
-                    <div className="min-w-0 flex items-start gap-3">
-                      <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
-                        <Icon name="pin" className="size-4 shrink-0" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-medium text-sm text-foreground truncate">
-                          {location.name}
-                        </p>
-                        <span className="text-xs text-muted-foreground">
-                          Active location
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="icon-button text-muted-foreground hover:text-red-600 transition-colors"
-                      title="Deactivate location"
-                      aria-label={`Remove ${location.name}`}
-                      disabled={removingLocationId === location.id}
-                      onClick={() => void handleRemoveLocation(location)}
-                    >
-                      {removingLocationId === location.id ? (
-                        <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                      ) : (
-                        <Icon name="close" className="size-4" />
-                      )}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            </form>
           </Card>
-        </section>
-
-        {/* SECTION 2: Members & Roles Management */}
-        <section aria-labelledby="members-heading">
-          <Card className="p-6 sm:p-8">
-            <div className="mb-6">
-              <h2 id="members-heading" className="text-2xl text-primary">
-                Organization Members & Roles
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                View all members of this organization and manage their
-                administrative permissions.
-              </p>
-            </div>
-
-            {members.length === 0 ? (
-              <div className="rounded-(--radius) border border-dashed border-border p-8 text-center">
-                <p className="text-sm text-muted-foreground">
-                  No member records found for this community.
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
-                      <th scope="col" className="pb-3 pr-4 font-semibold">
-                        Member
-                      </th>
-                      <th scope="col" className="pb-3 px-4 font-semibold">
-                        Status
-                      </th>
-                      <th scope="col" className="pb-3 px-4 font-semibold">
-                        Role
-                      </th>
-                      <th scope="col" className="pb-3 pl-4 font-semibold text-right">
-                        Action
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {members.map((member) => {
-                      const isCurrentUser = member.user_id === user?.uid
-                      const isUpdating = updatingMemberId === member.user_id
-
-                      return (
-                        <tr key={member.id} className="hover:bg-muted/40 transition-colors">
-                          <td className="py-4 pr-4">
-                            <div className="flex items-center gap-3">
-                              <Avatar
-                                name={member.displayName || 'Member'}
-                                photo={member.profile_picture}
-                                className="size-9 shrink-0"
-                              />
-                              <div className="min-w-0">
-                                <div className="font-medium text-foreground truncate">
-                                  {member.displayName}
-                                  {isCurrentUser && (
-                                    <span className="ml-2 text-xs font-normal text-muted-foreground">
-                                      (You)
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-xs text-muted-foreground truncate">
-                                  ID: {member.user_id}
-                                </div>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-4 px-4">
-                            {member.banned ? (
-                              <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/30 dark:text-red-400">
-                                Banned
-                              </span>
-                            ) : member.active ? (
-                              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
-                                Active
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-800 dark:text-gray-300">
-                                Inactive
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-4 px-4">
-                            <span className="font-medium text-foreground">
-                              {member.role}
-                            </span>
-                          </td>
-                          <td className="py-4 pl-4 text-right">
-                            <div className="inline-flex items-center gap-2">
-                              {isUpdating ? (
-                                <span className="inline-block size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                              ) : (
-                                <select
-                                  aria-label={`Change role for ${member.displayName}`}
-                                  className="h-9 px-3 rounded-(--radius) border border-border bg-card text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                                  value={member.role}
-                                  disabled={isUpdating}
-                                  onChange={(e) =>
-                                    void handleRoleChange(
-                                      member,
-                                      e.target.value as OrgRole,
-                                    )
-                                  }
-                                >
-                                  {AVAILABLE_ROLES.map((role) => (
-                                    <option key={role} value={role}>
-                                      {role}
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-        </section>
+        )}
       </div>
 
-      {/* Add Location Modal */}
-      {showAddLocationModal && organizationId && (
+      {showAddLocationModal && (
         <AddLocationModal
           organizationId={organizationId}
-          organizationName={organization.organization_name}
+          organizationName={organizationName}
           onClose={() => setShowAddLocationModal(false)}
-          onSuccess={(newName) => {
-            reloadData()
-            setNotice({
-              type: 'success',
-              text: `Added new location "${newName}".`,
-            })
+          onSuccess={async () => {
+            try {
+              const locList = await listLocations(db, organizationId)
+              setLocations(locList)
+            } catch (error) {
+              console.error('Failed to reload locations:', error)
+            }
           }}
         />
       )}
-    </AppShell>
+    </OrgLayout>
   )
 }

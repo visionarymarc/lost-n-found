@@ -45,7 +45,7 @@
   .button-primary:active:not(:disabled), .button-secondary:active:not(:disabled), .button-gold:active:not(:disabled) { transform: translateY(0) scale(0.98); }
   .button-secondary:hover:not(:disabled) { box-shadow: var(--elevation-soft); }
   .button-primary > svg, .button-secondary > svg, .feature-action > svg { transition: transform 0.2s; }
-  .button-primary:hover > svg:last-child, .feature-link:hover .feature-action > svg { transform: translateX(3px); }
+  .button-primary:hover:not(:disabled) > svg:last-child,.feature-link:hover .feature-action > svg { transform: translateX(3px); }
   .eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.17em; }
   .app-layout { max-width: none; padding-top: 48px; }
   .app-layout > main { width: 100%; max-width: 1440px; justify-self: center; }
@@ -204,7 +204,7 @@
   }
   @media (max-width: 767px) {
     .app-layout { padding-bottom: 115px; }
-    .mobile-dock { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; z-index: 40; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px; max-width: 440px; margin: auto; padding: 6px; border: 1px solid var(--border); border-radius: 20px; background: color-mix(in srgb, var(--card) 93%, transparent); backdrop-filter: blur(20px); box-shadow: 0 8px 32px #11243b20; }
+    .mobile-dock { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; z-index: 40; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px; max-width: 440px; margin: auto; padding: 6px; border: 1px solid var(--border); border-radius: 20px; background: color-mix(in srgb, var(--card) 93%, transparent); backdrop-filter: blur(20px); box-shadow: 0 8px 32px #11243b20; }
     .mobile-dock > a { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 53px; border-radius: 14px; font-size: 9px; color: var(--muted-foreground); }
     .mobile-dock > a.active { color: var(--primary); font-weight: 600; }
     .landing-hero { gap: 35px; padding: 42px 24px 60px; }

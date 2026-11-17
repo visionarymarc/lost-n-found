@@ -3,25 +3,58 @@ import {
   doc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   updateDoc,
+  where,
   type Firestore,
   type Timestamp,
 } from 'firebase/firestore'
 
-export interface MatchNotification {
+interface NotificationBase {
   id: string
-  type: 'possible_match'
   organization_id: string
+  read: boolean
+  created_at: Timestamp | null
+}
+
+export interface MatchNotification extends NotificationBase {
+  type: 'possible_match'
   match_id: string
   post_id: string
   matched_post_id: string
   matched_post_title: string
   match_score: number
-  read: boolean
-  created_at: Timestamp | null
 }
+
+export interface MarketplaceNotification extends NotificationBase {
+  type: 'marketplace_eligible'
+  post_id: string
+  post_title: string
+}
+
+export interface ModerationReportNotification extends NotificationBase {
+  type: 'moderation_report'
+  report_id: string
+  report_title: string
+  report_kind: 'post' | 'user' | 'content'
+  target_id: string | null
+  reported_post_id: string | null
+  reported_user_id: string | null
+}
+
+export interface ModerationHighValueNotification extends NotificationBase {
+  type: 'moderation_high_value'
+  post_id: string
+  post_title: string
+}
+
+export type AppNotification =
+  | MatchNotification
+  | MarketplaceNotification
+  | ModerationReportNotification
+  | ModerationHighValueNotification
 
 export function createNotificationService(
   db: Firestore,
@@ -38,7 +71,7 @@ export function createNotificationService(
   )
 
   return {
-    async listNotifications(): Promise<MatchNotification[]> {
+    async listNotifications(): Promise<AppNotification[]> {
       const snapshot = await getDocs(
         query(
           notifications,
@@ -52,10 +85,19 @@ export function createNotificationService(
           ({
             ...document.data(),
             id: document.id,
-          }) as MatchNotification,
+          }) as AppNotification,
       )
     },
+subscribeToUnreadCount(callback: (count: number) => void) {
+  const unreadQuery = query(
+    notifications,
+    where('read', '==', false),
+  )
 
+  return onSnapshot(unreadQuery, (snapshot) => {
+    callback(snapshot.size)
+  })
+},
     async markRead(notificationId: string) {
       if (!notificationId || notificationId.includes('/'))
         throw new Error('Invalid notification.')

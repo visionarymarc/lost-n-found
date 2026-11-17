@@ -120,6 +120,21 @@ service cloud.firestore {
       && request.resource.data.read is bool;
   }
 }
+    // Private references only: original posts retain their membership checks.
+    match /users/{uid}/saved_posts/{savedPostId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['organization_id', 'post_id', 'saved_at'])
+        && request.resource.data.keys().hasOnly(['organization_id', 'post_id', 'saved_at'])
+        && text(request.resource.data.organization_id, 200)
+        && !request.resource.data.organization_id.matches('.*[/].*')
+        && text(request.resource.data.post_id, 200)
+        && !request.resource.data.post_id.matches('.*[/].*')
+        && request.resource.data.saved_at == request.time
+        && postMember(request.resource.data.organization_id)
+        && exists(/databases/$(database)/documents/organizations/$(request.resource.data.organization_id)/posts/$(request.resource.data.post_id));
+    }
+
     match /profiles/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
@@ -210,16 +225,25 @@ service cloud.firestore {
         allow read, write: if false;
       }
 
+      // All marketplace mutations run through validated callable functions.
+      match /marketplace/{listingId} {
+        allow read: if postMember(orgId);
+      }
+
       match /posts/{postId} {
         allow read: if postMember(orgId);
         allow update: if postMember(orgId) && resource.data.author_id == request.auth.uid
+          && !('marketplace_listing_id' in resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved'])
           && request.resource.data.resolved is bool;
         allow create: if postMember(orgId)
           && request.resource.data.keys().hasAll(['author_id', 'creation_date', 'resolved',
             'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at'])
           && request.resource.data.keys().hasOnly(['author_id', 'creation_date', 'resolved',
-            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at', 'location_id'])
+            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at', 'first_name', 'last_name', 'profile_picture', 'location_id'])
+          && optionalText(request.resource.data.get('first_name', ''), 80)
+          && optionalText(request.resource.data.get('last_name', ''), 80)
+          && validAvatar(request.resource.data.get('profile_picture', ''))
           && request.resource.data.author_id == request.auth.uid
           && request.resource.data.creation_date == request.time
           && request.resource.data.resolved == false
