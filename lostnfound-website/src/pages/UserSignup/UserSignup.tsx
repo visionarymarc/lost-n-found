@@ -1,3 +1,4 @@
+import TermsAgreement from '../../components/TermsAgreement'
 import { useState } from 'react'
 import { functions } from '../../firebase/config'
 import { useNavigate } from 'react-router-dom'
@@ -30,6 +31,8 @@ const registerUser = httpsCallable<UserSignupData, UserSignupResponse>(
 )
 
 export default function UserSignup() {
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [termsError, setTermsError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [userCreated, setUserCreated] = useState(false)
@@ -88,6 +91,11 @@ export default function UserSignup() {
 
     // Prevent duplicate submissions.
     if (isSubmitting) return
+
+    if (!termsAccepted) {
+      setTermsError('Please agree to the Terms of Service before registering.')
+      return
+    }
 
     // Validate all form fields before contacting Firebase
     const validationResult = validateUserSignupForm({
@@ -321,8 +329,18 @@ export default function UserSignup() {
                     />
                   </div>
                 </div>
+                <TermsAgreement
+                  variant="general"
+                  checked={termsAccepted}
+                  onChange={(checked) => {
+                    setTermsAccepted(checked)
+                    setTermsError('')
+                  }}
+                  disabled={isSubmitting}
+                  error={termsError}
+                />
                 <button
-                  disabled={!isFormValid || isSubmitting}
+                  disabled={!isFormValid || isSubmitting || !termsAccepted}
                   className="px-8 py-3 rounded-(--radius) bg-primary text-primary-foreground font-semibold text-sm hover:bg-(--primary-hover) transition-colors shadow-md disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                 >
                   Create Account
