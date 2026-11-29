@@ -75,7 +75,7 @@ const [suspensionTarget, setSuspensionTarget] =
   useState<OrganizationMember | null>(null)
 
 const [membershipTime, setMembershipTime] =
-  useState(Date.now())
+  useState(() => Date.now())
 
 useEffect(() => {
   const timer = window.setInterval(() => {
