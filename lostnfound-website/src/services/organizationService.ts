@@ -6,7 +6,8 @@ import {
   where,
   collection,
   doc,
-  deleteDoc
+  deleteDoc,
+  type Timestamp
 } from "firebase/firestore";
 import { db, functions } from "../firebase/config";
 import { httpsCallable } from "firebase/functions";
@@ -25,6 +26,11 @@ export interface OrganizationMember {
   last_name: string;
   role: string;
   active: boolean;
+  banned?: boolean;
+  suspended_until?: Timestamp | null;
+  suspended_at?: Timestamp | null;
+  suspension_reason?: string;
+  suspended_by?: string;
 }
 
 interface UpdateUserRoleRequest {
@@ -108,4 +114,18 @@ export async function getUserOrganizations(userId: string): Promise<UserOrganiza
     (organization): organization is UserOrganization =>
       organization !== null
   );
+}
+export function isOrganizationMemberSuspended(
+  member: OrganizationMember,
+  now = Date.now(),
+): boolean {
+  const until = member.suspended_until;
+
+  if (until == null) return false;
+
+  if (typeof until.toMillis !== 'function') return true;
+
+  const expiration = until.toMillis();
+
+  return !Number.isFinite(expiration) || expiration > now;
 }

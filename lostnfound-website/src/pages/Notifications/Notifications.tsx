@@ -20,6 +20,8 @@ function notificationTitle(notification: AppNotification) {
         : 'Reported content needs review'
     case 'moderation_high_value':
       return 'High-value item needs review'
+    case 'user_suspended':
+      return 'Your membership has been temporarily suspended'
     default:
       return 'Possible match found'
   }
@@ -33,7 +35,11 @@ function notificationDescription(notification: AppNotification) {
       return `A new policy report was submitted: ${notification.report_title}.`
     case 'moderation_high_value':
       return `“${notification.post_title}” was marked for high-value review.`
-    default:
+    case 'user_suspended':
+      return `Your organization membership has been suspended for ${notification.duration_hours} ${
+        notification.duration_hours === 1 ? 'hour' : 'hours'
+      }. Reason: ${notification.reason}`
+     default:
       return `We found a possible match for your post: ${notification.matched_post_title}.`
   }
 }
@@ -50,6 +56,8 @@ function notificationMeta(notification: AppNotification) {
           : 'Reported content requires moderator review.'
     case 'moderation_high_value':
       return 'Review the item before taking moderation action.'
+    case 'user_suspended':
+      return `Suspension ends: ${notification.suspended_until.toDate().toLocaleString()}`
     default:
       return `Match score: ${notification.match_score}/100`
   }
@@ -66,6 +74,8 @@ function notificationLink(notification: AppNotification) {
         : null
     case 'moderation_high_value':
       return `/items/${notification.organization_id}/${notification.post_id}`
+    case 'user_suspended':
+      return null
     default:
       return `/items/${notification.organization_id}/${notification.matched_post_id}`
   }

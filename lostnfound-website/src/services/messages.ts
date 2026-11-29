@@ -13,7 +13,6 @@ import {
 } from 'firebase/firestore'
 import type { Post } from './posts'
 import { httpsCallable } from 'firebase/functions'
-import { functions } from '../firebase/config'
 
 export interface Conversation {
   id: string
@@ -43,15 +42,17 @@ export function createMessageService(db: Firestore, userId: string) {
     throw new Error('Sign in to use messages.')
 
   return {
-    async startConversation(post: Post): Promise<string> {
+       async startConversation(post: Post): Promise<string> {
       if (post.author_id === userId)
         throw new Error('This is your own post.')
+
+      const { functions } = await import('../firebase/config')
 
       const createItemChat = httpsCallable<
         { organizationUid: string; postId: string },
         { conversationId: string }
       >(functions, 'createItemChat')
-      
+
       const result = await createItemChat({
         organizationUid: post.organizationId,
         postId: post.id,
