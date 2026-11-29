@@ -146,6 +146,7 @@ export default function SubmitReport() {
     )
     inFlight.current = true
     setSubmitting(true)
+    let publishing = false
     try {
       // Stable per-file IDs let the uploader recover earlier files on a partial retry.
       const media: PostMedia[] = []
@@ -158,6 +159,7 @@ export default function SubmitReport() {
         media.push(attachment)
       }
       setUploadProgress(null)
+      publishing = true
       setSaveAttempted(true)
       await createPostService(db, user.uid).createPost(
         form.organizationId,
@@ -176,10 +178,11 @@ export default function SubmitReport() {
       setChecked(true)
     } catch (error) {
       const code = (error as { code?: string }).code
-      const rejected = ['functions/invalid-argument', 'functions/permission-denied', 'functions/unauthenticated'].includes(code ?? '')
+      const rejected = ['functions/invalid-argument', 'functions/failed-precondition', 'functions/permission-denied', 'functions/unauthenticated'].includes(code ?? '')
       if (rejected) setSaveAttempted(false)
       setError(
-        rejected && error instanceof Error ? error.message :
+        !publishing ? 'An attachment could not be uploaded. Your post has not been published. Retry or remove the file.' :
+          rejected && error instanceof Error ? error.message :
           'The post could not be confirmed. Check your connection and retry. Retrying this submission will not create a duplicate.',
       )
       console.error('Error creating post:', error)

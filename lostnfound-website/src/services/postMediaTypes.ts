@@ -37,16 +37,18 @@ export function validatePostImage(file: Pick<File, 'type' | 'size'>): void {
 
 // Older posts sometimes only carry the image URL mirror.
 export interface MediaSource {
-  item_media?: PostMedia[]
-  item_images?: string[]
+  item_media?: PostMedia | PostMedia[]
+  item_images?: string | string[]
 }
 
 export function displayAttachments(source: MediaSource): Pick<PostMedia, 'kind' | 'url'>[] {
   const ordered = new Map<string, Pick<PostMedia, 'kind' | 'url'>>()
-  for (const item of source.item_media ?? []) {
+  const attachments = Array.isArray(source.item_media) ? source.item_media : [source.item_media]
+  for (const item of attachments) {
     if (item?.url && (item.kind === 'video' || item.kind === 'image')) ordered.set(item.url, item)
   }
-  for (const url of source.item_images ?? []) {
+  const images = Array.isArray(source.item_images) ? source.item_images : [source.item_images]
+  for (const url of images) {
     if (typeof url === 'string' && url && !ordered.has(url)) ordered.set(url, { kind: 'image', url })
   }
   return [...ordered.values()]

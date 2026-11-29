@@ -31,6 +31,10 @@ test('post image selection validates, previews, appends and removes locally', as
   await expect(picker).toHaveValue('')
   await picker.setInputFiles({ name: 'replacement.png', mimeType: 'image/png', buffer: png })
   await expect(preview).toBeVisible()
+  await picker.setInputFiles(Array.from({ length: 5 }, (_, i) =>
+    ({ name: `extra-${i}.png`, mimeType: 'image/png', buffer: png })))
+  await expect(preview).toHaveCount(5)
+  await expect(page.getByRole('alert')).toContainText('Choose at most 5 attachments')
   expect(storageRequests).toBe(0)
 })
 
@@ -59,7 +63,26 @@ test('upload, save, refresh and recover a lost submission response without dupli
       await route.abort('failed')
     } else await route.fulfill({ response })
   })
-  await page.getByRole('button', { name: 'Create post', exact: true }).click()
+  // Reject the second file's metadata read once, after the first upload.
+  const storagePaths = new Set<string>()
+  let rejectedFile = false
+  await page.route('**/*:9199/**', async route => {
+    const path = decodeURIComponent(new URL(route.request().url()).pathname)
+    if (route.request().method() === 'GET' && path.includes('/o/post-media/')) {
+      storagePaths.add(path)
+      if (storagePaths.size === 2 && !rejectedFile) {
+        rejectedFile = true
+        await route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":{"code":403}}' })
+        return
+      }
+    }
+    await route.continue()
+  })
+  const submit = page.getByRole('button', { name: 'Create post', exact: true })
+  await submit.click()
+  await expect(page.getByRole('alert')).toContainText('An attachment could not be uploaded')
+  expect(calls).toBe(0)
+  await submit.click()
   await expect(page.getByText('Your submission is kept unchanged', { exact: false })).toBeVisible()
   await expect(page.getByRole('alert')).toBeVisible()
   await page.getByRole('button', { name: 'Create post', exact: true }).click()

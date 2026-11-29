@@ -16,7 +16,10 @@ export default function InterestButton({ post, uid }: { post: Post; uid: string 
     return onSnapshot(doc(db, path), (snapshot) => {
       const generation = snapshot.data()?.source_created_at
       setInterested(!!generation && !!created && created.isEqual(generation))
-    }, () => setError('Could not load your interest. Refresh to try again.'))
+    }, () => {
+      setInterested(null)
+      setError('Could not load your interest. Refresh to try again.')
+    })
   }, [path, created])
 
   async function toggle() {

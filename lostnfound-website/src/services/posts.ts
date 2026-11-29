@@ -18,16 +18,14 @@ import {
 } from 'firebase/firestore'
 import { createLostFoundService, type ItemInput } from './lostFound'
 
-import type { PostMedia } from './postMediaTypes'
+import type { PostMedia, MediaSource } from './postMediaTypes'
 import { httpsCallable } from 'firebase/functions';
 
 export interface PostOrganization {
   id: string
   name: string
 }
-export interface Post {
-  item_media?: PostMedia[]
-  item_images?: string[]
+export interface Post extends MediaSource {
   id: string
   organizationId: string
   organizationName: string
