@@ -50,8 +50,15 @@ export interface ModerationHighValueNotification extends NotificationBase {
   post_title: string
 }
 
-export interface UserSuspendedNotification
-  extends NotificationBase {
+export interface PostRemovedNotification extends NotificationBase {
+  type: 'post_removed'
+  report_id: string
+  post_id: string
+  post_title: string
+  reason: string
+}
+
+export interface UserSuspendedNotification extends NotificationBase {
   type: 'user_suspended'
   suspension_id: string
   reason: string
@@ -64,6 +71,7 @@ export type AppNotification =
   | MarketplaceNotification
   | ModerationReportNotification
   | ModerationHighValueNotification
+  | PostRemovedNotification
   | UserSuspendedNotification
 
 export function createNotificationService(

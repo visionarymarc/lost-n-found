@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppShell from '../../components/AppShell'
@@ -14,14 +15,21 @@ function notificationTitle(notification: AppNotification) {
   switch (notification.type) {
     case 'marketplace_eligible':
       return 'Your found post is eligible for Marketplace'
+
     case 'moderation_report':
       return notification.report_kind === 'user'
         ? 'User report needs review'
         : 'Reported content needs review'
+
     case 'moderation_high_value':
       return 'High-value item needs review'
+
+    case 'post_removed':
+      return 'Your post has been removed'
+
     case 'user_suspended':
       return 'Your membership has been temporarily suspended'
+
     default:
       return 'Possible match found'
   }
@@ -31,15 +39,22 @@ function notificationDescription(notification: AppNotification) {
   switch (notification.type) {
     case 'marketplace_eligible':
       return `The 90-day holding period for “${notification.post_title}” has ended. If it is still unclaimed, you can choose to sell or donate it.`
+
     case 'moderation_report':
       return `A new policy report was submitted: ${notification.report_title}.`
+
     case 'moderation_high_value':
       return `“${notification.post_title}” was marked for high-value review.`
+
+    case 'post_removed':
+      return `Your post "${notification.post_title}" was removed by your organization's moderation team.`
+
     case 'user_suspended':
       return `Your organization membership has been suspended for ${notification.duration_hours} ${
         notification.duration_hours === 1 ? 'hour' : 'hours'
       }. Reason: ${notification.reason}`
-     default:
+
+    default:
       return `We found a possible match for your post: ${notification.matched_post_title}.`
   }
 }
@@ -48,16 +63,23 @@ function notificationMeta(notification: AppNotification) {
   switch (notification.type) {
     case 'marketplace_eligible':
       return 'Nothing is transferred automatically.'
+
     case 'moderation_report':
       return notification.report_kind === 'user'
         ? 'Reported user requires moderator review.'
         : notification.report_kind === 'post'
           ? 'Reported post requires moderator review.'
           : 'Reported content requires moderator review.'
+
     case 'moderation_high_value':
       return 'Review the item before taking moderation action.'
+
+    case 'post_removed':
+      return `Reason: ${notification.reason}`
+
     case 'user_suspended':
       return `Suspension ends: ${notification.suspended_until.toDate().toLocaleString()}`
+
     default:
       return `Match score: ${notification.match_score}/100`
   }
@@ -67,15 +89,19 @@ function notificationLink(notification: AppNotification) {
   switch (notification.type) {
     case 'marketplace_eligible':
       return `/marketplace/new/${notification.organization_id}/${notification.post_id}`
+
     case 'moderation_report':
-      // opens the exact report on the Moderator Landing Page
       return notification.report_id
         ? `/organizations/${notification.organization_id}/moderate?reportId=${encodeURIComponent(notification.report_id)}`
         : null
+
     case 'moderation_high_value':
       return `/items/${notification.organization_id}/${notification.post_id}`
+
+    case 'post_removed':
     case 'user_suspended':
       return null
+
     default:
       return `/items/${notification.organization_id}/${notification.matched_post_id}`
   }
@@ -85,12 +111,19 @@ function notificationAction(notification: AppNotification) {
   switch (notification.type) {
     case 'marketplace_eligible':
       return 'Review marketplace options'
+
     case 'moderation_report':
       return notification.report_id
         ? 'Review report'
         : 'Mark as read'
+
     case 'moderation_high_value':
       return 'Review item'
+
+    case 'post_removed':
+    case 'user_suspended':
+      return 'Mark as read'
+
     default:
       return 'View possible match'
   }
@@ -223,8 +256,12 @@ export default function Notifications() {
                   <div className="flex items-start gap-4">
                     <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
                       <Icon
-                        name={notification.type.startsWith('moderation_') ? 'shield' : 'bell'}
-                      />
+                        name={
+                          notification.type.startsWith('moderation_') ||
+                              notification.type === 'post_removed' ||
+                              notification.type === 'user_suspended'                            ? 'shield'
+                            : 'bell'
+                        }                      />
                     </span>
 
                     <div className="min-w-0 flex-1">
