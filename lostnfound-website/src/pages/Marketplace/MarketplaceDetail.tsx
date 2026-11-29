@@ -12,6 +12,8 @@ import {
 import AppShell from '../../components/AppShell'
 import FeedbackState from '../../components/FeedbackState'
 import Avatar from '../../components/Avatar'
+import PostAttachment from '../../components/PostAttachment'
+import { displayAttachments } from '../../services/postMediaTypes'
 import Modal from '../../components/Modal'
 
 export default function MarketplaceDetail() {
@@ -128,6 +130,9 @@ function Detail({
           <h1 className="text-3xl text-primary wrap-break-word">
             {listing.title}
           </h1>
+          {displayAttachments(listing).length > 0 && <div className="relative aspect-4/3 mt-4 bg-secondary">
+            <PostAttachment source={listing} title={listing.title} detail />
+          </div>}
           <p className="mt-5 whitespace-pre-wrap wrap-break-word text-muted-foreground leading-7">
             {listing.description}
           </p>

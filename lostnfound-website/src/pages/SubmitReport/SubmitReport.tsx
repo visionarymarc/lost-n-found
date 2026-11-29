@@ -9,7 +9,7 @@ import { useAuth } from '../../context/auth'
 import { db, storage } from '../../firebase/config'
 import { createPostService, type PostOrganization } from '../../services/posts'
 import { uploadPostMedia } from '../../services/postMedia'
-import type { PostMedia } from '../../services/postMediaTypes'
+import type { PostMedia, SelectedAttachment } from '../../services/postMediaTypes'
 import { listLocations, type OrgLocation } from '../../services/locations'
 import type { ItemCategory } from '../../services/lostFound'
 
@@ -38,12 +38,9 @@ export default function SubmitReport() {
   })
   const [error, setError] = useState('')
   const [checked, setChecked] = useState(false)
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [attachments, setAttachments] = useState<SelectedAttachment[]>([])
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [saveAttempted, setSaveAttempted] = useState(false)
-  const mediaId = useRef(crypto.randomUUID())
-  const uploaded = useRef<{ organizationId: string; media: PostMedia } | null>(null)
-
   const [organizations, setOrganizations] = useState<PostOrganization[]>([])
   const [orgLoading, setOrgLoading] = useState(true)
   const [orgError, setOrgError] = useState('')
@@ -150,17 +147,15 @@ export default function SubmitReport() {
     inFlight.current = true
     setSubmitting(true)
     try {
-      let media: PostMedia[] = []
-      if (selectedFile) {
-        if (!uploaded.current || uploaded.current.organizationId !== form.organizationId) {
-          setUploadProgress(0)
-          const attachment = await uploadPostMedia(storage, {
-            organizationId: form.organizationId, userId: user.uid, postId,
-            mediaId: mediaId.current, file: selectedFile, onProgress: setUploadProgress,
-          })
-          uploaded.current = { organizationId: form.organizationId, media: attachment }
-        }
-        media = [uploaded.current.media]
+      // Stable per-file IDs let the uploader recover earlier files on a partial retry.
+      const media: PostMedia[] = []
+      for (const { id, file } of attachments) {
+        const completed = media.length
+        const attachment = await uploadPostMedia(storage, {
+          organizationId: form.organizationId, userId: user.uid, postId, mediaId: id, file,
+          onProgress: (percent) => setUploadProgress(Math.round((completed * 100 + percent) / attachments.length)),
+        })
+        media.push(attachment)
       }
       setUploadProgress(null)
       setSaveAttempted(true)
@@ -469,10 +464,8 @@ export default function SubmitReport() {
                 value={form.occurredAt}
                 onChange={(value) => update('occurredAt', value)}
               />
-              <PostImagePicker file={selectedFile} onChange={(file) => {
-                setSelectedFile(file)
-                mediaId.current = crypto.randomUUID()
-                uploaded.current = null
+              <PostImagePicker attachments={attachments} onChange={(next) => {
+                setAttachments(next)
                 setError('')
               }} />
               </fieldset>

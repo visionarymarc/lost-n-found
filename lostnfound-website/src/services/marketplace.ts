@@ -22,7 +22,9 @@ export const categories = [
   'bags',
   'other',
 ] as const
-export interface MarketplaceListing {
+import type { MediaSource } from './postMediaTypes'
+
+export interface MarketplaceListing extends MediaSource {
   id: string
   organizationId: string
   source_post_id: string
