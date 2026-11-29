@@ -13,6 +13,7 @@ import {
   getOrganizationMembers,
   updateMemberRole,
   removeOrganizationMember,
+  isOrganizationMemberSuspended,
   type OrganizationMember
 } from '../../services/organizationService.ts'
 
@@ -29,6 +30,7 @@ import { validateUserSignupForm, type UserSignupFormData, type UserSignupFormVal
 import { FunctionsError, httpsCallable } from 'firebase/functions'
 import type { UserSignupResponse } from '../UserSignup/UserSignup.tsx'
 import LoadingStateCard from '../../components/LoadingStateCard.tsx'
+import TemporaryBanModal from '../../components/TemporaryBanModal'
 
 interface OrganizationManagementProps {
   organizationId: string;
@@ -68,6 +70,20 @@ export default function OrganizationManagement({
   const [members, setMembers] = useState<OrganizationMember[]>([])
   const [membersLoading, setMembersLoading] = useState(true)
   const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null)
+
+const [suspensionTarget, setSuspensionTarget] =
+  useState<OrganizationMember | null>(null)
+
+const [membershipTime, setMembershipTime] =
+  useState(() => Date.now())
+
+useEffect(() => {
+  const timer = window.setInterval(() => {
+    setMembershipTime(Date.now())
+  }, 1000)
+
+  return () => window.clearInterval(timer)
+}, [])
 
   // Organization locations
   const [locations, setLocations] = useState<OrgLocation[]>([])
@@ -161,7 +177,7 @@ export default function OrganizationManagement({
       if (result.data && result.data.success === true) {
         setIsSubmitting(false)
         setUserCreated(true)
-        
+
         await fetchMembers()
       }
     } catch (error) {
@@ -410,6 +426,47 @@ useEffect(() => {
 
   const isAdmin = currentMember?.role === 'Administrator'
 
+function canSuspendMember(member: OrganizationMember) {
+  const roles = [
+    'User',
+    'Manager',
+    'Moderator',
+    'Administrator'
+  ]
+
+  if (!currentMember || !user) return false
+
+  if (
+    currentMember.role !== 'Moderator' &&
+    currentMember.role !== 'Administrator'
+  ) {
+    return false
+  }
+
+  if (
+    currentMember.active !== true ||
+    currentMember.banned === true ||
+    isOrganizationMemberSuspended(
+      currentMember,
+      membershipTime,
+    )
+  ) {
+    return false
+  }
+
+  const currentRank = roles.indexOf(currentMember.role)
+  const targetRank = roles.indexOf(member.role)
+
+  return (
+    member.user_id !== user.uid &&
+    member.active === true &&
+    member.banned !== true &&
+    !isOrganizationMemberSuspended(member, membershipTime) &&
+    targetRank >= 0 &&
+    currentRank > targetRank
+  )
+}
+
   const canManageLocations = isLocationManager(
     currentMember?.role ?? ''
   )
@@ -419,7 +476,23 @@ useEffect(() => {
       title="Organization Management"
       description="Manage your organization and its members."
       role={currentMember?.role}
-    >
+    >{suspensionTarget && (
+  <TemporaryBanModal
+    organizationId={organizationId}
+    member={suspensionTarget}
+    onClose={() => setSuspensionTarget(null)}
+    onSuccess={() => {
+      setSuspensionTarget(null)
+
+      setNotice({
+        type: 'success',
+        text: 'Member temporarily suspended successfully.'
+      })
+
+      void fetchMembers()
+    }}
+  />
+)}
       <Stats
         items={[
           {
@@ -612,7 +685,7 @@ useEffect(() => {
                   <th scope="col">Role</th>
                   <th scope="col">Status</th>
                   <th scope="col">Actions</th>
-                  <th scope="col">Kick</th>
+                  <th scope="col">Moderation</th>
                 </tr>
               </thead>
 
@@ -639,9 +712,33 @@ useEffect(() => {
 
                       <td>{member.role}</td>
 
-                      <td>
-                        {member.active ? 'Active' : 'Inactive'}
-                      </td>
+                     <td>
+                              {member.banned ? (
+                        <span className="text-red-600">
+                          Banned
+                        </span>
+                      ) : !member.active ? (
+                        <span>Inactive</span>
+                      ) : isOrganizationMemberSuspended(
+                        member,
+                        membershipTime,
+                      ) ? (
+                        <div>
+                          <span className="font-medium text-red-600">
+                            Suspended
+                          </span>
+
+                          {typeof member.suspended_until?.toDate === 'function' && (
+                            <p className="text-xs text-muted-foreground">
+                              Until{' '}
+                              {member.suspended_until.toDate().toLocaleString()}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <span>Active</span>
+                      )}
+                    </td>
 
                       <td>
                         {updatingMemberId !== member.user_id && (
@@ -697,6 +794,15 @@ useEffect(() => {
                         >
                           Remove
                         </button>
+                                        {canSuspendMember(member) && (
+                        <button
+                          type="button"
+                          className="button-secondary ml-2 text-red-600"
+                          onClick={() => setSuspensionTarget(member)}
+                        >
+                          Suspend
+                        </button>
+                      )}
                       </td>
                     </tr>
                   ))

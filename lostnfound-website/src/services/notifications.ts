@@ -58,12 +58,21 @@ export interface PostRemovedNotification extends NotificationBase {
   reason: string
 }
 
+export interface UserSuspendedNotification extends NotificationBase {
+  type: 'user_suspended'
+  suspension_id: string
+  reason: string
+  duration_hours: number
+  suspended_until: Timestamp
+}
+
 export type AppNotification =
   | MatchNotification
   | MarketplaceNotification
   | ModerationReportNotification
   | ModerationHighValueNotification
   | PostRemovedNotification
+  | UserSuspendedNotification
 
 export function createNotificationService(
   db: Firestore,
