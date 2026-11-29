@@ -688,7 +688,7 @@ export default function Messages() {
                     profilePicture={otherIdentity.profilePicture}
                   />
 
-                  <p className="mt-3 truncate text-xs text-muted-foreground">
+                  <p className="mt-3 truncate text-xs text-muted-foreground font-bold">
                     {conversation.post_title || 'Direct conversation'}
                   </p>
                   <p className="mt-3 truncate text-xs text-muted-foreground">
