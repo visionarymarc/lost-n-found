@@ -27,7 +27,7 @@ import { OrgLayout, Stats } from './OrgUI'
 import Modal from '../../components/Modal'
 import { validateUserSignupForm, type UserSignupFormData, type UserSignupFormValidationResult } from '../../utils/formValidation.ts'
 import { FunctionsError, httpsCallable } from 'firebase/functions'
-import type { UserSignupData, UserSignupResponse } from '../UserSignup/UserSignup.tsx'
+import type { UserSignupResponse } from '../UserSignup/UserSignup.tsx'
 import LoadingStateCard from '../../components/LoadingStateCard.tsx'
 
 interface OrganizationManagementProps {
@@ -100,14 +100,6 @@ export default function OrganizationManagement({
   const [touched, setTouched] = useState<
     Partial<Record<keyof UserSignupFormData, boolean>>
   >({})
-
-  const isFormValid = validateUserSignupForm({
-    userFirstName: form.userFirstName,
-    userLastName: form.userLastName,
-    userEmail: form.userEmail,
-    password: form.password,
-    confirmPassword: form.confirmPassword,
-  }).isValid
 
   function handleBlur(field: keyof UserSignupFormData) {
     setTouched((prev) => ({

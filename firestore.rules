@@ -251,17 +251,8 @@ service cloud.firestore {
           && !request.resource.data.post_id.matches('.*[/].*')
           && exists(reportPost())
           && get(reportPost()).data.author_id != request.auth.uid;
-        allow update: if orgManager(orgId)
-          && resource.data.status == 'Pending'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'action_taken',
-            'moderator_reason', 'reviewed_by', 'reviewer_first_name', 'reviewer_last_name', 'reviewed_at'])
-          && request.resource.data.status == 'Resolved'
-          && request.resource.data.action_taken in ['No action', 'Post deleted']
-          && text(request.resource.data.moderator_reason, 1000)
-          && request.resource.data.reviewed_by == request.auth.uid
-          && optionalText(request.resource.data.get('reviewer_first_name', ''), 80)
-          && optionalText(request.resource.data.get('reviewer_last_name', ''), 80)
-          && request.resource.data.reviewed_at == request.time;
+       // moderation decisions must use resolveModerationReport
+allow update, delete: if false;
       }
       match /posts/{postId} {
         allow read: if postMember(orgId);

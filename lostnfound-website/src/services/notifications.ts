@@ -50,11 +50,20 @@ export interface ModerationHighValueNotification extends NotificationBase {
   post_title: string
 }
 
+export interface PostRemovedNotification extends NotificationBase {
+  type: 'post_removed'
+  report_id: string
+  post_id: string
+  post_title: string
+  reason: string
+}
+
 export type AppNotification =
   | MatchNotification
   | MarketplaceNotification
   | ModerationReportNotification
   | ModerationHighValueNotification
+  | PostRemovedNotification
 
 export function createNotificationService(
   db: Firestore,
