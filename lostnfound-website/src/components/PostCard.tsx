@@ -10,6 +10,7 @@ import MemberIdentity from './MemberIdentity'
 import Modal from './Modal'
 import { displayAttachments } from '../services/postMediaTypes'
 import PostAttachment from './PostAttachment'
+import InterestButton from './InterestButton'
 import SavePostButton from './SavePostButton'
 import { motion } from 'motion/react'
 import {addDoc, collection, doc, getDoc, serverTimestamp} from "firebase/firestore";
@@ -166,6 +167,9 @@ export default function PostCard({
         >
           {post.post_body}
         </p>
+        {detail && user && !mine && !post.resolved && !post.marketplace_listing_id &&
+          post.item_category !== 'identification' && post.creation_date &&
+          <InterestButton key={user.uid + post.id} post={post} uid={user.uid} />}
         {post.post_body.length > 140 && (
           <button
             className="mt-2 text-xs font-semibold text-primary"

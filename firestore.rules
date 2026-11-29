@@ -14,7 +14,9 @@ service cloud.firestore {
       let path = /databases/$(database)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid);
       return request.auth != null && exists(path)
         && get(path).data.active == true
-        && get(path).data.get('banned', false) != true;
+        && get(path).data.get('banned', false) != true
+        && (get(path).data.get('suspended_until', null) == null
+          || (get(path).data.suspended_until is timestamp && get(path).data.suspended_until <= request.time));
     }
 
     function text(value, maxLength) {
@@ -263,6 +265,26 @@ service cloud.firestore {
           && optionalText(request.resource.data.get('reviewer_last_name', ''), 80)
           && request.resource.data.reviewed_at == request.time;
       }
+      match /posts/{postId}/interests/{uid} {
+        function selfMember() {
+          return request.auth != null && request.auth.uid == uid && postMember(orgId);
+        }
+        function eligibleSubscription() {
+          let post = get(/databases/$(database)/documents/organizations/$(orgId)/posts/$(postId)).data;
+          return post.author_id != uid && post.resolved == false
+            && post.item_type in ['lost', 'found'] && post.item_category != 'identification'
+            && post.get('marketplace_listing_id', null) == null
+            && request.resource.data.keys().hasOnly(['created_at', 'source_created_at'])
+            && request.resource.data.created_at == request.time
+            && request.resource.data.source_created_at == post.creation_date;
+        }
+        allow get, delete: if selfMember();
+        allow create: if selfMember() && eligibleSubscription();
+        // A moderator may have removed and a user recreated the parent ID.
+        allow update: if selfMember() && eligibleSubscription()
+          && resource.data.source_created_at != request.resource.data.source_created_at;
+      }
+
       match /posts/{postId} {
         allow read: if postMember(orgId);
         // Creation (including media validation) stays in createPost.

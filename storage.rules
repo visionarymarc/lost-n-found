@@ -4,7 +4,9 @@ service firebase.storage {
     function activeMember(orgId) {
       let membership = firestore.get(/databases/(default)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid));
       return membership.data.active == true
-        && membership.data.get('banned', false) != true;
+        && membership.data.get('banned', false) != true
+        && (membership.data.get('suspended_until', null) == null
+          || (membership.data.suspended_until is timestamp && membership.data.suspended_until <= request.time));
     }
 
     match /post-media/{orgId}/{userId}/{postId}/{mediaId} {
