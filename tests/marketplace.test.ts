@@ -151,3 +151,16 @@ test('interest is private, tied to an accessible post generation and removable',
   await assertFails(setDoc(bob, fields))
   await assertFails(setDoc(doc(client('bob'), 'users/alice/notifications/fake'), { read: false }))
 })
+
+test('only active members read aggregate impact; private reports and totals cannot be written by clients', async () => {
+  const reportPath = 'organizations/campus/marketplace_reports/found'
+  const impactPath = 'organizations/campus/marketplace_stats/impact'
+  await admin.doc(reportPath).set({ seller_id: 'alice', notes: 'Private' })
+  await admin.doc(impactPath).set({ items_sold: 1 })
+  assert.equal((await getDoc(doc(client('bob'), impactPath))).get('items_sold'), 1)
+  await assertFails(getDoc(doc(client('bob'), reportPath)))
+  await assertFails(setDoc(doc(client('alice'), reportPath), { sale_amount_minor: 100 }))
+  await assertFails(setDoc(doc(client('alice'), impactPath), { items_sold: 5 }))
+  await assertFails(getDoc(doc(client('outsider'), impactPath)))
+  await assertFails(setDoc(doc(client('alice'), 'marketplace_interest_jobs/anything'), { cursor: null }))
+})

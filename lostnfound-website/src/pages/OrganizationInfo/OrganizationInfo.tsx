@@ -1,3 +1,4 @@
+import MarketplaceImpact from './MarketplaceImpact'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { db } from '../../firebase/config'
@@ -183,6 +184,7 @@ export default function Community() {
                     </div>
                   )}
                 </dl>
+                <MarketplaceImpact orgId={org.id} />
                 <div className="mt-7 flex flex-wrap gap-3">
                   <Link to="/loggedin" 
                   state={{ selectedOrgId: org.id }}

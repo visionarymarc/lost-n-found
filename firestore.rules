@@ -228,6 +228,11 @@ service cloud.firestore {
       }
 
       // All marketplace mutations run through validated callable functions.
+      // Reports and delivery jobs use Admin SDK access only. Members can read
+      // the one document containing totals without seller identities or notes.
+      match /marketplace_stats/impact {
+        allow get: if postMember(orgId);
+      }
       match /marketplace/{listingId} {
         allow read: if postMember(orgId);
       }
@@ -278,7 +283,8 @@ service cloud.firestore {
             && request.resource.data.created_at == request.time
             && request.resource.data.source_created_at == post.creation_date;
         }
-        allow get, delete: if selfMember();
+        allow delete: if selfMember();
+        allow get: if selfMember() && exists(/databases/$(database)/documents/organizations/$(orgId)/posts/$(postId));
         allow create: if selfMember() && eligibleSubscription();
         // A moderator may have removed and a user recreated the parent ID.
         allow update: if selfMember() && eligibleSubscription()

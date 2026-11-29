@@ -101,11 +101,19 @@ export const transferFoundPost = async (input: ListingInput) =>
       'transferFoundPost',
     )(input)
   ).data
+export interface TransactionReport {
+  sale_amount_minor: number
+  donated_amount_minor: number
+  donation_status: 'none' | 'pledged' | 'reported'
+  charity_name: string
+  transaction_date: string
+  notes: string
+}
+
 export const closeMarketplaceListing = async (input: {
   organizationId: string
   listingId: string
-  status: 'completed' | 'withdrawn'
-}) => (await httpsCallable(functions, 'closeMarketplaceListing')(input)).data
+} & ({ status: 'withdrawn' } | { status: 'completed'; report: TransactionReport })) => (await httpsCallable(functions, 'closeMarketplaceListing')(input)).data
 export const startMarketplaceChat = async (input: {
   organizationId: string
   listingId: string

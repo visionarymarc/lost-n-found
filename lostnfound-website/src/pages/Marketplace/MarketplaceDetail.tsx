@@ -14,6 +14,7 @@ import FeedbackState from '../../components/FeedbackState'
 import Avatar from '../../components/Avatar'
 import PostAttachment from '../../components/PostAttachment'
 import { displayAttachments } from '../../services/postMediaTypes'
+import TransactionReportForm from './TransactionReportForm'
 import Modal from '../../components/Modal'
 
 export default function MarketplaceDetail() {
@@ -228,13 +229,15 @@ function Detail({
           </p>
         </Modal>
       )}
-      {closeStatus && (
-        <Modal
-          title={
-            closeStatus === 'completed'
-              ? 'Mark this listing completed?'
-              : 'Withdraw this listing?'
-          }
+      {closeStatus === 'completed' && listing && <TransactionReportForm listing={listing}
+        onClose={() => setCloseStatus(null)}
+        onSaved={() => {
+          setListing({ ...listing, status: 'completed' })
+          setCloseStatus(null)
+          setError('')
+        }} />}
+      {closeStatus === 'withdrawn' && (
+        <Modal title="Withdraw this listing?"
           onClose={() => {
             if (!busy) setCloseStatus(null)
           }}
