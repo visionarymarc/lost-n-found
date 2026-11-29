@@ -501,7 +501,7 @@ export default function Messages() {
         query(
           collection(db, 'user_messages'),
           where(field, '==', user.uid),
-          orderBy('created_at', 'desc'),
+          orderBy('last_updated_at', 'desc'),
           limit(pageSize),
         ),
         (snapshot) => {
@@ -522,9 +522,13 @@ export default function Messages() {
               ).values(),
             ].sort(
               (a, b) =>
-                (b.created_at?.toMillis() ?? 0) -
-                (a.created_at?.toMillis() ?? 0),
-            ),
+                (b.last_updated_at?.toMillis() ??
+                  b.created_at?.toMillis() ??
+                  0) -
+                (a.last_updated_at?.toMillis() ??
+                  a.created_at?.toMillis() ??
+                  0),
+            )
           )
 
           setHasMore(batches.some((batch) => batch.length === pageSize))
@@ -686,6 +690,17 @@ export default function Messages() {
 
                   <p className="mt-3 truncate text-xs text-muted-foreground">
                     {conversation.post_title || 'Direct conversation'}
+                  </p>
+                  <p className="mt-3 truncate text-xs text-muted-foreground">
+                    {conversation.last_updated_at?.toDate().toLocaleDateString(
+                      undefined,
+                      {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      },
+                    ) ?? ''}
                   </p>
                 </Link>
               )

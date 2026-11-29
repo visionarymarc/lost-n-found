@@ -27,6 +27,7 @@ export interface Conversation {
   poster_last_name?: string
   poster_profile_picture?: string
   created_at: Timestamp | null
+  last_updated_at?: Timestamp | null
   organization_id?: string
   marketplace_listing_id?: string
   post_id?: string
@@ -139,6 +140,13 @@ export function createMessageService(db: Firestore, userId: string) {
           text: cleaned,
           sent_at: serverTimestamp(),
         })
+
+        transaction.update(
+          doc(db, 'user_messages', conversationId),
+          {
+            last_updated_at: serverTimestamp(),
+          }
+        )
       })
     },
   }
