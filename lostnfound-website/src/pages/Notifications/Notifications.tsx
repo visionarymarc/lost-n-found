@@ -20,6 +20,8 @@ function notificationTitle(notification: AppNotification) {
         : 'Reported content needs review'
     case 'moderation_high_value':
       return 'High-value item needs review'
+    case 'post_removed':
+      return 'Your post has been removed'
     default:
       return 'Possible match found'
   }
@@ -33,6 +35,8 @@ function notificationDescription(notification: AppNotification) {
       return `A new policy report was submitted: ${notification.report_title}.`
     case 'moderation_high_value':
       return `“${notification.post_title}” was marked for high-value review.`
+    case 'post_removed':
+      return `Your post "${notification.post_title}" was removed by your organization's moderation team.`
     default:
       return `We found a possible match for your post: ${notification.matched_post_title}.`
   }
@@ -50,6 +54,8 @@ function notificationMeta(notification: AppNotification) {
           : 'Reported content requires moderator review.'
     case 'moderation_high_value':
       return 'Review the item before taking moderation action.'
+    case 'post_removed':
+      return `Reason: ${notification.reason}`
     default:
       return `Match score: ${notification.match_score}/100`
   }
@@ -66,6 +72,8 @@ function notificationLink(notification: AppNotification) {
         : null
     case 'moderation_high_value':
       return `/items/${notification.organization_id}/${notification.post_id}`
+    case 'post_removed':
+      return null
     default:
       return `/items/${notification.organization_id}/${notification.matched_post_id}`
   }
@@ -81,6 +89,8 @@ function notificationAction(notification: AppNotification) {
         : 'Mark as read'
     case 'moderation_high_value':
       return 'Review item'
+    case 'post_removed':
+      return 'Mark as read'
     default:
       return 'View possible match'
   }
@@ -213,8 +223,12 @@ export default function Notifications() {
                   <div className="flex items-start gap-4">
                     <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
                       <Icon
-                        name={notification.type.startsWith('moderation_') ? 'shield' : 'bell'}
-                      />
+                        name={
+                          notification.type.startsWith('moderation_') ||
+                          notification.type === 'post_removed'
+                            ? 'shield'
+                            : 'bell'
+                        }                      />
                     </span>
 
                     <div className="min-w-0 flex-1">
