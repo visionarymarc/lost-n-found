@@ -1,6 +1,6 @@
 
 import { useState, useEffect, type FormEvent } from 'react'
-import { doc, getDoc, updateDoc } from 'firebase/firestore'
+import {doc, getDoc, updateDoc, collection, query, where, getDocs, type Timestamp} from 'firebase/firestore'
 import { db, functions } from '../../firebase/config'
 import Card from '../../components/Card'
 import FormField from '../../components/FormField'
@@ -39,6 +39,26 @@ interface Notice {
   text: string
 }
 
+interface Report {
+    id: string;
+    post_id: string;
+    offender_id: string;
+    reporter_id: string;
+    reporter_first_name: string;
+    reporter_last_name: string;
+    reason: string;
+    description: string;
+    status: 'Pending' | 'Resolved' | 'Dismissed';
+    reported_at: Timestamp;
+
+    action_taken?: 'No action' | 'Post deleted';
+    moderator_reason?: string;
+    reviewed_by?: string;
+    reviewer_first_name?: string;
+    reviewer_last_name?: string;
+    reviewed_at?: Timestamp;
+}
+
 export interface OrgUserSignupData {
   organizationUid: string
   userFirstName: string
@@ -68,7 +88,20 @@ export default function OrganizationManagement({
   const [members, setMembers] = useState<OrganizationMember[]>([])
   const [membersLoading, setMembersLoading] = useState(true)
   const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null)
-
+  const [selectedMember, setSelectedMember] = useState<OrganizationMember | null>(null)
+  const [memberReports, setMemberReports] = useState<Report[]>([]);
+  const [infractionsLoading, setInfractionsLoading] = useState(false);
+  const [infractionsError, setInfractionsError] = useState('');
+  const resolvedCount = memberReports.filter(
+      (report) =>
+          report.status === 'Resolved' &&
+          report.action_taken === 'No action'
+    ).length;
+  const confirmedInfractions = memberReports.filter(
+      (report) =>
+          report.status === 'Resolved' &&
+          report.action_taken === 'Post deleted'
+    ).length;
   // Organization locations
   const [locations, setLocations] = useState<OrgLocation[]>([])
   const [locationsLoading, setLocationsLoading] = useState(true)
@@ -101,13 +134,6 @@ export default function OrganizationManagement({
     Partial<Record<keyof UserSignupFormData, boolean>>
   >({})
 
-  const isFormValid = validateUserSignupForm({
-    userFirstName: form.userFirstName,
-    userLastName: form.userLastName,
-    userEmail: form.userEmail,
-    password: form.password,
-    confirmPassword: form.confirmPassword,
-  }).isValid
 
   function handleBlur(field: keyof UserSignupFormData) {
     setTouched((prev) => ({
@@ -166,7 +192,7 @@ export default function OrganizationManagement({
         memberRole: form.memberRole.trim()
       })
 
-      if (result.data && result.data.success === true) {
+      if (result.data && result.data.success) {
         setIsSubmitting(false)
         setUserCreated(true)
         
@@ -210,7 +236,46 @@ export default function OrganizationManagement({
       })
     }
   }
+  async function viewMemberInfractions(member: OrganizationMember) {
+      if (!organizationId) return;
 
+      setSelectedMember(member);
+      setMemberReports([]);
+      setInfractionsError('');
+      setInfractionsLoading(true);
+
+      try{
+          const reportsQuery = query(
+              collection(
+                  db,
+                  'organizations',
+                  organizationId,
+                  'reports'
+              ),
+              where('offender_id', '==', member.user_id)
+          );
+
+          const snapshot = await getDocs(reportsQuery);
+          const reportList = snapshot.docs.map((reportDoc) => ({
+                id: reportDoc.id,
+                ...reportDoc.data()
+            })) as Report[];
+
+          // Display newest reports first.
+          reportList.sort(
+              (a, b) =>
+                  (b.reported_at?.toMillis() ?? 0) -
+                  (a.reported_at?.toMillis() ?? 0)
+          );
+
+          setMemberReports(reportList);
+        } catch (error) {
+            console.error('Error retrieving member reports:', error);
+            setInfractionsError('Unable to retrieve this member\'s report history.');
+        } finally {
+            setInfractionsLoading(false);
+        }
+    }
   async function handleRoleChange(memberId: string, newRole: string) {
     try {
       setUpdatingMemberId(memberId)
@@ -634,11 +699,20 @@ useEffect(() => {
                     <td colSpan={5}>No members found.</td>
                   </tr>
                 ) : (
-                  members.map((member) => (
-                    <tr key={member.user_id}>
+                    members.map((member) => (
+                        <tr key={member.user_id}>
                       <td>
-                        {member.first_name} {member.last_name}
-                        {member.user_id === user?.uid && (
+                          <button
+                              type="button"
+                              className="text-left font-medium hover:text-primary hover:underline"
+                              onClick={(event) => {
+                                  event.stopPropagation();
+                                  void viewMemberInfractions(member);
+                              }}
+                          >
+                              {member.first_name} {member.last_name}
+                          </button>
+                          {member.user_id === user?.uid && (
                           <span className="ml-2 text-xs text-muted-foreground">
                             (You)
                           </span>
@@ -651,7 +725,7 @@ useEffect(() => {
                         {member.active ? 'Active' : 'Inactive'}
                       </td>
 
-                      <td>
+                      <td onClick={(event) => event.stopPropagation()}>
                         {updatingMemberId !== member.user_id && (
                           <select
                             value={member.role}
@@ -691,7 +765,7 @@ useEffect(() => {
                         )}
                       </td>
 
-                      <td>
+                      <td onClick={(event) => event.stopPropagation()}>
                         <button
                           type="button"
                           onClick={() =>
@@ -1019,6 +1093,85 @@ useEffect(() => {
           )}
         </Modal>
       )}
+        {selectedMember && (
+            <Modal
+                title={`${selectedMember.first_name} ${selectedMember.last_name} — Infraction History`}
+                onClose={() => {
+                    setSelectedMember(null);
+                    setMemberReports([]);
+                    setInfractionsError('');
+                }}
+            >
+                <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                        {/* Confirmed Infractions */}
+                        <div className="rounded-lg border bg-secondary/50 p-4">
+                            <p className="text-sm text-muted-foreground">
+                                Confirmed Infractions
+                            </p>
+                            <p className="text-3xl font-bold text-primary">
+                                {infractionsLoading ? '—' : confirmedInfractions}
+                            </p>
+                        </div>
+                        {/* No Action Taken */}
+                        <div className="rounded-lg border bg-secondary/50 p-4">
+                            <p className="text-sm text-muted-foreground">
+                                No Action Taken
+                            </p>
+                            <p className="text-3xl font-bold text-primary">
+                                {infractionsLoading ? '—' : resolvedCount}
+                            </p>
+                        </div>
+                    </div>
+                    {infractionsLoading ? (
+                        <p>Loading report history...</p>
+                    ) : infractionsError ? (
+                        <p className="text-red-600">{infractionsError}</p>
+                    ) : memberReports.length === 0 ? (
+                        <p className="text-muted-foreground">
+                            This member has no report history.
+                        </p>
+                    ) : (
+                        memberReports.map((report) => (
+                            <div
+                                key={report.id}
+                                className="rounded-lg border p-4 space-y-2"
+                            >
+                                <p>
+                                    <strong>Reason:</strong> {report.reason}
+                                </p>
+
+                                <p>
+                                    <strong>Status:</strong> {report.status}
+                                </p>
+
+                                <p>
+                                    <strong>Outcome:</strong>{' '}
+                                    {report.status === 'Pending'
+                                        ? 'Under review'
+                                        : report.action_taken === 'Post deleted'
+                                            ? 'Confirmed infraction'
+                                            : 'No infraction'}
+                                </p>
+
+                                <p>
+                                    <strong>Date reported:</strong>{' '}
+                                    {report.reported_at?.toDate().toLocaleString() ?? '—'}
+                                </p>
+
+                                {report.moderator_reason && (
+                                    <p>
+                                        <strong>Moderator explanation:</strong>{' '}
+                                        {report.moderator_reason}
+                                    </p>
+                                )}
+                            </div>
+                        ))
+                    )}
+
+                </div>
+            </Modal>
+        )}
     </OrgLayout>
   )
 }
