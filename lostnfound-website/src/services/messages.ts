@@ -1,15 +1,16 @@
 import {
-    collection,
-    doc,
-    runTransaction,
-    serverTimestamp,
-    getDocs,
-    query,
-    where,
-    writeBatch,
-    type Firestore,
-    type Timestamp,
-    deleteDoc,
+  collection,
+  doc,
+  runTransaction,
+  serverTimestamp,
+  getDocs,
+  query,
+  where,
+  writeBatch,
+  type Firestore,
+  type Timestamp,
+  deleteDoc,
+  updateDoc,
 } from 'firebase/firestore'
 import type { Post } from './posts'
 import { httpsCallable } from 'firebase/functions'
@@ -36,6 +37,8 @@ export interface ChatMessage {
   sender_id: string
   text: string
   sent_at: Timestamp | null
+  edited?: boolean
+  edited_at?: Timestamp | null
 }
 
 export function createMessageService(db: Firestore, userId: string) {
@@ -51,13 +54,48 @@ export function createMessageService(db: Firestore, userId: string) {
         { organizationUid: string; postId: string },
         { conversationId: string }
       >(functions, 'createItemChat')
-      
+
       const result = await createItemChat({
         organizationUid: post.organizationId,
         postId: post.id,
       })
 
       return result.data.conversationId
+    },
+
+    async editMessage(
+      conversationId: string,
+      messageId: string,
+      text: string
+    ) {
+      if (
+        !conversationId ||
+        conversationId.includes('/') ||
+        !messageId ||
+        messageId.includes('/')
+      ) {
+        throw new Error('Invalid conversation.')
+      }
+
+      const cleaned = text.trim()
+
+      if (!cleaned || cleaned.length > 5000) {
+        throw new Error('Messages must contain 1–5,000 characters.')
+      }
+
+      const messageRef = doc(
+        db,
+        'user_messages',
+        conversationId,
+        'messages',
+        messageId
+      )
+
+      await updateDoc(messageRef, {
+        text: cleaned,
+        edited: true,
+        edited_at: serverTimestamp(),
+      })
     },
 
     async sendMessage(
@@ -106,41 +144,41 @@ export function createMessageService(db: Firestore, userId: string) {
   }
 }
 
-export async function deletePostConversations(db: Firestore, organizationId: string, postId: string){
-    // Find conversations associated with this post and organization.
-    const conversationsQuery = query(
-        collection(db, 'user_messages'),
-        where('post_id', '==', postId),
-        where('organization_id', '==', organizationId)
+export async function deletePostConversations(db: Firestore, organizationId: string, postId: string) {
+  // Find conversations associated with this post and organization.
+  const conversationsQuery = query(
+    collection(db, 'user_messages'),
+    where('post_id', '==', postId),
+    where('organization_id', '==', organizationId)
+  );
+
+  const conversationsSnapshot = await getDocs(conversationsQuery);
+
+  for (const conversation of conversationsSnapshot.docs) {
+    // Retrieve all messages in this conversation.
+    const messagesRef = collection(
+      db,
+      'user_messages',
+      conversation.id,
+      'messages'
     );
 
-    const conversationsSnapshot = await getDocs(conversationsQuery);
+    const messagesSnapshot = await getDocs(messagesRef);
 
-    for (const conversation of conversationsSnapshot.docs) {
-        // Retrieve all messages in this conversation.
-        const messagesRef = collection(
-            db,
-            'user_messages',
-            conversation.id,
-            'messages'
-        );
+    // Delete messages in batches of 450.
+    for (let i = 0; i < messagesSnapshot.docs.length; i += 450) {
+      const batch = writeBatch(db);
 
-        const messagesSnapshot = await getDocs(messagesRef);
+      const messageChunk = messagesSnapshot.docs.slice(i, i + 450);
 
-        // Delete messages in batches of 450.
-        for (let i = 0; i < messagesSnapshot.docs.length; i += 450) {
-            const batch = writeBatch(db);
+      messageChunk.forEach(message => {
+        batch.delete(message.ref);
+      });
 
-            const messageChunk = messagesSnapshot.docs.slice(i, i + 450);
-
-            messageChunk.forEach(message => {
-                batch.delete(message.ref);
-            });
-
-            await batch.commit();
-        }
-
-        // Delete the conversation after its messages are deleted.
-        await deleteDoc(conversation.ref);
+      await batch.commit();
     }
+
+    // Delete the conversation after its messages are deleted.
+    await deleteDoc(conversation.ref);
+  }
 }
