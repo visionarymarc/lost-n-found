@@ -50,9 +50,7 @@ function MarketplaceFeed({ uid }: { uid: string }) {
     <AppShell>
       <div className="page-heading">
         <div>
-          <p className="eyebrow mb-2">A second chapter</p>
           <h1>Marketplace</h1>
-          <p>Give unclaimed found items a new home in your community.</p>
         </div>
         <Link to="/loggedin?author=me" className="button-primary">
           Your found posts
@@ -282,7 +280,7 @@ function Listings({ orgId, uid }: { orgId: string; uid: string }) {
       )}
       {!loading && !error && !visible.length && (
         <FeedbackState
-          title="Nothing here just yet"
+          title="No listings found"
           description={
             cursor
               ? 'Try another filter or load more listings.'

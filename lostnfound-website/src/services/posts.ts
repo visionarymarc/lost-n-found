@@ -24,6 +24,7 @@ import { httpsCallable } from 'firebase/functions';
 export interface PostOrganization {
   id: string
   name: string
+  logoURL?: string
 }
 export interface Post {
   item_media?: PostMedia[]
@@ -56,10 +57,11 @@ export function createPostService(db: Firestore, userId: string) {
     return doc(db, 'organizations', id)
   }
   return {
-    async listPosts(org: PostOrganization, mine = false, cursor?: PostCursor) {
+    async listPosts(org: PostOrganization, mine = false, cursor?: PostCursor, status: 'all' | 'active' | 'resolved' = 'all') {
       const constraints: QueryConstraint[] = mine
         ? [where('author_id', '==', userId)]
         : []
+      if (status !== 'all') constraints.push(where('resolved', '==', status === 'resolved'))
       constraints.push(orderBy('creation_date', 'desc'))
       if (cursor) {
         if (cursor.ref.parent.path !== `organizations/${org.id}/posts`)
@@ -129,6 +131,7 @@ export function createPostService(db: Firestore, userId: string) {
       return organizations.map((org) => ({
         id: org.id,
         name: org.organization_name,
+        logoURL: org.logoURL,
       }))
     },
     async createPost(

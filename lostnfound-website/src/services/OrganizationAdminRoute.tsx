@@ -56,8 +56,8 @@ export default function OrganizationAdminRoute() {
     return (
       <main className="mx-auto max-w-2xl px-5 py-20">
         <FeedbackState
-          title="A little lost? Let's get you home."
-          description="We couldn't find this page. Your next happy reunion might be just around the corner."
+          title="Page unavailable"
+          description="This page does not exist or you do not have access."
           icon="compass"
         >
           <Link to="/loggedin" className="button-primary">
@@ -72,8 +72,8 @@ export default function OrganizationAdminRoute() {
     return (
       <main className="mx-auto max-w-2xl px-5 py-20">
         <FeedbackState
-          title="A little lost? Let's get you home."
-          description="We couldn't find this page. Your next happy reunion might be just around the corner."
+          title="Page unavailable"
+          description="This page does not exist or you do not have access."
           icon="compass"
         >
           <Link to="/loggedin" className="button-primary">

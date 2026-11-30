@@ -160,7 +160,6 @@ export default function UserSignup() {
           {isSubmitting && submitError.trim().length === 0 && !userCreated ? (
             <LoadingStateCard
               header="Submitting your Registration"
-              body="This will only take a moment"
             />
           ) : !userCreated && submitError.trim().length > 0 ? (
             <Card className="p-8">

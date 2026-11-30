@@ -1,0 +1,41 @@
+/* One saved color follows the user through every layout, including dialogs. */
+:root {
+  --background: color-mix(in srgb, var(--ambient-color) 9%, #f8f9fc);
+  --card: color-mix(in srgb, var(--ambient-color) 3%, #ffffff);
+  --primary: color-mix(in srgb, var(--ambient-color) 38%, #152a52);
+  --primary-hover: color-mix(in srgb, var(--ambient-color) 28%, #10203e);
+  --secondary: color-mix(in srgb, var(--ambient-color) 19%, #f4f6fb);
+  --secondary-foreground: var(--primary);
+  --muted: color-mix(in srgb, var(--ambient-color) 12%, #f2f4f9);
+  --border: color-mix(in srgb, var(--ambient-color) 27%, #dce1eb);
+  --ring: var(--primary);
+  --header-background: color-mix(in srgb, var(--card) 93%, transparent);
+  --surface-hover: color-mix(in srgb, var(--ambient-color) 16%, #f1f4f8);
+  --ambient-strength: 30%;
+}
+
+:root[data-theme='dark'] {
+  --background: color-mix(in srgb, var(--ambient-color) 12%, #101622);
+  --card: color-mix(in srgb, var(--ambient-color) 12%, #1a2231);
+  --primary: color-mix(in srgb, var(--ambient-color) 35%, #e1eaff);
+  --primary-hover: color-mix(in srgb, var(--ambient-color) 25%, #f2f6ff);
+  --secondary: color-mix(in srgb, var(--ambient-color) 28%, #202a3b);
+  --secondary-foreground: var(--primary);
+  --muted: color-mix(in srgb, var(--ambient-color) 18%, #202a3b);
+  --border: color-mix(in srgb, var(--ambient-color) 32%, #344154);
+  --ring: var(--primary);
+  --header-background: color-mix(in srgb, var(--card) 93%, transparent);
+  --surface-hover: color-mix(in srgb, var(--ambient-color) 25%, #253144);
+  --ambient-strength: 24%;
+}
+
+@layer components {
+  .discovery-banner, .community-cover, .organization-cta {
+    background: radial-gradient(ellipse at 95% 0%, color-mix(in srgb, var(--ambient-color) 65%, transparent), transparent 65%), #1d3357;
+  }
+  .organization-avatar { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; flex-shrink: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--card); color: var(--primary); }
+  .organization-avatar img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .organization-avatar-large { width: 88px; height: 88px; border-radius: 20px; }
+  .organization-photo-controls { display: flex; align-items: center; gap: 20px; margin-block: 22px; }
+  .organization-photo-hint { color: var(--muted-foreground); font-size: 0.875rem; line-height: 1.7; margin-top: 10px; }
+}

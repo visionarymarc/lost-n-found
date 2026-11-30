@@ -149,16 +149,24 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/organizations/$(request.resource.data.organization_id)/posts/$(request.resource.data.post_id));
     }
 
+    function validBanner(value) {
+      return value is string && value.size() <= 480000
+        && (value == '' || value.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+'));
+    }
+
     match /profiles/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasAll(['displayName', 'bio', 'workplace', 'school', 'location', 'photoURL', 'updatedAt'])
-        && request.resource.data.keys().hasOnly(['displayName', 'bio', 'workplace', 'school', 'location', 'photoURL', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'bio', 'workplace', 'school', 'location', 'photoURL', 'bannerURL', 'ambientColor', 'updatedAt'])
         && text(request.resource.data.displayName, 80)
         && optionalText(request.resource.data.bio, 500)
         && optionalText(request.resource.data.workplace, 120)
         && optionalText(request.resource.data.school, 120)
         && optionalText(request.resource.data.location, 120)
+        && validBanner(request.resource.data.get('bannerURL', ''))
+        && request.resource.data.get('ambientColor', '#6497b1') is string
+        && request.resource.data.get('ambientColor', '#6497b1').matches('#[0-9a-fA-F]{6}')
         && validAvatar(request.resource.data.photoURL)
         && request.resource.data.updatedAt == request.time;
     }
@@ -232,6 +240,12 @@ service cloud.firestore {
       // Only members of an organization may read its
       // organization document.
       allow get: if member(orgId);
+
+      // Administrators may change only their own organization's bounded image.
+      allow update: if postMember(orgId)
+        && get(/databases/$(database)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid)).data.role == 'Administrator'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['logoURL'])
+        && validAvatar(request.resource.data.logoURL);
 
       match /organization_members/{uid} {
         allow get: if request.auth != null

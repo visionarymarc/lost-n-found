@@ -1,0 +1,70 @@
+@layer components {
+  .landing-page .landing-hero { min-height: 680px; padding-block: 70px; }
+  .welcome-kicker { display: inline-flex; align-items: center; gap: 9px; color: var(--muted-foreground); font-size: 0.875rem; }
+  .landing-page .hero-copy h1 { margin-top: 22px; font-size: clamp(3rem, 5.5vw, 5rem); color: var(--foreground); }
+  .landing-page .hero-copy h1 em { color: var(--primary); }
+  .landing-page .hero-description { font-size: 1rem; line-height: 1.8; }
+  .landing-page .button-primary, .landing-page .button-secondary, .landing-page .button-gold { font-size: 0.875rem; }
+  .landing-page .hero-learn-link { font-size: 0.875rem; }
+  .welcome-scene { position: relative; display: grid; place-items: center; min-width: 0; height: 530px; isolation: isolate; }
+  .welcome-scene::before { content: ''; position: absolute; inset: 2%; z-index: -2; border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--ambient-color) 48%, transparent), transparent 70%); filter: blur(15px); }
+  .welcome-orbit { position: absolute; z-index: -1; width: 104%; aspect-ratio: 1; border: 1px solid color-mix(in srgb, var(--ambient-color) 25%, transparent); border-radius: 50%; }
+  .orbit-two { width: 84%; border-style: dashed; transform: rotate(20deg); }
+  .welcome-board { width: 94%; padding: 26px; border: 1px solid #ffffff24; border-radius: 24px; background: linear-gradient(145deg, #294963, #15283e); color: #fff; box-shadow: 0 36px 70px -24px #162c4c70, inset 0 1px 0 #ffffff22; }
+  .welcome-board-header { display: flex; align-items: center; gap: 12px; font-size: 0.875rem; color: #d1e1ed; }
+  .welcome-board-mark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 11px; background: #ffffff12; color: #efd69f; }
+  .welcome-board h2 { margin-top: 20px; font-size: 1.8rem; }
+  .welcome-filters { display: flex; gap: 8px; margin: 18px 0; }
+  .welcome-filters button { padding: 8px 13px; border-radius: 8px; font-size: 0.875rem; color: #d1e1ed; transition: background 160ms; cursor: pointer; }
+  .welcome-filters button:hover { background: #ffffff12; }
+  .welcome-filters button[aria-pressed='true'] { color: white; background: #ffffff22; }
+  .welcome-filters button:focus-visible { outline-color: white; }
+  .welcome-example-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .welcome-item { min-width: 0; overflow: hidden; border-radius: 14px; background: #fff; color: #233849; }
+  .welcome-item-art { height: 148px; position: relative; display: grid; place-items: center; isolation: isolate; }
+  .welcome-item-found .welcome-item-art { background: #dcece5; color: #356953; }
+  .welcome-item-lost .welcome-item-art { background: #f2e3ca; color: #8c6328; }
+  .welcome-item-art > span { position: absolute; width: 104px; height: 104px; border: 1px solid currentColor; opacity: 0.12; border-radius: 50%; }
+  .welcome-item-art > span::after { content: ''; position: absolute; inset: 10px; border: 1px solid currentColor; border-radius: 50%; }
+  .welcome-item-icon { width: 76px; height: 76px; stroke-width: 1.3; filter: drop-shadow(3px 7px 2px #00000010); transform: rotate(-10deg); transition: transform 220ms; }
+  .welcome-item:hover .welcome-item-icon { transform: rotate(0) translateY(-5px); }
+  .welcome-item-info { padding: 14px; }
+  .welcome-item-status { font-size: 0.75rem; font-weight: 700; color: #356953; }
+  .welcome-item-lost .welcome-item-status { color: #8c6328; }
+  .welcome-item-info h3 { font-size: 0.95rem; letter-spacing: -0.025em; margin-top: 5px; }
+  .welcome-item-info p { display: flex; align-items: center; gap: 3px; color: #596b78; font-size: 0.75rem; margin-top: 8px; }
+  .welcome-board-footer { display: flex; gap: 8px; align-items: center; margin-top: 20px; color: #c9dce9; font-size: 0.75rem; }
+  .welcome-floating-icon { position: absolute; z-index: 1; display: grid; place-items: center; border: 1px solid #ffffff60; box-shadow: 0 12px 30px #142b481a; }
+  .floating-bag { width: 84px; height: 94px; border-radius: 22px; top: 0; right: -6px; background: linear-gradient(145deg, #ebd6b2, #d6ae70); color: #71501d; }
+  .floating-chat { width: 72px; height: 72px; border-radius: 22px; left: -15px; bottom: 4px; background: linear-gradient(145deg, #dceee4, #a5cbb5); color: #356953; }
+  .welcome-chat-check { position: absolute; right: -6px; top: -6px; display: grid; place-items: center; width: 25px; height: 25px; background: #fff; border: 2px solid #d5e7db; border-radius: 50%; }
+  .landing-page #how-it-works { padding-block: 50px 24px; border-top: 1px solid var(--border); }
+  .landing-page .step-card { transition: transform 200ms, box-shadow 200ms; background: var(--card); }
+  .landing-page .step-card:hover { transform: translateY(-4px); box-shadow: var(--elevation-hover); }
+  .welcome-step-icon { width: 48px; height: 48px; padding: 12px; border-radius: 14px; background: var(--secondary); color: var(--primary); }
+  .landing-page .step-card p { font-size: 1rem; line-height: 1.8; }
+  .landing-page .organization-cta p { font-size: 1rem; }
+  @media (min-width: 960px) { .landing-page .landing-hero { grid-template-columns: 1fr 1fr; gap: 70px; } }
+  @media (max-width: 959px) {
+    .landing-page .landing-hero { padding-block: 44px; grid-template-columns: 1fr; gap: 28px; }
+    .welcome-scene { width: 100%; max-width: 520px; margin: auto; }
+  }
+  @media (max-width: 540px) {
+    .landing-page .hero-copy h1 { font-size: 3.5rem; }
+    .welcome-scene { height: 470px; }
+    .welcome-board { padding: 18px; width: 98%; }
+    .welcome-item-art { height: 118px; }
+    .welcome-item-info { padding: 12px 10px; }
+    .welcome-item-info h3 { font-size: 0.875rem; }
+    .welcome-item-info p { flex-wrap: wrap; }
+    .welcome-example-items { gap: 10px; }
+    .floating-bag { right: 0; width: 62px; height: 68px; top: 0; }
+    .floating-chat { left: 0; bottom: -20px; width: 54px; height: 54px; border-radius: 16px; }
+    .landing-page .organization-cta { padding: 28px; }
+    .welcome-item-art > span { width: 90px; height: 90px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .welcome-item-icon, .landing-page .step-card { transition: none; }
+    .welcome-item:hover .welcome-item-icon, .landing-page .step-card:hover { transform: none; }
+  }
+}

@@ -25,7 +25,7 @@ test('public pages, login return path, password reset UI, and mobile navigation'
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toContainText(
-    'Lost happens.',
+    'Campus lost & found.',
   )
   await expect(page).toHaveTitle(/Lost&Found/)
   await page.screenshot({

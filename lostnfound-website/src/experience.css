@@ -5,8 +5,8 @@
   --font-editorial: 'DM Serif Display', Georgia, serif;
   --gradient-start: #244a80;
   --gradient-end: #a87826;
-  --ambient-blue: #729cd110;
-  --ambient-gold: #d9bd8212;
+  --ambient-color: #6497b1;
+  --ambient-strength: 14%;
   --elevation-soft: 0 4px 20px #162c4c05, 0 1px 2px #162c4c04;
   --elevation-hover: 0 12px 32px #162c4c10;
 }
@@ -14,15 +14,17 @@
 :root[data-theme='dark'] {
   --gradient-start: #afceff;
   --gradient-end: #edc784;
-  --ambient-blue: #507cb115;
-  --ambient-gold: #c5a26308;
+  --ambient-strength: 12%;
   --elevation-soft: 0 4px 20px #00000010;
   --elevation-hover: 0 12px 32px #00000030;
 }
 
 @layer base {
   html { scroll-behavior: auto; }
-  body { background-image: radial-gradient(ellipse at 75% 0%, var(--ambient-blue), transparent 50%); }
+  body {
+    background-image: radial-gradient(ellipse 75vw 70vh at 0% 5%, color-mix(in srgb, var(--ambient-color) var(--ambient-strength), transparent), transparent 75%), radial-gradient(ellipse 65vw 65vh at 100% 90%, color-mix(in srgb, var(--ambient-color) var(--ambient-strength), transparent), transparent 75%);
+    background-attachment: fixed;
+  }
   h1, h2, h3 { font-weight: 700; letter-spacing: -0.035em; }
   a, button { touch-action: manipulation; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
@@ -39,6 +41,10 @@
   .icon-button:active, .theme-toggle:active { transform: scale(0.94); }
   .user-menu { width: 254px; padding: 8px; border-radius: 18px; transform-origin: top right; box-shadow: 0 20px 60px #07162c25; }
   .user-menu > a, .user-menu > button { min-height: 44px; border-radius: 11px; }
+  .user-avatar-button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; line-height: 1; flex-shrink: 0; }
+  .user-avatar-button > .avatar { display: flex; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+  .user-avatar-button img { display: block; }
+  .user-avatar-button:hover { box-shadow: 0 0 0 2px var(--accent); }
   .button-primary, .button-secondary, .button-gold, .button-light { min-height: 44px; border-radius: 12px; font-size: 12px; padding: 12px 18px; transition: background 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.2s; }
   .button-primary { box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 13%, transparent), inset 0 1px 0 #ffffff15; }
   .button-primary:hover:not(:disabled), .button-gold:hover:not(:disabled) { transform: translateY(-2px); }
@@ -112,12 +118,14 @@
   .empty-state { padding: 56px 28px; }
   .empty-icon { width: 64px; height: 64px; border-radius: 20px; background: var(--secondary); }
   .empty-state h3 { font-size: 24px; }
-  .auth-page { background-image: radial-gradient(ellipse at 0% 15%, var(--ambient-blue), transparent 55%); }
+  .auth-page { background: transparent; }
+  .auth-layout { max-width: 520px; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  :root[data-theme='dark'] .auth-page, :root[data-theme='dark'] .landing-page { background: transparent; }
   .auth-panel { padding: 36px; }
   .auth-story h1 { font-size: 56px; font-weight: 700; letter-spacing: -0.055em; }
   .auth-story h1 em { font-family: var(--font-editorial); font-weight: 400; }
 
-  .landing-page { overflow: clip; background-image: radial-gradient(ellipse at 80% 6%, var(--ambient-blue), transparent 30%), radial-gradient(ellipse at 5% 18%, var(--ambient-gold), transparent 35%); }
+  .landing-page { overflow: clip; background: transparent; }
   .landing-hero { position: relative; max-width: 1280px; padding: 74px 40px 82px; gap: 44px; }
   .hero-copy h1 { font-size: clamp(46px, 6.2vw, 82px); font-weight: 750; letter-spacing: -0.065em; line-height: 1.08; margin-top: 26px; }
   .hero-copy h1 em { display: inline-block; padding-bottom: 0.07em; font-family: var(--font-editorial); font-weight: 400; letter-spacing: -0.045em; }

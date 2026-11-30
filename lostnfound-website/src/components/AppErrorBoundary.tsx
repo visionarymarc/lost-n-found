@@ -16,7 +16,7 @@ export default class AppErrorBoundary extends Component<
         <main className="grid min-h-screen place-items-center p-6">
           <div className="surface max-w-lg p-8 text-center" role="alert">
             <p className="eyebrow mb-3">Let's get you back on track</p>
-            <h1 className="text-3xl text-primary">A little hiccup.</h1>
+            <h1 className="text-3xl text-primary">Unable to load this page</h1>
             <p className="mt-4 text-sm leading-7 text-muted-foreground">
               This page couldn't be opened. Check your connection and reload to
               get the latest version of Lost&Found.

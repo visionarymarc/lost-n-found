@@ -6,6 +6,7 @@ export interface ProfileContextValue {
   loading: boolean
   error: string
   retry: () => void
+  setAmbientPreview: (color: string | null) => void
 }
 export const ProfileContext = createContext<ProfileContextValue | null>(null)
 export function useProfile() {

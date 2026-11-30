@@ -11,9 +11,7 @@ export default function Help() {
     <>
       <div className="page-heading">
         <div>
-          <p className="eyebrow mb-2">A little guidance goes a long way</p>
-          <h1>Let's bring it home.</h1>
-          <p>Your guide to finding, sharing, and returning with care.</p>
+          <h1>Help & tips</h1>
         </div>
         <Link to="/report/new" className="button-primary">
           <Icon name="plus" className="size-4" />
@@ -52,9 +50,8 @@ export default function Help() {
         ))}
       </div>
       <section className="surface mt-7 p-6 sm:p-8">
-        <p className="eyebrow mb-2">THE LITTLE DETAILS</p>
         <h2 className="mb-6 text-3xl text-primary">
-          Good questions. Helpful answers.
+          Frequently asked questions
         </h2>
         {[
           [
@@ -97,9 +94,9 @@ export default function Help() {
       </section>
       <div className="mt-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-secondary p-6">
         <div>
-          <h2 className="text-2xl text-primary">Need a real person?</h2>
+          <h2 className="text-2xl text-primary">Contact your organization</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Your organization’s lost-and-found office is a good place to start.
+            Find contact details for your organization’s lost-and-found office.
           </p>
         </div>
         <Link to="/info" className="button-secondary">

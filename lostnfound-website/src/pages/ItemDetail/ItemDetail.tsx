@@ -50,7 +50,7 @@ export default function ItemDetail() {
             <Icon name="arrowLeft" className="size-4" />
             Back to discover
           </Link>
-          <h1>A little closer to home.</h1>
+          <h1>Item details</h1>
         </div>
         <button
           className="button-secondary"
@@ -101,7 +101,7 @@ export default function ItemDetail() {
         ) : (
           <FeedbackState
             title="We couldn't find that item"
-            description="The post may no longer be available. Explore the latest items in your community."
+            description="The post may have been removed or your access may have changed."
           >
             <Link to="/loggedin" className="button-primary">
               Browse items

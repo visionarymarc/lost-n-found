@@ -5,6 +5,7 @@ import { db } from '../../firebase/config'
 import { filterSearchResults, loadSearchData, type SearchData } from '../../services/search'
 import AppShell from '../../components/AppShell'
 import Avatar from '../../components/Avatar'
+import OrganizationAvatar from '../../components/OrganizationAvatar'
 import FeedbackState from '../../components/FeedbackState'
 import Icon from '../../components/Icon'
 
@@ -44,7 +45,7 @@ function Results({ data, query, memberId }: { data: SearchData; query: string; m
         {category === 'all' ? total : results[category].length} {(category === 'all' ? total : results[category].length) === 1 ? 'result' : 'results'}{query ? ` for “${query}”` : ''}
       </p>
       {(category === 'all' ? total : results[category].length) === 0 && <FeedbackState
-        title="No matches just yet"
+        title="No matches found"
         description={memberId ? 'This member has no matching items in your communities.' : 'Try another name, item description, category, or location.'}
         icon="search"
       />}
@@ -63,7 +64,7 @@ function Results({ data, query, memberId }: { data: SearchData; query: string; m
           <h2 id="search-organizations" className="mb-3 text-2xl text-primary">Organizations</h2>
           <ul className="search-result-grid">{results.organizations.slice(0, visible).map((org) => <li key={org.id}>
             <Link className="search-result" to={`/info?${new URLSearchParams({ organization: org.id })}`}>
-              <span className="search-result-icon"><Icon name="building" /></span>
+              <OrganizationAvatar name={org.organization_name} photo={org.logoURL} />
               <span className="min-w-0 flex-1"><strong>{org.organization_name}</strong><small>{org.org_room_number || 'Your community'}</small></span>
               <Icon name="chevron" className="size-4 shrink-0" />
             </Link>
@@ -112,7 +113,6 @@ export default function Search() {
   return (
     <AppShell>
       <div className="page-heading"><div>
-        <p className="eyebrow mb-2">Find your connection</p>
         <h1>{memberId ? 'Shared items' : 'Search'}</h1>
         <p>Find people by their shared name, plus organizations and items in your communities.</p>
       </div></div>

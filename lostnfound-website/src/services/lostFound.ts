@@ -55,6 +55,7 @@ export interface Claim {
 
 export interface Organization {
   id: string
+  logoURL?: string
   organization_name: string
   organization_email: string
   org_phone_number: string

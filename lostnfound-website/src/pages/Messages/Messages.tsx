@@ -257,7 +257,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
                   <Icon name="chat" className="size-7" />
                 </span>
                 <h3 className="text-2xl text-primary">
-                  A hello can bring it home.
+                  No messages yet
                 </h3>
                 <p className="mx-auto mt-3 max-w-xs text-sm leading-6 text-muted-foreground">
                   Introduce yourself and share a detail that helps identify the
@@ -342,7 +342,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
                 messageId.current = crypto.randomUUID()
               }}
               className="form-input mt-0! resize-none"
-              placeholder="Write a little hello…"
+              placeholder="Write a message…"
             />
           </label>
 
@@ -448,9 +448,7 @@ export default function Messages() {
     <AppShell>
       <div className={`page-heading ${conversationId ? 'hidden md:flex' : ''}`}>
         <div>
-          <p className="eyebrow mb-2">Good connections start here</p>
           <h1>Chats</h1>
-          <p>A conversation today. A happy reunion tomorrow.</p>
         </div>
 
         <Link to="/loggedin" className="button-primary">
@@ -517,7 +515,7 @@ export default function Messages() {
                   className="mx-auto mb-3 size-8 text-primary/40"
                 />
                 <p className="text-sm font-semibold">
-                  {search ? 'No matching conversations' : 'A little quiet here'}
+                  {search ? 'No matching conversations' : 'No conversations yet'}
                 </p>
                 <p className="mt-3 text-xs leading-6 text-muted-foreground">
                   {search
@@ -600,12 +598,12 @@ export default function Messages() {
           ) : (
             <div className="grid w-full place-items-center bg-background/50">
               <FeedbackState
-                title="Every reunion starts with a hello."
+                title="Select a conversation"
                 description="Choose a conversation, or find an item in your community and send its author a message."
                 icon="chat"
               >
                 <Link to="/loggedin" className="button-primary">
-                  Explore your community
+                  Browse items
                   <Icon name="arrow" className="size-4" />
                 </Link>
               </FeedbackState>

@@ -82,9 +82,7 @@ function TransferForm({
     <AppShell>
       <div className="page-heading">
         <div>
-          <p className="eyebrow mb-2">Your choice, after 90 days</p>
           <h1>Move to Marketplace</h1>
-          <p>Give your unclaimed found item a second chapter.</p>
         </div>
       </div>
       {error && (

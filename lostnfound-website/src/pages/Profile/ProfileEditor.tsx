@@ -1,71 +1,78 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { db } from '../../firebase/config'
 import { useAuth } from '../../context/auth'
-import { createProfileService, profileLimits, type UserProfile } from '../../services/profiles'
-import { prepareProfilePhoto } from '../../utils/profilePhoto'
+import { useProfile } from '../../context/profile'
+import { createProfileService, emptyProfile, type UserProfile } from '../../services/profiles'
+import { prepareProfileBanner, prepareProfilePhoto } from '../../utils/profilePhoto'
 import Avatar from '../../components/Avatar'
 import Icon from '../../components/Icon'
 import Modal from '../../components/Modal'
+import ProfileCover from './ProfileCover'
 
-export default function ProfileEditor({
-  initial,
-  onClose,
-  onSaved,
-}: {
+export default function ProfileEditor({ initial, onClose, onSaved }: {
   initial: UserProfile
   onClose: () => void
   onSaved: () => void
 }) {
   const { user } = useAuth()
+  const { setAmbientPreview } = useProfile()
+  const [baseline] = useState(initial)
   const [form, setForm] = useState(initial)
   const [busy, setBusy] = useState(false)
-  const [photoBusy, setPhotoBusy] = useState(false)
+  const [uploading, setUploading] = useState<'photoURL' | 'bannerURL' | null>(null)
   const [error, setError] = useState('')
+  const [offline, setOffline] = useState(!navigator.onLine)
   const inFlight = useRef(false)
-  const dirty = Object.keys(profileLimits).some(
-    (key) =>
-      form[key as keyof UserProfile] !== initial[key as keyof UserProfile],
-  )
+  const imageInFlight = useRef(false)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const bannerInput = useRef<HTMLInputElement>(null)
+  const dirty = (Object.keys(emptyProfile) as (keyof UserProfile)[]).some((key) => form[key] !== baseline[key])
+  const locked = busy || uploading !== null
+
+  useEffect(() => {
+    setAmbientPreview(form.ambientColor)
+    return () => setAmbientPreview(null)
+  }, [form.ambientColor, setAmbientPreview])
+
   useEffect(() => {
     if (!dirty) return
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
+  useEffect(() => {
+    const online = () => setOffline(false)
+    const offline = () => setOffline(true)
+    window.addEventListener('online', online)
+    window.addEventListener('offline', offline)
+    return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline) }
+  }, [])
   function close() {
-    if (
-      !busy &&
-      !photoBusy &&
-      (!dirty || window.confirm('Discard your unsaved profile changes?'))
-    )
-      onClose()
+    if (!locked && (!dirty || window.confirm('Discard your unsaved profile changes?'))) onClose()
   }
   function update(field: keyof UserProfile, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }))
     setError('')
   }
-  async function photo(file?: File) {
-    if (!file) return
-    setPhotoBusy(true)
+  async function upload(field: 'photoURL' | 'bannerURL', file?: File) {
+    if (!file || locked || imageInFlight.current) return
+    imageInFlight.current = true
+    setUploading(field)
     setError('')
     try {
-      update('photoURL', await prepareProfilePhoto(file))
+      update(field, await (field === 'photoURL' ? prepareProfilePhoto(file) : prepareProfileBanner(file)))
     } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : 'This photo could not be opened.',
-      )
+      setError(error instanceof Error ? error.message : 'This image could not be opened.')
     } finally {
-      setPhotoBusy(false)
+      imageInFlight.current = false
+      setUploading(null)
     }
   }
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!user || inFlight.current || photoBusy) return
+    if (!user || inFlight.current || imageInFlight.current || !dirty) return
+    if (!navigator.onLine) { setError('You’re offline. Reconnect to save your changes.'); return }
+    if (!form.displayName.trim()) { setError('Please enter your display name.'); return }
     inFlight.current = true
     setBusy(true)
     setError('')
@@ -73,154 +80,93 @@ export default function ProfileEditor({
       await createProfileService(db, user.uid).saveProfile(form)
       onSaved()
     } catch {
-      setError(
-        'Your changes could not be saved. Check your connection and try again. Your edits are still here.',
-      )
+      setError('Your changes could not be saved. Check your connection and try again. Your edits are still here.')
     } finally {
       inFlight.current = false
       setBusy(false)
     }
   }
-  return (
-    <Modal title="Make yourself at home" onClose={close}>
-      <form onSubmit={save}>
-        <p className="mb-6 text-sm leading-6 text-muted-foreground">
-          A familiar face. A little about you. Make this space yours.
-        </p>
-        <fieldset disabled={busy || photoBusy} className="space-y-5">
-          <div className="flex items-center gap-5 rounded-2xl bg-background p-4">
-            <Avatar
-              name={form.displayName}
-              photo={form.photoURL}
-              className="size-20 text-2xl"
-            />
-            <div>
-              <label
-                className="button-secondary cursor-pointer"
-                htmlFor="profile-photo"
-              >
-                <Icon name="camera" className="size-4" />
-                {photoBusy ? 'Preparing photo…' : 'Upload photo'}
-              </label>
-              <input
-                id="profile-photo"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                onChange={(event) => {
-                  void photo(event.target.files?.[0])
-                  event.target.value = ''
-                }}
-              />
-              <p className="mt-2 text-xs text-muted-foreground">
-                JPG, PNG, or WebP. Up to 5 MB.
-                <br />
-                Photos are cropped to a square.
-              </p>
-              {form.photoURL && (
-                <button
-                  type="button"
-                  onClick={() => update('photoURL', '')}
-                  className="mt-2 text-xs font-semibold text-red-700"
-                >
-                  Remove photo
-                </button>
-              )}
+
+  return <Modal title="Edit profile" onClose={close} className="simple-profile-editor">
+    <form onSubmit={save}>
+      <fieldset disabled={locked} className="profile-edit-fields">
+        <section aria-label="Banner image" className="profile-banner-editor">
+          <ProfileCover photo={form.bannerURL} compact />
+          <div className="profile-banner-controls">
+            <div className="profile-image-actions">
+              <button type="button" className="button-secondary" onClick={() => bannerInput.current?.click()}>
+                <Icon name="camera" className="size-4" />{uploading === 'bannerURL' ? 'Preparing…' : 'Upload banner'}
+              </button>
+              {form.bannerURL && <button type="button" className="profile-remove-image" onClick={() => update('bannerURL', '')}>Remove banner</button>}
             </div>
           </div>
-          <label className="field-label" htmlFor="profile-name">
-            Display name
-            <input
-              id="profile-name"
-              className="form-input"
-              autoComplete="nickname"
-              required
-              maxLength={80}
-              value={form.displayName}
-              onChange={(event) => update('displayName', event.target.value)}
-            />
-          </label>
-          <label className="field-label" htmlFor="profile-bio">
-            About you{' '}
-            <span className="font-normal text-muted-foreground">
-              (optional)
-            </span>
-            <textarea
-              id="profile-bio"
-              className="form-input"
-              rows={4}
-              maxLength={500}
-              placeholder="A little introduction, your interests, or what brings you here…"
-              value={form.bio}
-              onChange={(event) => update('bio', event.target.value)}
-            />
-            <span className="block text-right text-xs font-normal text-muted-foreground">
-              {form.bio.length}/500
-            </span>
-          </label>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <label className="field-label" htmlFor="profile-school">
-              School
-              <input
-                id="profile-school"
-                className="form-input"
-                maxLength={120}
-                placeholder="Where you learn"
-                value={form.school}
-                onChange={(event) => update('school', event.target.value)}
-              />
-            </label>
-            <label className="field-label" htmlFor="profile-work">
-              Workplace
-              <input
-                id="profile-work"
-                className="form-input"
-                maxLength={120}
-                autoComplete="organization"
-                placeholder="Where you work"
-                value={form.workplace}
-                onChange={(event) => update('workplace', event.target.value)}
-              />
-            </label>
-          </div>
-          <label className="field-label" htmlFor="profile-location">
-            Location
-            <input
-              id="profile-location"
-              className="form-input"
-              maxLength={120}
-              autoComplete="address-level2"
-              placeholder="City or campus, not your home address"
-              value={form.location}
-              onChange={(event) => update('location', event.target.value)}
-            />
-          </label>
-          <p className="flex gap-2 text-xs leading-5 text-muted-foreground">
-            <Icon name="shield" className="mt-0.5 size-4 shrink-0" />
-            Only your display name and photo are visible to other signed-in
-            members. Your other details stay private. School and workplace
-            details do not change organization membership.
-          </p>
-          {error && (
-            <p role="alert" className="notice-error">
-              {error}
-            </p>
-          )}
-          <div className="flex justify-end gap-3 border-t border-border pt-5">
-            <button type="button" onClick={close} className="button-secondary">
-              Cancel
+          <input ref={bannerInput} id="profile-banner" type="file" className="sr-only" tabIndex={-1} aria-label="Upload banner image"
+            accept="image/jpeg,image/png,image/webp" onChange={(event) => { void upload('bannerURL', event.target.files?.[0]); event.target.value = '' }} />
+        </section>
+        <section className="profile-photo-editor" aria-label="Profile picture">
+          <Avatar name={form.displayName} photo={form.photoURL} className="size-16 text-xl" />
+          <div className="profile-image-actions">
+            <button type="button" className="button-secondary" onClick={() => photoInput.current?.click()}>
+              <Icon name="camera" className="size-4" />{uploading === 'photoURL' ? 'Preparing…' : 'Upload photo'}
             </button>
-            <button
-              className="button-primary"
-              disabled={!form.displayName.trim() || busy || photoBusy}
-            >
-              {busy ? 'Saving…' : 'Save changes'}
-              <Icon name="check" className="size-4" />
-            </button>
+            {form.photoURL && <button type="button" className="profile-remove-image" onClick={() => update('photoURL', '')}>Remove photo</button>}
           </div>
-        </fieldset>
-      </form>
-    </Modal>
-  )
+          <input ref={photoInput} id="profile-photo" type="file" className="sr-only" tabIndex={-1} aria-label="Upload profile photo"
+            accept="image/jpeg,image/png,image/webp" onChange={(event) => { void upload('photoURL', event.target.files?.[0]); event.target.value = '' }} />
+        </section>
+        <p className="profile-image-hint">JPG, PNG, or WebP · Up to 5 MB each. Images are cropped to fit.</p>
+        <label className="field-label" htmlFor="profile-name">Display name
+          <input id="profile-name" className="form-input" autoComplete="nickname" required maxLength={80}
+            value={form.displayName} onChange={(event) => update('displayName', event.target.value)} />
+        </label>
+        <div>
+          <label className="field-label" htmlFor="profile-bio">About you <span className="profile-optional">(optional)</span>
+            <textarea id="profile-bio" className="form-input" rows={3} maxLength={500} placeholder="About you"
+              value={form.bio} onChange={(event) => update('bio', event.target.value)} />
+          </label>
+          <p className="profile-character-count">{form.bio.length}/500</p>
+        </div>
+        <div className="profile-form-grid">
+          <label className="field-label" htmlFor="profile-school">School
+            <input id="profile-school" className="form-input" maxLength={120} placeholder="Where you learn"
+              value={form.school} onChange={(event) => update('school', event.target.value)} />
+          </label>
+          <label className="field-label" htmlFor="profile-work">Workplace
+            <input id="profile-work" className="form-input" maxLength={120} autoComplete="organization" placeholder="Where you work"
+              value={form.workplace} onChange={(event) => update('workplace', event.target.value)} />
+          </label>
+        </div>
+        <label className="field-label" htmlFor="profile-location">Location
+          <input id="profile-location" className="form-input" maxLength={120} autoComplete="address-level2" placeholder="City or campus"
+            value={form.location} onChange={(event) => update('location', event.target.value)} />
+        </label>
+        <section className="profile-ambient-settings" aria-label="Website appearance">
+          <label className="profile-light-picker profile-site-lighting" htmlFor="profile-light">
+            <span>Website ambient lighting</span>
+            <input id="profile-light" type="color" value={form.ambientColor} onChange={(event) => update('ambientColor', event.target.value)} />
+          </label>
+          <div className="ambient-swatches" role="group" aria-label="Ambient color presets">
+            {[
+              { name: 'Ocean', color: '#6497b1' }, { name: 'Lavender', color: '#9575cd' },
+              { name: 'Rose', color: '#cc7d99' }, { name: 'Forest', color: '#609b80' },
+              { name: 'Amber', color: '#c29a50' }, { name: 'Slate', color: '#7c899f' },
+            ].map(preset => <button key={preset.name} type="button" aria-label={preset.name}
+              aria-pressed={form.ambientColor.toLowerCase() === preset.color} style={{ backgroundColor: preset.color }}
+              onClick={() => update('ambientColor', preset.color)} />)}
+          </div>
+          <p className="profile-image-hint">Preview instantly. Save to apply across the website.</p>
+        </section>
+        <p className="profile-image-hint">Only your name and profile photo are shared with other members.</p>
+      </fieldset>
+      {error && <p role="alert" className="notice-error mt-4">{error}</p>}
+      {offline && <p role="status" className="notice-error mt-4">You’re offline. Keep this editor open and save when you reconnect.</p>}
+      <div className="profile-editor-footer">
+        <span role="status">{busy ? 'Saving…' : uploading ? 'Preparing image…' : dirty ? 'Unsaved changes' : ''}</span>
+        <div>
+          <button type="button" onClick={close} className="button-secondary" disabled={locked}>Cancel</button>
+          <button type="submit" className="button-primary" disabled={!dirty || !form.displayName.trim() || locked || offline}>{busy ? 'Saving…' : 'Save changes'}</button>
+        </div>
+      </div>
+    </form>
+  </Modal>
 }
-

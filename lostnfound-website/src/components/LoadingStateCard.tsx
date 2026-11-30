@@ -2,7 +2,7 @@ import Card from "./Card";
 
 interface LoadingStateProps {
   header: string;
-  body: string;
+  body?: string;
 }
 
 export default function LoadingStateCard({ header, body }: LoadingStateProps) {
@@ -16,9 +16,9 @@ export default function LoadingStateCard({ header, body }: LoadingStateProps) {
         <h2 className="text-2xl font-serif text-primary mb-2">
           {header}
         </h2>
-        <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
+        {body && <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
           {body}
-        </p>
+        </p>}
       </div>
     </Card>
   )

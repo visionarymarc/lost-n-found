@@ -1,25 +1,26 @@
-import useProfileStats from './useProfileStats'
+import type useProfileActivity from './useProfileActivity'
+import type { ProfileView } from './useProfileActivity'
 
-export default function ProfileStats() {
-  const { stats, loading, error, retry } = useProfileStats()
+export default function ProfileStats({ activity, view, onChange }: {
+  activity: ReturnType<typeof useProfileActivity>
+  view: ProfileView
+  onChange: (view: ProfileView) => void
+}) {
+  const { stats } = activity
   const values = [
-    { label: 'Your posts', value: stats?.total },
-    { label: 'Active posts', value: stats ? stats.total - stats.resolved : undefined },
-    { label: 'Resolved', value: stats?.resolved },
-    { label: 'Communities', value: stats?.communities },
-  ]
+    { id: 'all', label: 'Your posts', value: stats?.total },
+    { id: 'active', label: 'Active posts', value: stats ? stats.total - stats.resolved : undefined },
+    { id: 'resolved', label: 'Resolved', value: stats?.resolved },
+    { id: 'communities', label: 'Communities', value: stats?.organizations.length },
+  ] as const
   return (
-    <section aria-label="Profile statistics" aria-busy={loading}>
-      <dl className="profile-stats">
-        {values.map((stat) => <div key={stat.label}>
-          <dt>{stat.label}</dt>
-          <dd><strong>{loading || error ? '—' : stat.value}</strong></dd>
-        </div>)}
-      </dl>
-      {loading && <p role="status" className="sr-only">Loading your statistics…</p>}
-      {error && <p role="alert" className="notice-error mx-6 mb-6">
-        {error} <button type="button" onClick={retry} className="font-semibold underline">Retry statistics</button>
-      </p>}
+    <section aria-label="Profile statistics">
+      <div className="profile-stats profile-stat-filters" role="group" aria-label="Show profile activity">
+        {values.map(stat => <button key={stat.id} type="button" aria-pressed={view === stat.id}
+          aria-controls="profile-activity" onClick={() => onChange(stat.id)}>
+          <strong>{stat.value ?? '—'}</strong><span>{stat.label}</span>
+        </button>)}
+      </div>
     </section>
   )
 }

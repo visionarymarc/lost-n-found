@@ -31,6 +31,7 @@ import { FunctionsError, httpsCallable } from 'firebase/functions'
 import type { UserSignupResponse } from '../UserSignup/UserSignup.tsx'
 import LoadingStateCard from '../../components/LoadingStateCard.tsx'
 import TemporaryBanModal from '../../components/TemporaryBanModal'
+import OrganizationPhotoEditor from './OrganizationPhotoEditor'
 
 interface OrganizationManagementProps {
   organizationId: string;
@@ -812,6 +813,7 @@ function canSuspendMember(member: OrganizationMember) {
           </div>
         </Card>
 
+        {!membersLoading && isAdmin && <OrganizationPhotoEditor key={organizationId} organizationId={organizationId} name={organizationName} />}
         {!membersLoading && isAdmin && (
           <Card className="app-panel">
             <h2>Organization settings</h2>
@@ -917,7 +919,6 @@ function canSuspendMember(member: OrganizationMember) {
           {isSubmitting ? (
             <LoadingStateCard
               header="Creating User Account"
-              body="This will only take a moment."
             />
           ) : !userCreated && submitError.trim().length > 0 ? (
             <Card className="p-8">

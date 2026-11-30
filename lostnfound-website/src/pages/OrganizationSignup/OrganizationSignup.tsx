@@ -198,7 +198,6 @@ function OrganizationSignup() {
           {isSubmitting && submitError.trim().length === 0 && !orgCreated ? (
             <LoadingStateCard
               header="Submitting your Registration"
-              body="This will only take a moment"
             />
           ) : !orgCreated && submitError.trim().length > 0 ? (
             <Card className="p-8">

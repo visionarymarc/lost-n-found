@@ -26,8 +26,8 @@ export default function AppHeader({
   const [error, setError] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
-  const [hasUnreadNotifications, setHasUnreadNotifications] =
-  useState(false)
+  const [notificationState, setNotificationState] = useState({ uid: '', unread: false })
+  const hasUnreadNotifications = notificationState.uid === user?.uid && notificationState.unread
   const reduced = useReducedMotion()
   useEffect(() => {
     function closeOutside(event: PointerEvent) {
@@ -44,15 +44,12 @@ export default function AppHeader({
     }
   }, [])
   useEffect(() => {
-  if (!user) {
-    setHasUnreadNotifications(false)
-    return
-  }
+  if (!user) return
 
   const notifications = createNotificationService(db, user.uid)
 
   return notifications.subscribeToUnreadCount((count) => {
-    setHasUnreadNotifications(count > 0)
+    setNotificationState({ uid: user.uid, unread: count > 0 })
   })
 }, [user])
   async function logout() {
@@ -88,8 +85,8 @@ export default function AppHeader({
                     )}
               </Link>
               <ThemeToggle />
-              <div className="relative" ref={menu}>
-                <button type="button" aria-label="User menu" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="rounded-full ring-2 ring-transparent transition hover:ring-accent">
+              <div className="relative flex items-center" ref={menu}>
+                <button type="button" aria-label="User menu" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="user-avatar-button">
                   <Avatar name={profile.displayName} photo={profile.photoURL} className="size-10 text-sm" />
                 </button>
                 <AnimatePresence>
@@ -98,7 +95,7 @@ export default function AppHeader({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: reduced ? 0 : -5 }} transition={{ duration: reduced ? 0 : 0.16 }}>
                   <div className="user-menu-identity"><Avatar name={profile.displayName} photo={profile.photoURL} /><span className="min-w-0"><strong>{profile.displayName}</strong><small>{user.email}</small></span></div>
-                  <Link role="menuitem" to="/profile" onClick={() => setMenuOpen(false)}><Icon name="user" className="size-4" />My Stats</Link>
+                  <Link role="menuitem" to="/profile" onClick={() => setMenuOpen(false)}><Icon name="user" className="size-4" />Profile settings</Link>
                   <Link role="menuitem" to="/account" onClick={() => setMenuOpen(false)}><Icon name="shield" className="size-4" />Account & security</Link>
                   <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); void logout() }} disabled={busy}><Icon name="logout" className="size-4" />{busy ? 'Logging out…' : 'Log out'}</button>
                 </motion.div>}
