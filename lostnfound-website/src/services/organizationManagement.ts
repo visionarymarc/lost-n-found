@@ -2,6 +2,7 @@ import {
   collection,
   getDocs,
   type Firestore,
+  type Timestamp,
 } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import { functions } from '../firebase/config'
@@ -16,6 +17,10 @@ export interface OrgMember {
   active: boolean
   banned?: boolean
   profile_picture?: string
+  suspended_until?: Timestamp | null
+  suspended_at?: Timestamp | null
+  suspension_reason?: string
+  suspended_by?: string
 }
 
 export const AVAILABLE_ROLES = [
@@ -55,6 +60,10 @@ export async function listOrgMembers(
         role: data.role || 'User',
         active: data.active !== false,
         banned: Boolean(data.banned),
+        suspended_until: data.suspended_until ?? null,
+        suspended_at: data.suspended_at ?? null,
+        suspension_reason: data.suspension_reason ?? '',
+        suspended_by: data.suspended_by ?? '',
         profile_picture: data.profile_picture || '',
       }
     })
@@ -79,5 +88,42 @@ export async function updateMemberRole(
     memberUid,
     updatedRole,
   })
+  return result.data
+}
+
+export function isMemberSuspended(
+  member: OrgMember,
+  now = Date.now(),
+): boolean {
+  return (member.suspended_until?.toMillis() ?? 0) > now
+}
+
+const temporarilyBanUserCallable = httpsCallable<
+  {
+    organizationId: string
+    memberId: string
+    durationHours: number
+    reason: string
+  },
+  {
+    success: boolean
+    suspensionId: string
+    suspendedUntil: number
+  }
+>(functions, 'temporarilyBanUser')
+
+export async function temporarilyBanMember(
+  organizationId: string,
+  memberId: string,
+  durationHours: number,
+  reason: string,
+) {
+  const result = await temporarilyBanUserCallable({
+    organizationId,
+    memberId,
+    durationHours,
+    reason,
+  })
+
   return result.data
 }
