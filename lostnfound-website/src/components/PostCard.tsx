@@ -180,10 +180,12 @@ export default function PostCard({
           </button>
         )}
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <Icon name="pin" className="size-3.5" />
-            {post.item_location}
-          </span>
+          {post.item_location && post.item_location.trim().length > 0 && (
+            <span className="flex items-center gap-1.5">
+              <Icon name="pin" className="size-3.5" />
+              {post.item_location}
+            </span>
+          )}
           {post.occurred_at && (
             <span className="flex items-center gap-1.5">
               <Icon name="clock" className="size-3.5" />

@@ -24,6 +24,7 @@ import { httpsCallable } from 'firebase/functions';
 export interface PostOrganization {
   id: string
   name: string
+  marketplace_enabled?: boolean
 }
 export interface Post extends MediaSource {
   id: string
@@ -127,6 +128,9 @@ export function createPostService(db: Firestore, userId: string) {
       return organizations.map((org) => ({
         id: org.id,
         name: org.organization_name,
+        ...(org.marketplace_enabled !== undefined
+          ? { marketplace_enabled: org.marketplace_enabled }
+          : {}),
       }))
     },
     async createPost(
@@ -137,7 +141,9 @@ export function createPostService(db: Firestore, userId: string) {
     ): Promise<string> {
       const { functions } = await import('../firebase/config')
       const result = await httpsCallable<unknown, string>(functions, 'createPost')({
-        organizationUid, postId, media,
+        organizationUid,
+        postId,
+        media,
         input: { ...input, occurredAt: input.occurredAt.toISOString() },
       })
       return result.data

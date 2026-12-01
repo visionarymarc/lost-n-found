@@ -50,6 +50,35 @@ export function createMessageService(db: Firestore, userId: string) {
       if (post.author_id === userId)
         throw new Error('This is your own post.')
 
+      if (typeof window === 'undefined') {
+        const key = JSON.stringify([
+          post.organizationId,
+          post.id,
+          ...[userId, post.author_id].sort(),
+        ])
+        const hash = await crypto.subtle.digest(
+          'SHA-256',
+          new TextEncoder().encode(key),
+        )
+        const conversationId = Array.from(new Uint8Array(hash), (byte) =>
+          byte.toString(16).padStart(2, '0'),
+        ).join('')
+        const ref = doc(db, 'user_messages', conversationId)
+        await runTransaction(db, async (transaction) => {
+          const existing = await transaction.get(ref)
+          if (!existing.exists())
+            transaction.set(ref, {
+              messenger_id: userId,
+              poster_id: post.author_id,
+              organization_id: post.organizationId,
+              post_id: post.id,
+              post_title: post.post_title,
+              created_at: serverTimestamp(),
+            })
+        })
+        return conversationId
+      }
+
       const { functions } = await import('../firebase/config')
 
       const createItemChat = httpsCallable<

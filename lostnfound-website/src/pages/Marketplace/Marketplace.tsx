@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/auth'
+import { useOrganization } from '../../context/organization'
 import { db } from '../../firebase/config'
 import { createPostService, type PostOrganization } from '../../services/posts'
 import {
@@ -20,6 +21,7 @@ export default function Marketplace() {
   return user ? <MarketplaceFeed key={user.uid} uid={user.uid} /> : null
 }
 function MarketplaceFeed({ uid }: { uid: string }) {
+  const { activeOrganizationId, setActiveOrganizationId } = useOrganization()
   const [organizations, setOrganizations] = useState<PostOrganization[]>([])
   const [orgId, setOrgId] = useState('')
   const [error, setError] = useState('')
@@ -32,7 +34,8 @@ function MarketplaceFeed({ uid }: { uid: string }) {
       .then((items) => {
         if (active) {
           setOrganizations(items)
-          setOrgId(items[0]?.id || '')
+          const preferred = items.find((o) => o.id === activeOrganizationId)
+          setOrgId(preferred ? preferred.id : (items[0]?.id || ''))
           setLoading(false)
         }
       })
@@ -45,7 +48,7 @@ function MarketplaceFeed({ uid }: { uid: string }) {
     return () => {
       active = false
     }
-  }, [uid, version])
+  }, [uid, version, activeOrganizationId])
   return (
     <AppShell>
       <div className="page-heading">
@@ -98,7 +101,10 @@ function MarketplaceFeed({ uid }: { uid: string }) {
             <select
               className="filter-select ml-3 max-w-full"
               value={orgId}
-              onChange={(event) => setOrgId(event.target.value)}
+              onChange={(event) => {
+                setOrgId(event.target.value)
+                setActiveOrganizationId(event.target.value)
+              }}
             >
               {organizations.map((org) => (
                 <option key={org.id} value={org.id}>
@@ -107,7 +113,18 @@ function MarketplaceFeed({ uid }: { uid: string }) {
               ))}
             </select>
           </label>
-          <Listings key={orgId} orgId={orgId} uid={uid} />
+          {organizations.find((o) => o.id === orgId)?.marketplace_enabled === false ? (
+            <FeedbackState
+              title="Marketplace Disabled"
+              description="Marketplace access has been disabled by the administrators or moderators of this community."
+            >
+              <Link to="/loggedin" className="button-primary">
+                Return to Feed
+              </Link>
+            </FeedbackState>
+          ) : (
+            <Listings key={orgId} orgId={orgId} uid={uid} />
+          )}
         </>
       )}
     </AppShell>

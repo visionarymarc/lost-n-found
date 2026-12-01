@@ -197,7 +197,7 @@ export default function Community() {
                   </Link>
                   {isLocationManager(org.role) && (
                     <Link
-                      to={`/organization-management/${org.id}`}
+                      to={`/organizations/${org.id}/manage`}
                       className="button-secondary"
                     >
                       <Icon name="shield" className="size-4" />

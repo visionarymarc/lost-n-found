@@ -75,7 +75,7 @@ function Results({ data, query, memberId }: { data: SearchData; query: string; m
             <Link className="search-result" to={`/items/${encodeURIComponent(post.organizationId)}/${encodeURIComponent(post.id)}`}>
               <span className="search-result-icon"><Icon name={post.item_type === 'lost' ? 'search' : 'check'} /></span>
               <span className="min-w-0 flex-1"><strong>{post.post_title}</strong>
-                <small>{post.organizationName} · {post.item_location} · {post.resolved ? 'Resolved' : post.item_type === 'lost' ? 'Lost item' : 'Found item'}</small>
+                <small>{post.organizationName}{post.item_location ? ' · ' + post.item_location : ''} · {post.resolved ? 'Resolved' : post.item_type === 'lost' ? 'Lost item' : 'Found item'}</small>
                 <span className="mt-2 line-clamp-2 text-xs leading-6 text-muted-foreground">{post.post_body}</span>
               </span>
               <Icon name="chevron" className="size-4 shrink-0" />

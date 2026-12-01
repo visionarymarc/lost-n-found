@@ -232,6 +232,8 @@ service cloud.firestore {
       // Only members of an organization may read its
       // organization document.
       allow get: if member(orgId);
+      // Organization document mutations (e.g. marketplace_enabled) must be performed through Cloud Functions
+      allow write: if false;
 
       match /organization_members/{uid} {
         allow get: if request.auth != null
