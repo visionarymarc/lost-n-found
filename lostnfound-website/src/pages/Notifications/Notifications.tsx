@@ -13,6 +13,8 @@ import {
 
 function notificationTitle(notification: AppNotification) {
   switch (notification.type) {
+    case 'marketplace_interest':
+      return 'An item you’re interested in is now available'
     case 'marketplace_eligible':
       return 'Your found post is eligible for Marketplace'
 
@@ -37,6 +39,8 @@ function notificationTitle(notification: AppNotification) {
 
 function notificationDescription(notification: AppNotification) {
   switch (notification.type) {
+    case 'marketplace_interest':
+      return `“${notification.post_title}” has been added to your community marketplace.`
     case 'marketplace_eligible':
       return `The 90-day holding period for “${notification.post_title}” has ended. If it is still unclaimed, you can choose to sell or donate it.`
 
@@ -61,6 +65,8 @@ function notificationDescription(notification: AppNotification) {
 
 function notificationMeta(notification: AppNotification) {
   switch (notification.type) {
+    case 'marketplace_interest':
+      return 'Marketplace interest alert'
     case 'marketplace_eligible':
       return 'Nothing is transferred automatically.'
 
@@ -87,6 +93,8 @@ function notificationMeta(notification: AppNotification) {
 
 function notificationLink(notification: AppNotification) {
   switch (notification.type) {
+    case 'marketplace_interest':
+      return `/marketplace/${encodeURIComponent(notification.organization_id)}/${encodeURIComponent(notification.listing_id)}`
     case 'marketplace_eligible':
       return `/marketplace/new/${notification.organization_id}/${notification.post_id}`
 
@@ -109,6 +117,8 @@ function notificationLink(notification: AppNotification) {
 
 function notificationAction(notification: AppNotification) {
   switch (notification.type) {
+    case 'marketplace_interest':
+      return 'View marketplace listing'
     case 'marketplace_eligible':
       return 'Review marketplace options'
 

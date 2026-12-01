@@ -249,6 +249,11 @@ service cloud.firestore {
       }
 
       // All marketplace mutations run through validated callable functions.
+      // Reports and delivery jobs use Admin SDK access only. Members can read
+      // the one document containing totals without seller identities or notes.
+      match /marketplace_stats/impact {
+        allow get: if postMember(orgId);
+      }
       match /marketplace/{listingId} {
         allow read: if postMember(orgId);
       }
@@ -277,6 +282,27 @@ service cloud.firestore {
        // moderation decisions must use resolveModerationReport
 allow update, delete: if false;
       }
+      match /posts/{postId}/interests/{uid} {
+        function selfMember() {
+          return request.auth != null && request.auth.uid == uid && postMember(orgId);
+        }
+        function eligibleSubscription() {
+          let post = get(/databases/$(database)/documents/organizations/$(orgId)/posts/$(postId)).data;
+          return post.author_id != uid && post.resolved == false
+            && post.item_type in ['lost', 'found'] && post.item_category != 'identification'
+            && post.get('marketplace_listing_id', null) == null
+            && request.resource.data.keys().hasOnly(['created_at', 'source_created_at'])
+            && request.resource.data.created_at == request.time
+            && request.resource.data.source_created_at == post.creation_date;
+        }
+        allow delete: if selfMember();
+        allow get: if selfMember() && exists(/databases/$(database)/documents/organizations/$(orgId)/posts/$(postId));
+        allow create: if selfMember() && eligibleSubscription();
+        // A moderator may have removed and a user recreated the parent ID.
+        allow update: if selfMember() && eligibleSubscription()
+          && resource.data.source_created_at != request.resource.data.source_created_at;
+      }
+
       match /posts/{postId} {
         allow read: if postMember(orgId);
         // Creation (including media validation) stays in createPost.

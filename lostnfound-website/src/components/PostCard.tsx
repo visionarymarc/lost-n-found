@@ -8,7 +8,9 @@ import { createMessageService } from '../services/messages'
 import Icon, { type IconName } from './Icon'
 import MemberIdentity from './MemberIdentity'
 import Modal from './Modal'
+import { displayAttachments } from '../services/postMediaTypes'
 import PostAttachment from './PostAttachment'
+import InterestButton from './InterestButton'
 import SavePostButton from './SavePostButton'
 import { motion } from 'motion/react'
 import {addDoc, collection, doc, getDoc, serverTimestamp} from "firebase/firestore";
@@ -24,8 +26,10 @@ const categoryIcons: Record<string, IconName> = {
 export default function PostCard({
   post,
   onUpdate,
+  detail = false,
 }: {
   post: Post
+  detail?: boolean
   onUpdate: (post: Post) => void
 }) {
   const { user } = useAuth()
@@ -34,7 +38,7 @@ export default function PostCard({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState(false)
-  const hasMedia = Boolean(post.item_media?.[0]?.url || post.item_images?.[0])
+  const hasMedia = displayAttachments(post).length > 0
   const mine = user?.uid === post.author_id
   const reduced = useReducedMotion()
     const [reportOpen, setReportOpen] = useState(false)
@@ -133,7 +137,7 @@ export default function PostCard({
               ? 'Lost item'
               : 'Found item'}
         </span>
-        {hasMedia ? <PostAttachment post={post} /> : (
+        {hasMedia ? <PostAttachment key={post.id} source={post} title={post.post_title} detail={detail} /> : (
           <Icon
             name={categoryIcons[post.item_category] ?? 'grid'}
             className="post-item-icon"
@@ -163,6 +167,9 @@ export default function PostCard({
         >
           {post.post_body}
         </p>
+        {detail && user && !mine && !post.resolved && !post.marketplace_listing_id &&
+          post.item_category !== 'identification' && post.creation_date &&
+          <InterestButton key={user.uid + post.id} post={post} uid={user.uid} />}
         {post.post_body.length > 140 && (
           <button
             className="mt-2 text-xs font-semibold text-primary"

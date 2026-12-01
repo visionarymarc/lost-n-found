@@ -13,7 +13,8 @@ before(async () => {
   })
   await env.withSecurityRulesDisabled(async (context) => {
     for (const [uid, data] of Object.entries({
-      alice: { active: true }, banned: { active: true, banned: true }, inactive: { active: false },
+      alice: { active: true }, banned: { active: true, banned: true },
+      suspended: { active: true, suspended_until: new Date(Date.now() + 60000) }, inactive: { active: false },
     })) {
       await setDoc(doc(context.firestore(), 'organizations/campus/organization_members', uid), data)
     }
@@ -36,7 +37,7 @@ test('active owner uploads and reads; overwrite and deletion are blocked', async
   await assertFails(deleteObject(target))
 })
 test('rejects anonymous, nonmember, banned, inactive and impersonated uploads', async () => {
-  for (const uid of [null, 'outsider', 'banned', 'inactive']) await assertFails(upload(object(uid)))
+  for (const uid of [null, 'outsider', 'banned', 'suspended', 'inactive']) await assertFails(upload(object(uid)))
   await assertFails(upload(object('alice', crypto.randomUUID(), 'someone-else')))
 })
 test('rejects empty, oversized, unsupported and published-post uploads', async () => {
