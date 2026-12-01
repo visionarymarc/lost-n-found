@@ -1,3 +1,4 @@
+import TermsAgreement from '../../components/TermsAgreement'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/auth'
@@ -39,6 +40,8 @@ function TransferForm({
   const [condition, setCondition] = useState('good')
   const [kind, setKind] = useState('donation')
   const [confirmed, setConfirmed] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [termsError, setTermsError] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -132,7 +135,12 @@ function TransferForm({
           className="surface mx-auto max-w-2xl space-y-5 p-6"
           onSubmit={async (event) => {
             event.preventDefault()
-            if (busy || !confirmed) return
+            if (busy) return
+            if (!termsAccepted) {
+              setTermsError('Please agree to the Marketplace Terms of Service before transferring.')
+              return
+            }
+            if (!confirmed) return
             setBusy(true)
             setError('')
             try {
@@ -215,8 +223,18 @@ function TransferForm({
             I confirm this item is still unclaimed and I want to move it to
             Marketplace.
           </label>
+          <TermsAgreement
+            variant="marketplace"
+            checked={termsAccepted}
+            onChange={(checked) => {
+              setTermsAccepted(checked)
+              setTermsError('')
+            }}
+            disabled={busy}
+            error={termsError}
+          />
           <div className="flex gap-3">
-            <button className="button-primary" disabled={busy || !confirmed}>
+            <button className="button-primary" disabled={busy || !confirmed || !termsAccepted}>
               {busy ? 'Moving…' : 'Create marketplace listing'}
             </button>
             <Link className="button-secondary" to="/marketplace">

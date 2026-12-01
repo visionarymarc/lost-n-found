@@ -1,3 +1,4 @@
+import TermsAgreement from '../../components/TermsAgreement'
 import Footer from '../../components/Footer'
 import LoginNavbar from '../../components/LoginNavbar'
 import Card from '../../components/Card'
@@ -40,6 +41,8 @@ const createOrganization = httpsCallable<
 
 // US-05 - Register an Organization
 function OrganizationSignup() {
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [termsError, setTermsError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [orgCreated, setOrgCreated] = useState(false)
@@ -116,6 +119,11 @@ function OrganizationSignup() {
 
     // Prevent duplicate submissions.
     if (isSubmitting) return
+
+    if (!termsAccepted) {
+      setTermsError('Please agree to the Terms of Service before registering.')
+      return
+    }
 
     // Validate all form fields before contacting Firebase
     const validationResult = validateOrgSignupForm({
@@ -469,9 +477,19 @@ function OrganizationSignup() {
                         {submitError}
                       </p>
                     )}
+                    <TermsAgreement
+                      variant="general"
+                      checked={termsAccepted}
+                      onChange={(checked) => {
+                        setTermsAccepted(checked)
+                        setTermsError('')
+                      }}
+                      disabled={isSubmitting}
+                      error={termsError}
+                    />
                     <button
                       type="submit"
-                      disabled={!isFormValid || isSubmitting}
+                      disabled={!isFormValid || isSubmitting || !termsAccepted}
                       className="px-8 py-3 rounded-(--radius) bg-primary text-primary-foreground font-semibold text-sm hover:bg-(--primary-hover) transition-colors shadow-md disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                     >
                       {isSubmitting ? 'Registering...' : 'Sign Up'}

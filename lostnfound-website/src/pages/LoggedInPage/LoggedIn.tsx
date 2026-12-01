@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../context/profile'
 import { usePostFeed } from '../../hooks/usePostFeed'
+import { useOrganization } from '../../context/organization'
 import AppShell from '../../components/AppShell'
 import Icon from '../../components/Icon'
 import PostCollection from '../../components/PostCollection'
@@ -27,14 +28,21 @@ export default function Home() {
 
   const mine = params.get('author') === 'me'
 
+  const { activeOrganizationId, setActiveOrganizationId } = useOrganization()
+
   const [selectedOrganizationId, setSelectedOrganizationId] =
-    useState<string | null>(navigationOrgId)
+    useState<string | null>(navigationOrgId || activeOrganizationId)
 
   // Update the selection when navigating to Home
   // with a different organization.
   useEffect(() => {
-    setSelectedOrganizationId(navigationOrgId)
-  }, [navigationOrgId])
+    if (navigationOrgId) {
+      setSelectedOrganizationId(navigationOrgId)
+      setActiveOrganizationId(navigationOrgId)
+    } else if (activeOrganizationId && !selectedOrganizationId) {
+      setSelectedOrganizationId(activeOrganizationId)
+    }
+  }, [navigationOrgId, activeOrganizationId, selectedOrganizationId, setActiveOrganizationId])
 
   function setMine(value: boolean) {
     setParams(
@@ -60,9 +68,11 @@ export default function Home() {
       selectedOrganizationId === null &&
       feed.organizations.length > 0
     ) {
-      setSelectedOrganizationId(feed.organizations[0].id)
+      const firstId = feed.organizations[0].id
+      setSelectedOrganizationId(firstId)
+      setActiveOrganizationId(firstId)
     }
-  }, [feed.organizations, selectedOrganizationId])
+  }, [feed.organizations, selectedOrganizationId, setActiveOrganizationId])
 
   return (
     <AppShell>
@@ -156,7 +166,10 @@ export default function Home() {
         mine={mine}
         onMineChange={setMine}
         selectedOrganizationId={selectedOrganizationId}
-        onOrganizationChange={setSelectedOrganizationId}
+        onOrganizationChange={(id) => {
+          setSelectedOrganizationId(id)
+          setActiveOrganizationId(id)
+        }}
       />
     </AppShell>
   )

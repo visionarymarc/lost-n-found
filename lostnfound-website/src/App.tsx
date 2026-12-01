@@ -11,6 +11,7 @@ import { useAuth } from './context/auth'
 import ScrollToTop from './components/ScrollToTop'
 import AppHeader from './components/AppHeader'
 import FeedbackState from './components/FeedbackState'
+import MarketplaceRouteGuard from './components/MarketplaceRouteGuard'
 
 const LandingPage = lazy(() => import('./pages/LandingPage/LandingPage'))
 const UserLogin = lazy(() => import('./pages/UserLogin/UserLogin'))
@@ -24,9 +25,6 @@ const Account = lazy(() => import('./pages/Account/Account'))
 const Messages = lazy(() => import('./pages/Messages/Messages'))
 const Community = lazy(
   () => import('./pages/OrganizationInfo/OrganizationInfo'),
-)
-const OrganizationManagement = lazy(
-  () => import('./pages/OrganizationManagement/OrganizationManagement'),
 )
 const SubmitReport = lazy(() => import('./pages/SubmitReport/SubmitReport'))
 const ItemDetail = lazy(() => import('./pages/ItemDetail/ItemDetail'))
@@ -110,9 +108,9 @@ export default function App() {
               </Protected>
             }
           />
-          <Route path="/marketplace" element={<Protected><Marketplace /></Protected>} />
-          <Route path="/marketplace/new/:organizationId/:postId" element={<Protected><TransferFoundPost /></Protected>} />
-          <Route path="/marketplace/:organizationId/:listingId" element={<Protected><MarketplaceDetail /></Protected>} />
+          <Route path="/marketplace" element={<Protected><MarketplaceRouteGuard><Marketplace /></MarketplaceRouteGuard></Protected>} />
+          <Route path="/marketplace/new/:organizationId/:postId" element={<Protected><MarketplaceRouteGuard><TransferFoundPost /></MarketplaceRouteGuard></Protected>} />
+          <Route path="/marketplace/:organizationId/:listingId" element={<Protected><MarketplaceRouteGuard><MarketplaceDetail /></MarketplaceRouteGuard></Protected>} />
           <Route path="/notifications" element={<Protected><Notifications /></Protected>} />
           <Route path="/account" element={<Protected><Account /></Protected>} />
           <Route path="/search" element={<Protected><Search /></Protected>} />
@@ -130,7 +128,7 @@ export default function App() {
             path="/organization-management/:organizationId"
             element={
               <Protected>
-                <OrganizationManagement />
+                <OrganizationAdminRoute />
               </Protected>
             }
           />

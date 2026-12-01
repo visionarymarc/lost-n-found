@@ -2243,55 +2243,23 @@ test(
     )
   }
 )
-test('post organization lookup and creation use the new organization hierarchy', async () => {
-  const { createPostService } = await import('../lostnfound-website/src/services/posts.ts')
+test('post creation requires Cloud Functions; authors can resolve through Firestore', async () => {
   await env.withSecurityRulesDisabled(async context => {
     const database = context.firestore() as unknown as Firestore
-    await setDoc(doc(database, 'organizations/campus'), { organization_name: 'Campus' })
     await setDoc(doc(database, 'organizations/campus/organization_members/alice'), { user_id: 'alice', active: true })
-    await setDoc(doc(database, 'organizations/campus/organization_members/bob'), { user_id: 'bob', active: false })
-    await setDoc(doc(database, 'organizations/campus/organization_members/carol'), { user_id: 'carol', active: false, banned: true })
+    await setDoc(doc(database, 'organizations/campus/posts/found'), {
+      author_id: 'alice', post_title: 'Bag', resolved: false, item_images: [],
+    })
   })
-  const posts = createPostService(db('alice'), 'alice')
-  assert.deepEqual(await posts.listOrganizations(), [{ id: 'campus', name: 'Campus' }])
-  assert.equal((await service('alice').getMyOrganization())?.id, 'campus')
-  assert.equal(await service('bob').getMyOrganization(), null)
-  assert.equal(await service('carol').getMyOrganization(), null)
-  assert.deepEqual(await createPostService(db('bob'), 'bob').listOrganizations(), [])
-  assert.deepEqual(await createPostService(db('carol'), 'carol').listOrganizations(), [])
-  for (const type of ['lost', 'found'] as const) {
-    const postId = await posts.createPost('campus', { ...input, type, title: '  Blue backpack  ' }, type)
-    const snapshot = await getDoc(doc(db('alice'), 'organizations/campus/posts', postId))
-    assert.equal(snapshot.data()?.post_title, 'Blue backpack')
-    assert.equal(snapshot.data()?.item_type, type)
-    assert.equal(snapshot.data()?.author_id, 'alice')
-    assert.equal(snapshot.data()?.resolved, false)
-    assert.deepEqual(snapshot.data()?.item_images, [])
-    assert.ok(snapshot.data()?.creation_date instanceof Timestamp)
-  }
-  for (const uid of ['bob', 'carol', 'outsider']) {
-    await assertFails(createPostService(db(uid), uid).createPost('campus', input, uid))
-    await assertFails(getDoc(doc(db(uid), 'organizations/campus/posts/found')))
-  }
-  await assertFails(posts.createPost('other-campus', input, 'forbidden'))
-  await assertFails(getDocs(collection(db('alice'), 'organizations/campus/organization_members')))
-  await assertFails(setDoc(doc(db('outsider'), 'organizations/campus/organization_members/outsider'), { user_id: 'outsider', active: true }))
-  const valid = (await getDoc(doc(db('alice'), 'organizations/campus/posts/found'))).data()!
-  const invalid = [
-    { author_id: 'bob' }, { resolved: true }, { post_title: ' ' },
-    { post_body: 'x'.repeat(2001) }, { item_location: '' }, { item_type: 'sale' },
-    { item_category: 'invalid' }, { item_images: ['https://example.com/image.png'] },
-    { occurred_at: Timestamp.fromMillis(Date.now() + 86400000) }, { unexpected: true },
-  ]
-  for (const [i, change] of invalid.entries()) {
-    await assertFails(setDoc(doc(db('alice'), 'organizations/campus/posts', `bad-${i}`), {
-      ...valid, creation_date: serverTimestamp(), ...change,
+  assert.ok((await getDoc(doc(db('alice'), 'organizations/campus/posts/found'))).exists())
+  for (const uid of ['alice', 'outsider']) {
+    await assertFails(setDoc(doc(db(uid), 'organizations/campus/posts/new'), {
+      author_id: uid, post_title: 'Bag', resolved: false, item_images: [],
     }))
+    await (uid === 'alice' ? assertSucceeds : assertFails)(updateDoc(doc(db(uid), 'organizations/campus/posts/found'), { resolved: true }))
+    await assertFails(deleteDoc(doc(db(uid), 'organizations/campus/posts/found')))
   }
-  await updateDoc(doc(db('alice'), 'organizations/campus/posts/found'), { resolved: true })
-  assert.equal((await getDoc(doc(db('alice'), 'organizations/campus/posts/found'))).data()?.resolved, true)
-  const anonymous = env.unauthenticatedContext().firestore() as unknown as Firestore
-  await assertFails(getDoc(doc(anonymous, 'organizations/campus/posts/found')))
+  await assertFails(getDoc(doc(db('outsider'), 'organizations/campus/posts/found')))
 })
 
 test('profiles persist privately, share only a name/photo, and cannot grant privileges', async () => {
@@ -2349,7 +2317,9 @@ test('search includes older posts and paginated public names while respecting or
     }
     await batch.commit()
   })
-  const result = await loadSearchData(db('alice'), 'alice')
+  const { createPostService } = await import('../lostnfound-website/src/services/posts.ts')
+  const fixtureService = createPostService(db('alice'), 'alice')
+  const result = await loadSearchData(db('alice'), 'alice', undefined, fixtureService)
   assert.equal(result.users.length, 102)
   assert.equal(result.posts.length, 26)
   assert.deepEqual(result.organizations.map((org) => org.id), ['campus'])
@@ -2372,74 +2342,165 @@ test('search includes older posts and paginated public names while respecting or
   await assert.rejects(loadSearchData(db('alice'), 'alice', controller.signal), { name: 'AbortError' })
 })
 
-test('post history filters by owner, paginates, counts, and only authors can resolve', async () => {
-  const { createPostService } = await import('../lostnfound-website/src/services/posts.ts')
-  const alice = createPostService(db('alice'), 'alice')
-  const bob = createPostService(db('bob'), 'bob')
-  for (let i = 0; i < 25; i++) await alice.createPost('campus', input, `alice-post-${i}`)
-  await bob.createPost('campus', input, 'bob-post')
-  const first = await alice.listPosts({ id: 'campus', name: 'Campus' }, true)
-  assert.equal(first.posts.length, 24)
-  assert.ok(first.posts.every(post => post.author_id === 'alice'))
-  assert.ok(first.cursor)
-  const next = await alice.listPosts({ id: 'campus', name: 'Campus' }, true, first.cursor)
-  assert.equal(next.posts.length, 1)
-  assert.equal(new Set([...first.posts, ...next.posts].map(post => post.id)).size, 25)
-  assert.equal(next.cursor, undefined)
-  await alice.setResolved('campus', 'alice-post-0', true)
-  assert.deepEqual(await alice.getMyCounts('campus'), { total: 25, resolved: 1 })
-  await assertFails(bob.setResolved('campus', 'alice-post-0', false))
-  await assertFails(updateDoc(doc(db('alice'), 'organizations/campus/posts/alice-post-0'), { post_title: 'Forged title' }))
-  await assertFails(updateDoc(doc(db('alice'), 'organizations/campus/posts/alice-post-0'), { author_id: 'bob' }))
-  await assertFails(updateDoc(doc(db('alice'), 'organizations/campus/posts/alice-post-0'), { resolved: 'yes' }))
-  await alice.setResolved('campus', 'alice-post-0', false)
-  assert.deepEqual(await alice.getMyCounts('campus'), { total: 25, resolved: 0 })
-  await assertFails(createPostService(db('outsider'), 'outsider').listPosts({ id: 'campus', name: 'Campus' }))
-})
+// post creation, pagination, counts and resolution authorization are exercised
+// against the real callable functions by scripts/test-post-media.mjs.
 
 test('item conversations are private, immutable, and messages cannot impersonate another sender', async () => {
-  const { createPostService } = await import('../lostnfound-website/src/services/posts.ts')
-  const { createMessageService } = await import('../lostnfound-website/src/services/messages.ts')
-  const posts = createPostService(db('alice'), 'alice')
-  await posts.createPost('campus', input, 'chat-item')
-  const post = (await posts.getPost('campus', 'chat-item'))!
+  const { createMessageService } = await import(
+    '../lostnfound-website/src/services/messages.ts'
+  )
+
+  const conversationId = 'chat-item-conversation'
+
+  await env.withSecurityRulesDisabled(async context => {
+    const database = context.firestore()
+
+    await setDoc(
+      doc(database, 'organizations/campus/posts/chat-item'),
+      {
+        author_id: 'alice',
+        post_title: 'Blue backpack',
+        item_type: 'found',
+        item_category: 'bags',
+        resolved: false,
+        creation_date: Timestamp.now(),
+      }
+    )
+
+    await setDoc(
+      doc(database, 'user_messages', conversationId),
+      {
+        messenger_id: 'bob',
+        poster_id: 'alice',
+        organization_id: 'campus',
+        post_id: 'chat-item',
+        post_title: 'Blue backpack',
+        created_at: Timestamp.now(),
+      }
+    )
+  })
+
   const bob = createMessageService(db('bob'), 'bob')
   const alice = createMessageService(db('alice'), 'alice')
-  const conversationId = await bob.startConversation(post)
-  assert.equal(await bob.startConversation(post), conversationId)
-  const conversationRef = (uid: string) => doc(db(uid), 'user_messages', conversationId)
+
+  const conversationRef = (uid: string) =>
+    doc(db(uid), 'user_messages', conversationId)
+
   assert.ok((await getDoc(conversationRef('alice'))).exists())
   assert.ok((await getDoc(conversationRef('bob'))).exists())
+
   await assertFails(getDoc(conversationRef('carol')))
   await assertFails(getDocs(collection(db('carol'), 'user_messages')))
-  assert.equal((await getDocs(query(collection(db('bob'), 'user_messages'), where('messenger_id', '==', 'bob')))).size, 1)
-  assert.equal((await getDocs(query(collection(db('alice'), 'user_messages'), where('poster_id', '==', 'alice')))).size, 1)
-  await assertFails(updateDoc(conversationRef('bob'), { poster_id: 'carol' }))
+
+  assert.equal(
+    (await getDocs(query(
+      collection(db('bob'), 'user_messages'),
+      where('messenger_id', '==', 'bob')
+    ))).size,
+    1
+  )
+
+  assert.equal(
+    (await getDocs(query(
+      collection(db('alice'), 'user_messages'),
+      where('poster_id', '==', 'alice')
+    ))).size,
+    1
+  )
+
+  await assertFails(
+    updateDoc(conversationRef('bob'), { poster_id: 'carol' })
+  )
+
   await assertFails(deleteDoc(conversationRef('bob')))
-  await bob.sendMessage(conversationId, 'I can describe this backpack.', 'message-one')
-  await bob.sendMessage(conversationId, 'I can describe this backpack.', 'message-one')
-  await alice.sendMessage(conversationId, 'Great! What is inside?', 'message-two')
-  const messages = (uid: string) => collection(conversationRef(uid), 'messages')
+
+  await bob.sendMessage(
+    conversationId,
+    'I can describe this backpack.',
+    'message-one'
+  )
+
+  await bob.sendMessage(
+    conversationId,
+    'I can describe this backpack.',
+    'message-one'
+  )
+
+  await alice.sendMessage(
+    conversationId,
+    'Great! What is inside?',
+    'message-two'
+  )
+
+  const messages = (uid: string) =>
+    collection(conversationRef(uid), 'messages')
+
   assert.equal((await getDocs(messages('alice'))).size, 2)
+
   await assertFails(getDocs(messages('carol')))
-  await assertFails(createMessageService(db('carol'), 'carol').sendMessage(conversationId, 'Intruder', 'message-three'))
-  await assertFails(setDoc(doc(messages('bob'), 'forged'), { sender_id: 'alice', text: 'Impersonation', sent_at: serverTimestamp() }))
-  for (const change of [{ text: ' ' }, { text: 'x'.repeat(5001) }, { sent_at: Timestamp.fromMillis(0) }, { attachment: 'unvalidated' }]) {
-    await assertFails(setDoc(doc(messages('bob'), 'invalid'), { sender_id: 'bob', text: 'Hello', sent_at: serverTimestamp(), ...change }))
+
+  await assertFails(
+    createMessageService(db('carol'), 'carol')
+      .sendMessage(conversationId, 'Intruder', 'message-three')
+  )
+
+  await assertFails(
+    setDoc(doc(messages('bob'), 'forged'), {
+      sender_id: 'alice',
+      text: 'Impersonation',
+      sent_at: serverTimestamp(),
+    })
+  )
+
+  for (const change of [
+    { text: ' ' },
+    { text: 'x'.repeat(5001) },
+    { sent_at: Timestamp.fromMillis(0) },
+    { attachment: 'unvalidated' },
+  ]) {
+    await assertFails(
+      setDoc(doc(messages('bob'), 'invalid'), {
+        sender_id: 'bob',
+        text: 'Hello',
+        sent_at: serverTimestamp(),
+        ...change,
+      })
+    )
   }
-  await assertFails(updateDoc(doc(messages('bob'), 'message-one'), { text: 'Changed after sending' }))
-  await assertFails(deleteDoc(doc(messages('bob'), 'message-one')))
-  await assertFails(createMessageService(db('outsider'), 'outsider').startConversation(post))
-  await assertFails(createMessageService(db('carol'), 'carol').startConversation({ ...post, author_id: 'bob' }))
-  await posts.setResolved('campus', post.id, true)
-  await assertFails(createMessageService(db('carol'), 'carol').startConversation(post))
-  // Existing participants retain their conversation after the post is resolved.
-  await alice.sendMessage(conversationId, 'Thanks for picking it up.', 'message-four')
-  const anonymous = env.unauthenticatedContext().firestore() as unknown as Firestore
-  await assertFails(getDoc(doc(anonymous, 'user_messages', conversationId)))
+
+  await assertFails(
+    updateDoc(doc(messages('bob'), 'message-one'), {
+      text: 'Changed after sending',
+    })
+  )
+
+  await assertFails(
+    deleteDoc(doc(messages('bob'), 'message-one'))
+  )
+
+  await env.withSecurityRulesDisabled(async context => {
+    await updateDoc(
+      doc(context.firestore(), 'organizations/campus/posts/chat-item'),
+      { resolved: true }
+    )
+  })
+
+  // Existing participants retain messaging after ordinary resolution.
+  await alice.sendMessage(
+    conversationId,
+    'Thanks for picking it up.',
+    'message-four'
+  )
+
+  const anonymous =
+    env.unauthenticatedContext().firestore() as unknown as Firestore
+
+  await assertFails(
+    getDoc(doc(anonymous, 'user_messages', conversationId))
+  )
 })
 
-test('organization-managed locations rules enforce read permissions, deny client writes, and validate post location_id', async () => {
+test('organization-managed locations rules enforce read permissions and require server writes', async () => {
   await env.withSecurityRulesDisabled(async context => {
     const database = context.firestore() as unknown as Firestore
     await setDoc(doc(database, 'organizations/loc-org'), { organization_name: 'Location Org' })
@@ -2513,9 +2574,9 @@ test('organization-managed locations rules enforce read permissions, deny client
     occurred_at: Timestamp.now(),
   }
 
-  await assertSucceeds(setDoc(doc(db('loc-alice'), 'organizations/loc-org/posts/post-no-loc'), basePost))
+  await assertFails(setDoc(doc(db('loc-alice'), 'organizations/loc-org/posts/post-no-loc'), basePost))
 
-  await assertSucceeds(setDoc(doc(db('loc-alice'), 'organizations/loc-org/posts/post-valid-loc'), {
+  await assertFails(setDoc(doc(db('loc-alice'), 'organizations/loc-org/posts/post-valid-loc'), {
     ...basePost,
     creation_date: serverTimestamp(),
     location_id: 'library',
@@ -2546,4 +2607,64 @@ test('organization-managed locations rules enforce read permissions, deny client
     item_location: 'Different Name',
     location_id: 'library',
   }))
+})
+
+
+test('post service loads organizations, reads, counts and resolves without Functions', async () => {
+  const { createPostService } = await import('../lostnfound-website/src/services/posts.ts')
+  await env.withSecurityRulesDisabled(async context => {
+    const database = context.firestore()
+    await setDoc(doc(database, 'organizations/direct-posts'), { organization_name: 'Direct Community' })
+    await setDoc(doc(database, 'organizations/direct-posts/organization_members/alice'), { user_id: 'alice', active: true, role: 'User' })
+    await setDoc(doc(database, 'organizations/direct-posts/posts/bag'), {
+      author_id: 'alice', creation_date: Timestamp.now(), resolved: false,
+      post_title: 'Bag', item_media: [{ kind: 'image', url: 'https://example.test/bag.png' }],
+    })
+  })
+  const posts = createPostService(db('alice'), 'alice')
+  assert.ok((await posts.listOrganizations()).some(org => org.id === 'direct-posts'))
+  const page = await posts.listPosts({ id: 'direct-posts', name: 'Direct Community' })
+  assert.equal(page.posts[0].item_media?.[0].kind, 'image')
+  assert.equal((await posts.getPost('direct-posts', 'bag'))?.organizationName, 'Direct Community')
+  assert.deepEqual(await posts.getMyCounts('direct-posts'), { total: 1, resolved: 0 })
+  await posts.setResolved('direct-posts', 'bag', true)
+  assert.deepEqual(await posts.getMyCounts('direct-posts'), { total: 1, resolved: 1 })
+  await assertFails(updateDoc(doc(db('alice'), 'organizations/direct-posts/posts/bag'), { post_title: 'Tampered' }))
+  await assertFails(createPostService(db('outsider'), 'outsider').setResolved('direct-posts', 'bag', true))
+})
+
+
+test('client cannot directly write or update organization marketplace_enabled', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const rawDb = context.firestore()
+    await setDoc(doc(rawDb, 'organizations/sec-org'), {
+      organization_name: 'Security Test Org',
+      marketplace_enabled: true,
+    })
+    await setDoc(doc(rawDb, 'organizations/sec-org/organization_members/admin-user'), {
+      user_id: 'admin-user',
+      active: true,
+      role: 'Administrator',
+    })
+    await setDoc(doc(rawDb, 'organizations/sec-org/organization_members/regular-user'), {
+      user_id: 'regular-user',
+      active: true,
+      role: 'User',
+    })
+  })
+
+  await assertFails(updateDoc(doc(db('admin-user'), 'organizations/sec-org'), {
+    marketplace_enabled: false,
+  }))
+
+  await assertFails(updateDoc(doc(db('regular-user'), 'organizations/sec-org'), {
+    marketplace_enabled: false,
+  }))
+
+  await assertFails(setDoc(doc(db('admin-user'), 'organizations/sec-org'), {
+    marketplace_enabled: false,
+  }, { merge: true }))
+
+  await assertSucceeds(getDoc(doc(db('admin-user'), 'organizations/sec-org')))
+  await assertSucceeds(getDoc(doc(db('regular-user'), 'organizations/sec-org')))
 })

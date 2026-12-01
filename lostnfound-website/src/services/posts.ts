@@ -7,8 +7,6 @@ import {
   limit,
   orderBy,
   query,
-  serverTimestamp,
-  setDoc,
   startAfter,
   Timestamp,
   updateDoc,
@@ -20,11 +18,15 @@ import {
 } from 'firebase/firestore'
 import { createLostFoundService, type ItemInput } from './lostFound'
 
+import type { PostMedia, MediaSource } from './postMediaTypes'
+import { httpsCallable } from 'firebase/functions';
+
 export interface PostOrganization {
   id: string
   name: string
+  marketplace_enabled?: boolean
 }
-export interface Post {
+export interface Post extends MediaSource {
   id: string
   organizationId: string
   organizationName: string
@@ -87,7 +89,7 @@ export function createPostService(db: Firestore, userId: string) {
       )
 
       const orgName = await getDoc(organizationRef(orgId))
-      
+
       return snapshot.exists()
         ? ({
           ...snapshot.data(),
@@ -126,99 +128,24 @@ export function createPostService(db: Firestore, userId: string) {
       return organizations.map((org) => ({
         id: org.id,
         name: org.organization_name,
+        ...(org.marketplace_enabled !== undefined
+          ? { marketplace_enabled: org.marketplace_enabled }
+          : {}),
       }))
     },
     async createPost(
       organizationUid: string,
       input: ItemInput & { locationId?: string },
       postId: string,
-      displayName?: string,
-      profilePicture?: string,
+      media: PostMedia[] = [],
     ): Promise<string> {
-      // In node/test environments without functions emulator or client window, write directly to Firestore
-      if (typeof window === 'undefined') {
-        const org = organizationRef(organizationUid)
-        if (!postId || postId.includes('/')) throw new Error('Invalid post ID.')
-        const clean = (value: string, max: number) => {
-          if (!value.trim() || value.trim().length > max)
-            throw new Error('Check the post field lengths.')
-          return value.trim()
-        }
-        if (
-          !['lost', 'found'].includes(input.type) ||
-          ![
-            'electronics',
-            'clothing',
-            'keys',
-            'bags',
-            'identification',
-            'other',
-          ].includes(input.category)
-        )
-          throw new Error('Choose a valid post type and category.')
-        if (
-          !Number.isFinite(input.occurredAt.getTime()) ||
-          input.occurredAt.getTime() > Date.now()
-        )
-          throw new Error('Choose a date that is today or earlier.')
-        // A stable ID prevents a retry from creating a second post after an uncertain response.
-        const ref = doc(collection(org, 'posts'), postId)
-        const nameParts = (displayName || '').trim().split(/\s+/)
-        const postData: Record<string, unknown> = {
-          first_name: nameParts[0] || '',
-          last_name: nameParts.slice(1).join(' '),
-          profile_picture: profilePicture || '',
-          author_id: userId,
-          creation_date: serverTimestamp(),
-          resolved: false,
-          post_title: clean(input.title, 120),
-          post_body: clean(input.description, 2000),
-          item_category: input.category,
-          item_images: [],
-          item_type: input.type,
-          item_location: clean(input.location, 200),
-          occurred_at: Timestamp.fromDate(input.occurredAt),
-        }
-        if (input.locationId) {
-          postData.location_id = input.locationId
-        }
-        await setDoc(ref, postData)
-        return ref.id
-      }
-
       const { functions } = await import('../firebase/config')
-      const { httpsCallable } = await import('firebase/functions')
-      const createPostFunction = httpsCallable<
-        {
-          organizationUid: string
-          postId: string
-          input: {
-            type: ItemInput['type']
-            title: string
-            description: string
-            category: ItemInput['category']
-            location: string
-            occurredAt: string
-            locationId?: string
-          }
-        },
-        string
-      >(functions, 'createPost')
-
-      const result = await createPostFunction({
+      const result = await httpsCallable<unknown, string>(functions, 'createPost')({
         organizationUid,
         postId,
-        input: {
-          type: input.type,
-          title: input.title,
-          description: input.description,
-          category: input.category,
-          location: input.location,
-          occurredAt: input.occurredAt.toISOString(),
-          ...(input.locationId ? { locationId: input.locationId } : {}),
-        },
+        media,
+        input: { ...input, occurredAt: input.occurredAt.toISOString() },
       })
-
       return result.data
     },
   }

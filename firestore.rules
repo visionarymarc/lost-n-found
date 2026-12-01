@@ -10,11 +10,23 @@ service cloud.firestore {
         );
     }
 
-    function postMember(orgId) {
+    function membershipAccess(data) {
+  let until = data.get('suspended_until', null);
+
+  return data.get('active', false) == true
+    && data.get('banned', false) != true
+    && (
+      until == null
+      || (until is timestamp && until <= request.time)
+    );
+}
+
+      function postMember(orgId) {
       let path = /databases/$(database)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid);
-      return request.auth != null && exists(path)
-        && get(path).data.active == true
-        && get(path).data.get('banned', false) != true;
+
+      return request.auth != null
+        && exists(path)
+        && membershipAccess(get(path).data);
     }
 
     function text(value, maxLength) {
@@ -34,10 +46,12 @@ service cloud.firestore {
 
     function orgManager(orgId) {
       let path = /databases/$(database)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid);
-      return request.auth != null && exists(path)
-        && get(path).data.active == true
-        && get(path).data.get('banned', false) != true
-        && (get(path).data.get('role', '') == 'Moderator' || get(path).data.get('role', '') == 'Administrator');
+
+      return postMember(orgId)
+        && (
+          get(path).data.get('role', '') == 'Moderator'
+          || get(path).data.get('role', '') == 'Administrator'
+        );
     }
 
     function validItem(d) {
@@ -166,10 +180,12 @@ service cloud.firestore {
         return request.auth != null
           && (request.auth.uid == data.get('messenger_id', '') || request.auth.uid == data.get('poster_id', ''));
       }
-      function recipientIsMember(d) {
-        let path = /databases/$(database)/documents/organizations/$(d.organization_id)/organization_members/$(d.poster_id);
-        return exists(path) && get(path).data.active == true && get(path).data.get('banned', false) != true;
-      }
+            function recipientIsMember(d) {
+          let path = /databases/$(database)/documents/organizations/$(d.organization_id)/organization_members/$(d.poster_id);
+
+          return exists(path)
+            && membershipAccess(get(path).data);
+        }
       function validPost(d) {
         let path = /databases/$(database)/documents/organizations/$(d.organization_id)/posts/$(d.post_id);
         return exists(path) && get(path).data.author_id == d.poster_id
@@ -190,12 +206,19 @@ service cloud.firestore {
         && request.resource.data.created_at == request.time
         && postMember(request.resource.data.organization_id)
         && recipientIsMember(request.resource.data) && validPost(request.resource.data);
-      match /messages/{messageId} {
-        function inConversation() {
-          return participant(get(/databases/$(database)/documents/user_messages/$(conversationId)).data);
-        }
+            match /messages/{messageId} {
+              function inConversation() {
+                return participant(get(/databases/$(database)/documents/user_messages/$(conversationId)).data);
+              }
+              function canSendMessage() {
+        let conversation = get(/databases/$(database)/documents/user_messages/$(conversationId)).data;
+
+        return participant(conversation)
+          && conversation.get('organization_id', '') != ''
+          && postMember(conversation.organization_id);
+      }
         allow read: if inConversation();
-        allow create: if inConversation()
+        allow create: if canSendMessage()
           && request.resource.data.keys().hasAll(['sender_id', 'text', 'sent_at'])
           && request.resource.data.keys().hasOnly(['sender_id', 'text', 'sent_at'])
           && request.resource.data.sender_id == request.auth.uid
@@ -209,6 +232,8 @@ service cloud.firestore {
       // Only members of an organization may read its
       // organization document.
       allow get: if member(orgId);
+      // Organization document mutations (e.g. marketplace_enabled) must be performed through Cloud Functions
+      allow write: if false;
 
       match /organization_members/{uid} {
         allow get: if request.auth != null
@@ -226,36 +251,68 @@ service cloud.firestore {
       }
 
       // All marketplace mutations run through validated callable functions.
+      // Reports and delivery jobs use Admin SDK access only. Members can read
+      // the one document containing totals without seller identities or notes.
+      match /marketplace_stats/impact {
+        allow get: if postMember(orgId);
+      }
       match /marketplace/{listingId} {
         allow read: if postMember(orgId);
+      }
+            // Post reports: members file them, moderators and administrators review them.
+      match /reports/{reportId} {
+        function reportPost() {
+          return /databases/$(database)/documents/organizations/$(orgId)/posts/$(request.resource.data.post_id);
+        }
+        allow read: if orgManager(orgId);
+        allow create: if postMember(orgId)
+          && request.resource.data.keys().hasAll(['post_id', 'reporter_id', 'reason', 'description', 'status', 'reported_at'])
+          && request.resource.data.keys().hasOnly(['post_id', 'reporter_id', 'reporter_first_name', 'reporter_last_name',
+            'reason', 'description', 'status', 'reported_at'])
+          && request.resource.data.reporter_id == request.auth.uid
+          && request.resource.data.status == 'Pending'
+          && request.resource.data.reported_at == request.time
+          && request.resource.data.reason in ['Inappropriate content', 'Spam or misleading information',
+            'Harassment or suspicious behavior', 'Fraudulent or false listing', 'Other']
+          && optionalText(request.resource.data.description, 1000)
+          && optionalText(request.resource.data.get('reporter_first_name', ''), 80)
+          && optionalText(request.resource.data.get('reporter_last_name', ''), 80)
+          && request.resource.data.post_id is string
+          && !request.resource.data.post_id.matches('.*[/].*')
+          && exists(reportPost())
+          && get(reportPost()).data.author_id != request.auth.uid;
+       // moderation decisions must use resolveModerationReport
+allow update, delete: if false;
+      }
+      match /posts/{postId}/interests/{uid} {
+        function selfMember() {
+          return request.auth != null && request.auth.uid == uid && postMember(orgId);
+        }
+        function eligibleSubscription() {
+          let post = get(/databases/$(database)/documents/organizations/$(orgId)/posts/$(postId)).data;
+          return post.author_id != uid && post.resolved == false
+            && post.item_type in ['lost', 'found'] && post.item_category != 'identification'
+            && post.get('marketplace_listing_id', null) == null
+            && request.resource.data.keys().hasOnly(['created_at', 'source_created_at'])
+            && request.resource.data.created_at == request.time
+            && request.resource.data.source_created_at == post.creation_date;
+        }
+        allow delete: if selfMember();
+        allow get: if selfMember() && exists(/databases/$(database)/documents/organizations/$(orgId)/posts/$(postId));
+        allow create: if selfMember() && eligibleSubscription();
+        // A moderator may have removed and a user recreated the parent ID.
+        allow update: if selfMember() && eligibleSubscription()
+          && resource.data.source_created_at != request.resource.data.source_created_at;
       }
 
       match /posts/{postId} {
         allow read: if postMember(orgId);
+        // Creation (including media validation) stays in createPost.
+        allow create, delete: if false;
         allow update: if postMember(orgId) && resource.data.author_id == request.auth.uid
           && !('marketplace_listing_id' in resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved'])
           && request.resource.data.resolved is bool;
-        allow create: if postMember(orgId)
-          && request.resource.data.keys().hasAll(['author_id', 'creation_date', 'resolved',
-            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at'])
-          && request.resource.data.keys().hasOnly(['author_id', 'creation_date', 'resolved',
-            'post_title', 'post_body', 'item_category', 'item_images', 'item_type', 'item_location', 'occurred_at', 'first_name', 'last_name', 'profile_picture', 'location_id'])
-          && optionalText(request.resource.data.get('first_name', ''), 80)
-          && optionalText(request.resource.data.get('last_name', ''), 80)
-          && validAvatar(request.resource.data.get('profile_picture', ''))
-          && request.resource.data.author_id == request.auth.uid
-          && request.resource.data.creation_date == request.time
-          && request.resource.data.resolved == false
-          && text(request.resource.data.post_title, 120)
-          && text(request.resource.data.post_body, 2000)
-          && text(request.resource.data.item_location, 200)
-          && (!('location_id' in request.resource.data)
-            || validPostLocation(orgId, request.resource.data.location_id, request.resource.data.item_location))
-          && request.resource.data.item_type in ['lost', 'found']
-          && request.resource.data.item_category in ['electronics', 'clothing', 'keys', 'bags', 'identification', 'other']
-          && request.resource.data.item_images is list && request.resource.data.item_images.size() == 0
-          && request.resource.data.occurred_at is timestamp && request.resource.data.occurred_at <= request.time;
       }
 
       match /items/{itemId} {
@@ -269,9 +326,9 @@ service cloud.firestore {
             && claim.updatedAt == request.time;
         }
 
-        allow read: if member(orgId);
+        allow read: if postMember(orgId);
 
-        allow create: if member(orgId)
+        allow create: if postMember(orgId)
           && validItem(request.resource.data)
           && request.resource.data.createdBy
             == request.auth.uid
@@ -281,7 +338,7 @@ service cloud.firestore {
           && request.resource.data.acceptedClaimId
             == null;
 
-        allow update: if member(orgId)
+        allow update: if postMember(orgId)
           && resource.data.createdBy == request.auth.uid
           && validItem(request.resource.data)
           && resource.data.status == 'open'
@@ -330,13 +387,13 @@ service cloud.firestore {
 
           // Claim evidence is visible only to its
           // author and the report author.
-          allow read: if member(orgId)
+          allow read: if postMember(orgId)
             && (
               request.auth.uid == claimantId
               || request.auth.uid == item().createdBy
             );
 
-          allow create: if member(orgId)
+          allow create: if postMember(orgId)
             && request.auth.uid == claimantId
             && request.auth.uid != item().createdBy
             && item().status == 'open'
@@ -363,7 +420,7 @@ service cloud.firestore {
             && request.resource.data.updatedAt
               == request.time;
 
-          allow update: if member(orgId)
+          allow update: if postMember(orgId)
             && item().status == 'open'
             && resource.data.status == 'pending'
             && request.resource.data
@@ -403,7 +460,7 @@ service cloud.firestore {
       }
     }
 
- 
+
     match /{path=**}/organization_members/{uid} {
 
       allow get: if request.auth != null

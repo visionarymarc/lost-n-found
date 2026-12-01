@@ -99,7 +99,7 @@
   :root[data-theme='dark'] .feature-link { background: var(--card); border-color: var(--border); }
   :root[data-theme='dark'] .form-input { border-color: var(--border); }
   :root[data-theme='dark'] .form-input::placeholder { color: var(--muted-foreground); }
-  :root[data-theme='dark'] .conversation-link.selected { background: var(--secondary); border-color: var(--border); }
+  :root[data-theme='dark'] .conversation-link.selected { background: 	#172132ed; border-color: var(--border); }
   :root[data-theme='dark'] .sidebar-note,
   :root[data-theme='dark'] .chat-item-context,
   :root[data-theme='dark'] .landing-ribbon { background: #302d28; border-color: #514737; color: #dac9a7; }

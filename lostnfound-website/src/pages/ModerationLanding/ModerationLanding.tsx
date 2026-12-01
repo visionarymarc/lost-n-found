@@ -1,10 +1,10 @@
 
 import Card from '../../components/Card'
 import { OrgLayout, Stats } from '../OrganizationManagement/OrgUI'
-import {useParams} from "react-router-dom";
+import {useParams, useSearchParams} from "react-router-dom";
 import { db } from '../../firebase/config'
 import { useAuth } from '../../context/auth';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     collection,
     query,
@@ -13,13 +13,11 @@ import {
     onSnapshot,
     doc,
     getDoc,
-    type Timestamp,
-    writeBatch,
-    serverTimestamp
+    type Timestamp
 } from 'firebase/firestore'
 import Modal from "../../components/Modal.tsx";
-import {deletePostConversations} from '../../services/messages.ts'
-
+import { resolveModerationReport } from '../../services/moderation'
+import { FirebaseError } from 'firebase/app'
 
 interface OrganizationMember {
     user_id: string;
@@ -27,6 +25,7 @@ interface OrganizationMember {
     last_name: string;
     role: string;
     active: boolean;
+    banned?: boolean;
 }
 
 interface Report {
@@ -79,12 +78,17 @@ export default function ModerationLanding() {
     const [resolvedReports, setResolvedReports] = useState<Report[]>([]);
     const [historyLoading, setHistoryLoading] = useState(true);
     const [historyError, setHistoryError] = useState('');
+        // report opened from a moderator notification
+    const [searchParams] = useSearchParams();
+    const linkedReportId = searchParams.get('reportId');
+    const openedLinkedReportId = useRef<string | null>(null);
 
     async function viewReport(report: Report) {
         if (!organizationId) return
 
         setSelectedReport(report)
         setReportedPost(null)
+        setModeratorReason('')
         setPostError('')
         setPostLoading(true)
         setActionError('');
@@ -128,11 +132,12 @@ export default function ModerationLanding() {
         setModeratorReason('');
         setActionError('');
     }
-
     async function handleReportAction(action: 'No action' | 'Post deleted') {
-        if (!selectedReport || !organizationId || !user) return
+        if (!selectedReport || !organizationId || !user || actionBusy) return
 
-        if (!moderatorReason.trim()) {
+        const reason = moderatorReason.trim()
+
+        if (!reason) {
             setActionError('Please provide a reason for this action.')
             return
         }
@@ -141,61 +146,72 @@ export default function ModerationLanding() {
         setActionError('')
 
         try {
-            // If deleting the post, clean up its conversations first.
-            if (action === 'Post deleted') {
-                await deletePostConversations(
-                    db,
-                    organizationId,
-                    selectedReport.post_id
-                );
-            }
-            // Update the report and optionally delete the post.
-            const batch = writeBatch(db);
-            const userRef = doc(db, 'users', user.uid);
-            const userSnapshot = await getDoc(userRef);
-            if (!userSnapshot.exists()) {
-                throw new Error('Unable to retrieve your user profile.');
-            }
-            const userData = userSnapshot.data();
-            const reportRef = doc(
-                db,
-                'organizations',
+            const result = await resolveModerationReport({
                 organizationId,
-                'reports',
-                selectedReport.id
-            );
-            batch.update(reportRef, {
-                status: 'Resolved',
-                action_taken: action,
-                moderator_reason: moderatorReason.trim(),
-                reviewed_by: user.uid,
-                reviewer_first_name: userData.first_name ?? '',
-                reviewer_last_name: userData.last_name ?? '',
-                reviewed_at: serverTimestamp()
-            });
-            if (action === 'Post deleted') {
-                const postRef = doc(
-                    db,
-                    'organizations',
-                    organizationId,
-                    'posts',
-                    selectedReport.post_id
-                );
-                batch.delete(postRef);
+                reportId: selectedReport.id,
+                action,
+                reason,
+            })
+
+            if (!result.success) {
+                throw new Error('Moderation action failed.')
             }
-            await batch.commit();
-            // Clear modal state after success.
-            setSelectedReport(null);
-            setReportedPost(null);
-            setModeratorReason('');
-            setActionError('');
+
+            setSelectedReport(null)
+            setReportedPost(null)
+            setModeratorReason('')
+            setActionError('')
         } catch (error) {
             console.error('Error processing report:', error)
-            setActionError('Unable to process this report. Please try again.')
+
+            if (error instanceof FirebaseError) {
+                switch (error.code) {
+                    case 'functions/permission-denied':
+                        setActionError(
+                            'You are not authorized to perform this action.'
+                        )
+                        break
+
+                    case 'functions/failed-precondition':
+                        setActionError(
+                            'This report can no longer be processed. Refresh and try again.'
+                        )
+                        break
+
+                    case 'functions/not-found':
+                        setActionError(
+                            'The report or reported post no longer exists.'
+                        )
+                        break
+
+                    case 'functions/unauthenticated':
+                        setActionError(
+                            'Your session has expired. Please sign in again.'
+                        )
+                        break
+
+                    case 'functions/invalid-argument':
+                        setActionError(
+                            'Please check the moderation reason and try again.'
+                        )
+                        break
+
+                    default:
+                        setActionError(
+                            'Unable to process this report. Please try again.'
+                        )
+                }
+            } else {
+                setActionError(
+                    'Unable to process this report. Please try again.'
+                )
+            }
         } finally {
             setActionBusy(false)
         }
     }
+
+
 
     useEffect(() => {
         async function checkAccess() {
@@ -229,8 +245,9 @@ export default function ModerationLanding() {
                     memberSnapshot.data() as OrganizationMember;
 
                 const hasAccess =
-                    memberData.active &&
-                    ['Administrator', 'Moderator'].includes(memberData.role);
+                memberData.active === true &&
+                memberData.banned !== true &&
+                ['Administrator', 'Moderator'].includes(memberData.role);
 
                 setMember(memberData);
                 setAuthorized(hasAccess);
@@ -322,6 +339,52 @@ export default function ModerationLanding() {
 
         return () => unsubscribe();
     }, [organizationId, authorized]);
+    // when the page is opened from a notification, open that report once
+    // after the report lists have loaded
+    useEffect(() => {
+        if (!linkedReportId || !authorized) return;
+        if (reportsLoading || historyLoading) return;
+        if (openedLinkedReportId.current === linkedReportId) return;
+
+        const pendingReport = reports.find(
+            (report) => report.id === linkedReportId
+        );
+        const resolvedReport = resolvedReports.find(
+            (report) => report.id === linkedReportId
+        );
+        if (!pendingReport && !resolvedReport) return;
+        openedLinkedReportId.current = linkedReportId;
+
+        async function openLinkedReport() {
+            if (pendingReport) {
+                await viewReport(pendingReport);
+            } else if (resolvedReport) {
+                viewResolvedReport(resolvedReport);
+            }
+        }
+        void openLinkedReport();
+        // viewReport and viewResolvedReport are recreated on every render,
+        // the ref above already makes sure this only runs once per report
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        linkedReportId,
+        authorized,
+        reportsLoading,
+        historyLoading,
+        reports,
+        resolvedReports
+    ]);
+
+    // the linked report is in neither list, for example because it was removed
+    const linkedReportMissing =
+        Boolean(linkedReportId) &&
+        !selectedReport &&
+        !reportsLoading &&
+        !historyLoading &&
+        !reportsError &&
+        !historyError &&
+        !reports.some((report) => report.id === linkedReportId) &&
+        !resolvedReports.some((report) => report.id === linkedReportId);
 
     if (!organizationId) {
         return <div>Organization not found.</div>;
@@ -341,6 +404,12 @@ export default function ModerationLanding() {
             description="Review reports and manage moderation activities."
             role={member.role}
         >
+                        {linkedReportMissing && (
+                <p role="alert" className="notice-error mb-5">
+                    The report from your notification could not be found.
+                    It may have been removed.
+                </p>
+            )}
             {/* Statistics */}
             <Stats
                 items={[

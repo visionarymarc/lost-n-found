@@ -1,3 +1,4 @@
+import MarketplaceImpact from './MarketplaceImpact'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { db } from '../../firebase/config'
@@ -9,10 +10,10 @@ import {
 import AppShell from '../../components/AppShell'
 import FeedbackState from '../../components/FeedbackState'
 import Icon from '../../components/Icon'
+import { isLocationManager } from '../../services/locations'
 import Modal from '../../components/Modal'
 import { useOrganizationFeed } from '../../hooks/useOrganizationFeed'
 import OrganizationList from '../../components/OrganizationList'
-import { isLocationManager } from '../../services/locations'
 
 export default function Community() {
   const { user } = useAuth()
@@ -183,6 +184,7 @@ export default function Community() {
                     </div>
                   )}
                 </dl>
+                <MarketplaceImpact orgId={org.id} />
                 <div className="mt-7 flex flex-wrap gap-3">
                   <Link to="/loggedin" 
                   state={{ selectedOrgId: org.id }}
