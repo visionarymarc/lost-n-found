@@ -98,6 +98,7 @@ export default function PostCard({
         try {
             await addDoc(collection(db, 'organizations', post.organizationId, 'reports'), {
                 post_id: post.id,
+                offender_id: post.author_id,
                 reporter_id: user.uid,
                 reporter_first_name: userData.first_name ?? '',
                 reporter_last_name: userData.last_name ?? '',
