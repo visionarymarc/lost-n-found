@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { POST_MEDIA_ACCEPT, validatePostMedia } from '../services/postMediaTypes'
+import { POST_MEDIA_ACCEPT, POST_MEDIA_LIMIT, validatePostMedia, type SelectedAttachment } from '../services/postMediaTypes'
 
 function ImagePreview({ file }: { file: File }) {
   const image = useRef<HTMLImageElement | HTMLVideoElement>(null)
@@ -12,51 +12,48 @@ function ImagePreview({ file }: { file: File }) {
   return <img ref={image as React.RefObject<HTMLImageElement>} alt="Selected item preview" className="max-h-64 w-full rounded-lg object-contain" />
 }
 
-export default function PostImagePicker({ file, onChange }: {
-  file: File | null
-  onChange: (file: File | null) => void
+export default function PostImagePicker({ attachments, onChange }: {
+  attachments: SelectedAttachment[]
+  onChange: (attachments: SelectedAttachment[]) => void
 }) {
-  const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   return (
     <div className="flex flex-col gap-3">
       <label htmlFor="post-image" className="text-sm font-medium">Image or video (optional)</label>
       <p id="post-image-help" className="text-sm text-muted-foreground">
-        One JPG, PNG, or WebP image up to 5 MB, or an MP4/WebM video up to 25 MB.
-        The file uploads when you create the post.
+        Choose up to {POST_MEDIA_LIMIT} attachments. JPG, PNG and WebP images can be up to 5 MB each.
+        MP4 and WebM videos can be up to 25 MB each.
       </p>
-      <input
-        ref={input}
-        id="post-image"
-        type="file"
-        accept={POST_MEDIA_ACCEPT}
-        aria-describedby={`post-image-help${error ? ' post-image-error' : ''}`}
-        aria-invalid={!!error}
-        className="w-full rounded-lg border border-border p-3 text-sm"
+      <input id="post-image" type="file" multiple accept={POST_MEDIA_ACCEPT}
+        aria-describedby="post-image-help" className="w-full rounded-lg border border-border p-3 text-sm"
         onChange={(event) => {
-          const selected = event.target.files?.[0]
-          if (!selected) return
-          try {
-            validatePostMedia(selected)
-            setError('')
-            onChange(selected)
-          } catch (cause) {
-            setError(cause instanceof Error ? cause.message : 'Choose a valid image.')
-            onChange(null)
-            event.target.value = ''
+          const files = Array.from(event.target.files ?? [])
+          event.target.value = ''
+          const next = [...attachments]
+          const errors: string[] = []
+          for (const file of files) {
+            try {
+              validatePostMedia(file)
+              if (next.length >= POST_MEDIA_LIMIT) throw new Error(`Choose at most ${POST_MEDIA_LIMIT} attachments.`)
+              next.push({ file, id: crypto.randomUUID() })
+            } catch (cause) {
+              errors.push(`${file.name} — ${cause instanceof Error ? cause.message : 'Invalid file.'}`)
+            }
           }
+          onChange(next)
+          setError(errors.join(' '))
         }}
       />
-      {error && <p id="post-image-error" role="alert" className="text-sm text-red-700">{error}</p>}
-      {file && <>
+      {error && <p role="alert" className="notice-error">{error}</p>}
+      <p role="status" className="text-sm">{attachments.length} of {POST_MEDIA_LIMIT} attachments selected</p>
+      {attachments.map(({ id, file }) => <div key={id} className="rounded-lg border border-border p-3">
         <ImagePreview file={file} />
         <p className="break-all text-sm">{file.name}</p>
-        <button type="button" className="button-secondary self-start" onClick={() => {
-          onChange(null)
-          setError('')
-          if (input.current) input.current.value = ''
-        }}>Remove attachment</button>
-      </>}
+        <button type="button" className="button-secondary mt-2" aria-label={`Remove ${file.name}`}
+          onClick={() => { onChange(attachments.filter((item) => item.id !== id)); setError('') }}>
+          Remove attachment
+        </button>
+      </div>)}
     </div>
   )
 }

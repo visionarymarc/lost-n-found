@@ -61,6 +61,7 @@ export interface Organization {
   org_room_number: string
   email_domain?: string
   allow_external_email?: boolean
+  marketplace_enabled?: boolean
   role: string
 }
 
@@ -157,11 +158,12 @@ export function createLostFoundService(db: Firestore, userId: string) {
           return snapshot.exists() &&
             typeof name === 'string' &&
             name.trim() &&
-            typeof role === 'string'
+            true
             ? {
                 ...data,
                 id: snapshot.id,
-                role,
+                role: role || 'Member',
+                ...(data?.marketplace_enabled !== undefined ? { marketplace_enabled: data.marketplace_enabled } : {}),
               } as Organization
             : null
         }),
@@ -191,7 +193,7 @@ export function createLostFoundService(db: Firestore, userId: string) {
       const snapshot = await getDoc(orgRef(orgId))
 
       return snapshot.exists()
-        ? { ...snapshot.data(), id: snapshot.id } as Organization
+        ? { ...snapshot.data(), id: snapshot.id, ...(snapshot.data().marketplace_enabled !== undefined ? { marketplace_enabled: snapshot.data().marketplace_enabled } : {}) } as Organization
         : null
     },
 

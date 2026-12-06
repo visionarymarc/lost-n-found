@@ -687,7 +687,7 @@
     background: #f7f8fb;
   }
   .conversation-link.selected {
-    background: #edf2f9;
+    background: #ffffffed;
     border-color: #dce5f3;
   }
   .chat-thread {

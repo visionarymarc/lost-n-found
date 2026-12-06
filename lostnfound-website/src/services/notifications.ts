@@ -50,11 +50,37 @@ export interface ModerationHighValueNotification extends NotificationBase {
   post_title: string
 }
 
+export interface MarketplaceInterestNotification extends NotificationBase {
+  type: 'marketplace_interest'
+  post_id: string
+  listing_id: string
+  post_title: string
+}
+
+export interface PostRemovedNotification extends NotificationBase {
+  type: 'post_removed'
+  report_id: string
+  post_id: string
+  post_title: string
+  reason: string
+}
+
+export interface UserSuspendedNotification extends NotificationBase {
+  type: 'user_suspended'
+  suspension_id: string
+  reason: string
+  duration_hours: number
+  suspended_until: Timestamp
+}
+
 export type AppNotification =
+  | MarketplaceInterestNotification
   | MatchNotification
   | MarketplaceNotification
   | ModerationReportNotification
   | ModerationHighValueNotification
+  | PostRemovedNotification
+  | UserSuspendedNotification
 
 export function createNotificationService(
   db: Firestore,

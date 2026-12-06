@@ -1,6 +1,7 @@
-
 import { useState, useEffect, type FormEvent } from 'react'
-import {doc, getDoc, updateDoc, collection, query, where, getDocs, type Timestamp} from 'firebase/firestore'
+import { collection, query, where, getDocs, type Timestamp } from 'firebase/firestore'
+import { useParams } from 'react-router-dom'
+import { doc, getDoc, updateDoc } from 'firebase/firestore'
 import { db, functions } from '../../firebase/config'
 import Card from '../../components/Card'
 import FormField from '../../components/FormField'
@@ -8,30 +9,38 @@ import PhoneFormField from '../../components/PhoneFormField.tsx'
 import AddLocationModal from '../../components/AddLocationModal'
 import Icon from '../../components/Icon'
 import { useAuth } from '../../context/auth'
+import { useOrganization } from '../../context/organization'
+import { updateOrganizationMarketplaceAccess } from '../../services/organizationMarketplace'
 
 import {
   getOrganizationMembers,
   updateMemberRole,
   removeOrganizationMember,
-  type OrganizationMember
+  isOrganizationMemberSuspended,
+  type OrganizationMember,
 } from '../../services/organizationService.ts'
 
 import {
   listLocations,
   removeLocation,
   isLocationManager,
-  type OrgLocation
+  type OrgLocation,
 } from '../../services/locations'
 
 import { OrgLayout, Stats } from './OrgUI'
 import Modal from '../../components/Modal'
-import { validateUserSignupForm, type UserSignupFormData, type UserSignupFormValidationResult } from '../../utils/formValidation.ts'
+import {
+  validateUserSignupForm,
+  type UserSignupFormData,
+  type UserSignupFormValidationResult,
+} from '../../utils/formValidation.ts'
 import { FunctionsError, httpsCallable } from 'firebase/functions'
-import type { UserSignupData, UserSignupResponse } from '../UserSignup/UserSignup.tsx'
+import type { UserSignupResponse } from '../UserSignup/UserSignup.tsx'
 import LoadingStateCard from '../../components/LoadingStateCard.tsx'
+import TemporaryBanModal from '../../components/TemporaryBanModal'
 
 interface OrganizationManagementProps {
-  organizationId: string;
+  organizationId?: string
 }
 
 interface Notice {
@@ -73,16 +82,19 @@ const orgRegisterUser = httpsCallable<OrgUserSignupData, UserSignupResponse>(
   'orgRegisterUser',
 )
 
-export default function OrganizationManagement({
-  organizationId
-}: OrganizationManagementProps) {
+export default function OrganizationManagement(props: OrganizationManagementProps) {
+  const { organizationId: routeOrgId } = useParams()
+  const organizationId = props.organizationId || routeOrgId || ''
   const { user } = useAuth()
+  const { refreshOrganizations } = useOrganization()
 
   const [organizationName, setOrganizationName] = useState('')
   const [membershipAccess, setMembershipAccess] = useState('')
   const [organizationEmail, setOrganizationEmail] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
   const [roomNumber, setRoomNumber] = useState('')
+  const [marketplaceEnabled, setMarketplaceEnabled] = useState(true)
+  const [marketplaceLoading, setMarketplaceLoading] = useState(false)
 
   // Organization members
   const [members, setMembers] = useState<OrganizationMember[]>([])
@@ -102,6 +114,20 @@ export default function OrganizationManagement({
           report.status === 'Resolved' &&
           report.action_taken === 'Post deleted'
     ).length;
+
+  const [suspensionTarget, setSuspensionTarget] =
+    useState<OrganizationMember | null>(null)
+
+  const [membershipTime, setMembershipTime] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setMembershipTime(Date.now())
+    }, 1000)
+
+    return () => window.clearInterval(timer)
+  }, [])
+
   // Organization locations
   const [locations, setLocations] = useState<OrgLocation[]>([])
   const [locationsLoading, setLocationsLoading] = useState(true)
@@ -123,7 +149,7 @@ export default function OrganizationManagement({
     userEmail: '',
     password: '',
     confirmPassword: '',
-    memberRole: 'User'
+    memberRole: 'User',
   })
 
   const [errors, setErrors] = useState<
@@ -133,7 +159,6 @@ export default function OrganizationManagement({
   const [touched, setTouched] = useState<
     Partial<Record<keyof UserSignupFormData, boolean>>
   >({})
-
 
   function handleBlur(field: keyof UserSignupFormData) {
     setTouched((prev) => ({
@@ -155,17 +180,13 @@ export default function OrganizationManagement({
     }))
   }
 
-  // This gets executed when user submits the form, it will call a backend function to register user
-  async function handleUserCreationSubmit(e: React.SubmitEvent<HTMLFormElement>) {
+  async function handleUserCreationSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
 
-    // Clear previous submission errors.
     setSubmitError('')
 
-    // Prevent duplicate submissions.
     if (isSubmitting) return
 
-    // Validate all form fields before contacting Firebase
     const validationResult = validateUserSignupForm({
       userFirstName: form.userFirstName,
       userLastName: form.userLastName,
@@ -189,13 +210,13 @@ export default function OrganizationManagement({
         userLastName: form.userLastName.trim(),
         userEmail: form.userEmail.trim(),
         userPassword: form.password,
-        memberRole: form.memberRole.trim()
+        memberRole: form.memberRole.trim(),
       })
 
       if (result.data && result.data.success) {
         setIsSubmitting(false)
         setUserCreated(true)
-        
+
         await fetchMembers()
       }
     } catch (error) {
@@ -220,19 +241,19 @@ export default function OrganizationManagement({
         organization_email: organizationEmail,
         org_phone_number: phoneNumber,
         org_room_number: roomNumber,
-        allow_external_email: membershipAccess === 'Public'
+        allow_external_email: membershipAccess === 'Public',
       })
 
       setNotice({
         type: 'success',
-        text: 'Organization settings saved successfully.'
+        text: 'Organization settings saved successfully.',
       })
     } catch (error) {
       console.error('Error saving organization settings:', error)
 
       setNotice({
         type: 'error',
-        text: 'Unable to save organization settings.'
+        text: 'Unable to save organization settings.',
       })
     }
   }
@@ -284,22 +305,20 @@ export default function OrganizationManagement({
 
       setMembers((currentMembers) =>
         currentMembers.map((member) =>
-          member.user_id === memberId
-            ? { ...member, role: newRole }
-            : member
-        )
+          member.user_id === memberId ? { ...member, role: newRole } : member,
+        ),
       )
 
       setNotice({
         type: 'success',
-        text: 'Member role updated successfully.'
+        text: 'Member role updated successfully.',
       })
     } catch (error) {
       console.error('Error updating member role:', error)
 
       setNotice({
         type: 'error',
-        text: 'Unable to update member role.'
+        text: 'Unable to update member role.',
       })
     } finally {
       setUpdatingMemberId(null)
@@ -308,7 +327,7 @@ export default function OrganizationManagement({
 
   async function handleRemoveMember(memberId: string) {
     const confirmed = window.confirm(
-      'Are you sure you want to remove this member from the organization?'
+      'Are you sure you want to remove this member from the organization?',
     )
 
     if (!confirmed) return
@@ -317,19 +336,19 @@ export default function OrganizationManagement({
       await removeOrganizationMember(organizationId, memberId)
 
       setMembers((currentMembers) =>
-        currentMembers.filter((member) => member.user_id !== memberId)
+        currentMembers.filter((member) => member.user_id !== memberId),
       )
 
       setNotice({
         type: 'success',
-        text: 'Member removed successfully.'
+        text: 'Member removed successfully.',
       })
     } catch (error) {
       console.error('Error removing member:', error)
 
       setNotice({
         type: 'error',
-        text: 'Unable to remove member.'
+        text: 'Unable to remove member.',
       })
     }
   }
@@ -343,7 +362,7 @@ export default function OrganizationManagement({
     if (removingLocationId) return
 
     const confirmed = window.confirm(
-      `Are you sure you want to remove "${location.name}"?`
+      `Are you sure you want to remove "${location.name}"?`,
     )
 
     if (!confirmed) return
@@ -355,12 +374,12 @@ export default function OrganizationManagement({
       await removeLocation(organizationId, location.id)
 
       setLocations((currentLocations) =>
-        currentLocations.filter((item) => item.id !== location.id)
+        currentLocations.filter((item) => item.id !== location.id),
       )
 
       setNotice({
         type: 'success',
-        text: `Location "${location.name}" has been removed.`
+        text: `Location "${location.name}" has been removed.`,
       })
     } catch (error) {
       console.error('Error removing location:', error)
@@ -370,7 +389,7 @@ export default function OrganizationManagement({
         text:
           error instanceof Error
             ? error.message
-            : 'Unable to remove location. Please try again.'
+            : 'Unable to remove location. Please try again.',
       })
     } finally {
       setRemovingLocationId(null)
@@ -394,8 +413,9 @@ export default function OrganizationManagement({
           setOrganizationEmail(data.organization_email ?? '')
           setPhoneNumber(data.org_phone_number ?? '')
           setRoomNumber(data.org_room_number ?? '')
+          setMarketplaceEnabled(data.marketplace_enabled !== false)
           setMembershipAccess(
-            data.allow_external_email ? 'Public' : 'Restricted'
+            data.allow_external_email ? 'Public' : 'Restricted',
           )
         }
       } catch (error) {
@@ -413,34 +433,34 @@ export default function OrganizationManagement({
   }, [organizationId])
 
   async function fetchMembers(isActive: () => boolean = () => true) {
-  try {
-    setMembersLoading(true)
+    try {
+      setMembersLoading(true)
 
-    const membersList = await getOrganizationMembers(organizationId)
+      const membersList = await getOrganizationMembers(organizationId)
 
-    if (isActive()) {
-      setMembers(membersList)
-    }
-  } catch (error) {
-    if (!isActive()) return
+      if (isActive()) {
+        setMembers(membersList)
+      }
+    } catch (error) {
+      if (!isActive()) return
 
-    console.error('Error fetching members:', error)
-  } finally {
-    if (isActive()) {
-      setMembersLoading(false)
+      console.error('Error fetching members:', error)
+    } finally {
+      if (isActive()) {
+        setMembersLoading(false)
+      }
     }
   }
-}
 
-useEffect(() => {
-  let active = true
+  useEffect(() => {
+    let active = true
 
-  void fetchMembers(() => active)
+    void fetchMembers(() => active)
 
-  return () => {
-    active = false
-  }
-}, [organizationId])
+    return () => {
+      active = false
+    }
+  }, [organizationId])
 
   useEffect(() => {
     let active = true
@@ -461,7 +481,7 @@ useEffect(() => {
         console.error('Error fetching organization locations:', error)
 
         setLocationsError(
-          'Unable to load organization locations. Please try again.'
+          'Unable to load organization locations. Please try again.',
         )
       } finally {
         if (active) {
@@ -477,32 +497,107 @@ useEffect(() => {
     }
   }, [organizationId, locationsVersion])
 
-  const currentMember = members.find(
-    (member) => member.user_id === user?.uid
-  )
+  const currentMember = members.find((member) => member.user_id === user?.uid)
 
   const isAdmin = currentMember?.role === 'Administrator'
+  const isManager = isAdmin || currentMember?.role === 'Moderator'
 
-  const canManageLocations = isLocationManager(
-    currentMember?.role ?? ''
-  )
+  async function handleToggleMarketplaceAccess(newVal: boolean) {
+    if (!isManager) {
+      setNotice({
+        type: 'error',
+        text: 'Only Moderators and Administrators can update marketplace access.',
+      })
+      return
+    }
+    try {
+      setMarketplaceLoading(true)
+      await updateOrganizationMarketplaceAccess(organizationId, newVal)
+      setMarketplaceEnabled(newVal)
+      void refreshOrganizations()
+      setNotice({
+        type: 'success',
+        text: `Marketplace access ${newVal ? 'enabled' : 'disabled'} successfully.`,
+      })
+    } catch (error) {
+      console.error('Error updating marketplace access:', error)
+      setNotice({
+        type: 'error',
+        text: 'Unable to update marketplace access. Please ensure you have Moderator or Administrator permissions.',
+      })
+    } finally {
+      setMarketplaceLoading(false)
+    }
+  }
+
+  function canSuspendMember(member: OrganizationMember) {
+    const roles = ['User', 'Manager', 'Moderator', 'Administrator']
+
+    if (!currentMember || !user) return false
+
+    if (
+      currentMember.role !== 'Moderator' &&
+      currentMember.role !== 'Administrator'
+    ) {
+      return false
+    }
+
+    if (
+      currentMember.active !== true ||
+      currentMember.banned === true ||
+      isOrganizationMemberSuspended(currentMember, membershipTime)
+    ) {
+      return false
+    }
+
+    const currentRank = roles.indexOf(currentMember.role)
+    const targetRank = roles.indexOf(member.role)
+
+    return (
+      member.user_id !== user.uid &&
+      member.active === true &&
+      member.banned !== true &&
+      !isOrganizationMemberSuspended(member, membershipTime) &&
+      targetRank >= 0 &&
+      currentRank > targetRank
+    )
+  }
+
+  const canManageLocations = isLocationManager(currentMember?.role ?? '')
 
   return (
     <OrgLayout
       title="Organization Management"
-      description="Manage your organization and its members."
+      description="Manage your organization, locations, and members."
       role={currentMember?.role}
     >
+      {suspensionTarget && (
+        <TemporaryBanModal
+          organizationId={organizationId}
+          member={suspensionTarget}
+          onClose={() => setSuspensionTarget(null)}
+          onSuccess={() => {
+            setSuspensionTarget(null)
+
+            setNotice({
+              type: 'success',
+              text: 'Member temporarily suspended successfully.',
+            })
+
+            void fetchMembers()
+          }}
+        />
+      )}
       <Stats
         items={[
           {
             label: 'Active members',
-            value: members.filter((member) => member.active).length
+            value: members.filter((member) => member.active).length,
           },
           {
             label: 'Organization locations',
-            value: locations.length
-          }
+            value: locations.length,
+          },
         ]}
       />
 
@@ -510,10 +605,11 @@ useEffect(() => {
       {notice && (
         <div
           role="alert"
-          className={`mb-6 flex items-center justify-between gap-3 rounded-(--radius) p-4 text-sm font-medium ${notice.type === 'success'
-            ? 'border border-emerald-500/20 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-            : 'border border-red-500/20 bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300'
-            }`}
+          className={`mb-6 flex items-center justify-between gap-3 rounded-(--radius) p-4 text-sm font-medium ${
+            notice.type === 'success'
+              ? 'border border-emerald-500/20 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+              : 'border border-red-500/20 bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300'
+          }`}
         >
           <div className="flex items-center gap-2">
             <Icon
@@ -534,7 +630,6 @@ useEffect(() => {
       )}
 
       <div className="space-y-6">
-
         <Card className="app-panel">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
             <div>
@@ -653,6 +748,59 @@ useEffect(() => {
           )}
         </Card>
 
+        {/* Marketplace Access section */}
+        <Card className="app-panel">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <Icon name="bag" className="size-5 text-primary" />
+                <h2 className="text-lg font-semibold text-text-primary">
+                  Marketplace Access
+                </h2>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Control whether members of this organization can view, search,
+                and transfer eligible found items to the community marketplace.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <span
+                className={`text-sm font-medium ${
+                  marketplaceEnabled ? 'text-primary' : 'text-muted-foreground'
+                }`}
+              >
+                {marketplaceEnabled ? 'Enabled' : 'Disabled'}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={marketplaceEnabled}
+                disabled={!isManager || marketplaceLoading}
+                onClick={() =>
+                  void handleToggleMarketplaceAccess(!marketplaceEnabled)
+                }
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                  marketplaceEnabled ? 'bg-primary' : 'bg-muted'
+                }`}
+              >
+                <span className="sr-only">Toggle Marketplace Access</span>
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                    marketplaceEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+          {!isManager && (
+            <p className="mt-3 text-xs text-muted-foreground italic">
+              Only organization Administrators and Moderators can change this
+              setting.
+            </p>
+          )}
+        </Card>
+
         <Card className="app-panel">
           <div className="app-section-title">
             <h2>Members</h2>
@@ -675,9 +823,7 @@ useEffect(() => {
             tabIndex={0}
           >
             <table className="app-table">
-              <caption className="sr-only">
-                Organization members
-              </caption>
+              <caption className="sr-only">Organization members</caption>
 
               <thead>
                 <tr>
@@ -685,7 +831,7 @@ useEffect(() => {
                   <th scope="col">Role</th>
                   <th scope="col">Status</th>
                   <th scope="col">Actions</th>
-                  <th scope="col">Kick</th>
+                  <th scope="col">Moderation</th>
                 </tr>
               </thead>
 
@@ -722,7 +868,32 @@ useEffect(() => {
                       <td>{member.role}</td>
 
                       <td>
-                        {member.active ? 'Active' : 'Inactive'}
+                        {member.banned ? (
+                          <span className="text-red-600">Banned</span>
+                        ) : !member.active ? (
+                          <span>Inactive</span>
+                        ) : isOrganizationMemberSuspended(
+                            member,
+                            membershipTime,
+                          ) ? (
+                          <div>
+                            <span className="font-medium text-red-600">
+                              Suspended
+                            </span>
+
+                            {typeof member.suspended_until?.toDate ===
+                              'function' && (
+                              <p className="text-xs text-muted-foreground">
+                                Until{' '}
+                                {member.suspended_until
+                                  .toDate()
+                                  .toLocaleString()}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span>Active</span>
+                        )}
                       </td>
 
                       <td onClick={(event) => event.stopPropagation()}>
@@ -733,24 +904,20 @@ useEffect(() => {
                             onChange={(event) =>
                               void handleRoleChange(
                                 member.user_id,
-                                event.target.value
+                                event.target.value,
                               )
                             }
                             disabled={
+                              updatingMemberId === member.user_id ||
                               member.user_id === user?.uid ||
                               member.role === 'Administrator'
                             }
                             aria-label={`Change role for ${member.first_name} ${member.last_name}`}
                           >
-                            <option value="Administrator">
-                              Administrator
-                            </option>
-                            <option value="Moderator">
-                              Moderator
-                            </option>
-                            <option value="User">
-                              User
-                            </option>
+                            <option value="Administrator">Administrator</option>
+                            <option value="Moderator">Moderator</option>
+                            <option value="Manager">Manager</option>
+                            <option value="User">User</option>
                           </select>
                         )}
 
@@ -768,9 +935,7 @@ useEffect(() => {
                       <td onClick={(event) => event.stopPropagation()}>
                         <button
                           type="button"
-                          onClick={() =>
-                            void handleRemoveMember(member.user_id)
-                          }
+                          onClick={() => void handleRemoveMember(member.user_id)}
                           disabled={
                             member.user_id === user?.uid ||
                             member.role === 'Administrator'
@@ -779,6 +944,15 @@ useEffect(() => {
                         >
                           Remove
                         </button>
+                        {canSuspendMember(member) && (
+                          <button
+                            type="button"
+                            className="button-secondary ml-2 text-red-600"
+                            onClick={() => setSuspensionTarget(member)}
+                          >
+                            Suspend
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -792,10 +966,7 @@ useEffect(() => {
           <Card className="app-panel">
             <h2>Organization settings</h2>
 
-            <form
-              className="app-form"
-              onSubmit={handleSaveSettings}
-            >
+            <form className="app-form" onSubmit={handleSaveSettings}>
               <FormField
                 id="org-name"
                 label="Organization name"
@@ -831,26 +1002,15 @@ useEffect(() => {
               <select
                 value={membershipAccess}
                 className="filter-select h-11"
-                onChange={(event) =>
-                  setMembershipAccess(event.target.value)
-                }
+                onChange={(event) => setMembershipAccess(event.target.value)}
               >
-                <option value="">
-                  Select membership access
-                </option>
-                <option value="Restricted">
-                  Restricted
-                </option>
-                <option value="Public">
-                  Public
-                </option>
+                <option value="">Select membership access</option>
+                <option value="Restricted">Restricted</option>
+                <option value="Public">Public</option>
               </select>
 
               <div className="app-actions">
-                <button
-                  type="submit"
-                  className="button-primary"
-                >
+                <button type="submit" className="button-primary">
                   Save settings
                 </button>
 
@@ -882,14 +1042,17 @@ useEffect(() => {
 
             setNotice({
               type: 'success',
-              text: `Added new location "${newName}".`
+              text: `Added new location "${newName}".`,
             })
           }}
         />
       )}
 
       {showUserCreationModal && (
-        <Modal title="Create New User" onClose={() => setShowUserCreationModal(false)}>
+        <Modal
+          title="Create New User"
+          onClose={() => setShowUserCreationModal(false)}
+        >
           {isSubmitting ? (
             <LoadingStateCard
               header="Creating User Account"
@@ -942,7 +1105,8 @@ useEffect(() => {
 
                 <div className="space-y-4">
                   <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
-                    The user account was successfully registered and added to your organization.
+                    The user account was successfully registered and added to your
+                    organization.
                   </p>
 
                   <button
@@ -956,7 +1120,10 @@ useEffect(() => {
               </div>
             </Card>
           ) : (
-            <form onSubmit={handleUserCreationSubmit} className="flex flex-col gap-5">
+            <form
+              onSubmit={handleUserCreationSubmit}
+              className="flex flex-col gap-5"
+            >
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="text-s font-semibold uppercase tracking-widest text-muted-foreground">
@@ -972,9 +1139,7 @@ useEffect(() => {
                       placeholder="Jane"
                       value={form.userFirstName}
                       error={
-                        touched.userFirstName
-                          ? errors.userFirstName
-                          : undefined
+                        touched.userFirstName ? errors.userFirstName : undefined
                       }
                       onBlur={() => handleBlur('userFirstName')}
                       onChange={(value) =>

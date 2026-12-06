@@ -13,13 +13,11 @@ import {
     onSnapshot,
     doc,
     getDoc,
-    type Timestamp,
-    writeBatch,
-    serverTimestamp
+    type Timestamp
 } from 'firebase/firestore'
 import Modal from "../../components/Modal.tsx";
-import {deletePostConversations} from '../../services/messages.ts'
-
+import { resolveModerationReport } from '../../services/moderation'
+import { FirebaseError } from 'firebase/app'
 
 interface OrganizationMember {
     user_id: string;
@@ -27,6 +25,7 @@ interface OrganizationMember {
     last_name: string;
     role: string;
     active: boolean;
+    banned?: boolean;
 }
 
 interface Report {
@@ -90,6 +89,7 @@ export default function ModerationLanding() {
 
         setSelectedReport(report)
         setReportedPost(null)
+        setModeratorReason('')
         setPostError('')
         setPostLoading(true)
         setActionError('');
@@ -133,11 +133,12 @@ export default function ModerationLanding() {
         setModeratorReason('');
         setActionError('');
     }
-
     async function handleReportAction(action: 'No action' | 'Post deleted') {
-        if (!selectedReport || !organizationId || !user) return
+        if (!selectedReport || !organizationId || !user || actionBusy) return
 
-        if (!moderatorReason.trim()) {
+        const reason = moderatorReason.trim()
+
+        if (!reason) {
             setActionError('Please provide a reason for this action.')
             return
         }
@@ -146,61 +147,72 @@ export default function ModerationLanding() {
         setActionError('')
 
         try {
-            // If deleting the post, clean up its conversations first.
-            if (action === 'Post deleted') {
-                await deletePostConversations(
-                    db,
-                    organizationId,
-                    selectedReport.post_id
-                );
-            }
-            // Update the report and optionally delete the post.
-            const batch = writeBatch(db);
-            const userRef = doc(db, 'users', user.uid);
-            const userSnapshot = await getDoc(userRef);
-            if (!userSnapshot.exists()) {
-                throw new Error('Unable to retrieve your user profile.');
-            }
-            const userData = userSnapshot.data();
-            const reportRef = doc(
-                db,
-                'organizations',
+            const result = await resolveModerationReport({
                 organizationId,
-                'reports',
-                selectedReport.id
-            );
-            batch.update(reportRef, {
-                status: 'Resolved',
-                action_taken: action,
-                moderator_reason: moderatorReason.trim(),
-                reviewed_by: user.uid,
-                reviewer_first_name: userData.first_name ?? '',
-                reviewer_last_name: userData.last_name ?? '',
-                reviewed_at: serverTimestamp()
-            });
-            if (action === 'Post deleted') {
-                const postRef = doc(
-                    db,
-                    'organizations',
-                    organizationId,
-                    'posts',
-                    selectedReport.post_id
-                );
-                batch.delete(postRef);
+                reportId: selectedReport.id,
+                action,
+                reason,
+            })
+
+            if (!result.success) {
+                throw new Error('Moderation action failed.')
             }
-            await batch.commit();
-            // Clear modal state after success.
-            setSelectedReport(null);
-            setReportedPost(null);
-            setModeratorReason('');
-            setActionError('');
+
+            setSelectedReport(null)
+            setReportedPost(null)
+            setModeratorReason('')
+            setActionError('')
         } catch (error) {
             console.error('Error processing report:', error)
-            setActionError('Unable to process this report. Please try again.')
+
+            if (error instanceof FirebaseError) {
+                switch (error.code) {
+                    case 'functions/permission-denied':
+                        setActionError(
+                            'You are not authorized to perform this action.'
+                        )
+                        break
+
+                    case 'functions/failed-precondition':
+                        setActionError(
+                            'This report can no longer be processed. Refresh and try again.'
+                        )
+                        break
+
+                    case 'functions/not-found':
+                        setActionError(
+                            'The report or reported post no longer exists.'
+                        )
+                        break
+
+                    case 'functions/unauthenticated':
+                        setActionError(
+                            'Your session has expired. Please sign in again.'
+                        )
+                        break
+
+                    case 'functions/invalid-argument':
+                        setActionError(
+                            'Please check the moderation reason and try again.'
+                        )
+                        break
+
+                    default:
+                        setActionError(
+                            'Unable to process this report. Please try again.'
+                        )
+                }
+            } else {
+                setActionError(
+                    'Unable to process this report. Please try again.'
+                )
+            }
         } finally {
             setActionBusy(false)
         }
     }
+
+
 
     useEffect(() => {
         async function checkAccess() {
@@ -234,8 +246,9 @@ export default function ModerationLanding() {
                     memberSnapshot.data() as OrganizationMember;
 
                 const hasAccess =
-                    memberData.active &&
-                    ['Administrator', 'Moderator'].includes(memberData.role);
+                memberData.active === true &&
+                memberData.banned !== true &&
+                ['Administrator', 'Moderator'].includes(memberData.role);
 
                 setMember(memberData);
                 setAuthorized(hasAccess);

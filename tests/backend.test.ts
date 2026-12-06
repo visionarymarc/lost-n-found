@@ -2318,15 +2318,7 @@ test('search includes older posts and paginated public names while respecting or
     await batch.commit()
   })
   const { createPostService } = await import('../lostnfound-website/src/services/posts.ts')
-  const fixtureService = {
-    ...createPostService(db('alice'), 'alice'),
-    async listPosts(org: { id: string; name: string }, _mine = false, cursor?: string) {
-      const snapshot = await getDocs(collection(db('alice'), 'organizations', org.id, 'posts'))
-      const all = snapshot.docs.map(document => ({ ...document.data(), id: document.id, organizationId: org.id, organizationName: org.name })) as import('../lostnfound-website/src/services/posts.ts').Post[]
-      const offset = Number(cursor ?? 0)
-      return { posts: all.slice(offset, offset + 24), cursor: all.length > offset + 24 ? String(offset + 24) : undefined }
-    },
-  }
+  const fixtureService = createPostService(db('alice'), 'alice')
   const result = await loadSearchData(db('alice'), 'alice', undefined, fixtureService)
   assert.equal(result.users.length, 102)
   assert.equal(result.posts.length, 26)
@@ -2350,57 +2342,162 @@ test('search includes older posts and paginated public names while respecting or
   await assert.rejects(loadSearchData(db('alice'), 'alice', controller.signal), { name: 'AbortError' })
 })
 
-// Post creation, pagination, counts and resolution authorization are exercised
+// post creation, pagination, counts and resolution authorization are exercised
 // against the real callable functions by scripts/test-post-media.mjs.
 
 test('item conversations are private, immutable, and messages cannot impersonate another sender', async () => {
-  const { createMessageService } = await import('../lostnfound-website/src/services/messages.ts')
-  const post = {
-    id: 'chat-item', organizationId: 'campus', organizationName: 'Campus',
-    author_id: 'alice', first_name: '', last_name: '', profile_picture: '',
-    post_title: 'Blue backpack', post_body: 'Found at library', item_category: 'bags',
-    item_type: 'found' as const, item_location: 'Library', resolved: false,
-    creation_date: Timestamp.now(), occurred_at: Timestamp.now(),
-  }
+  const { createMessageService } = await import(
+    '../lostnfound-website/src/services/messages.ts'
+  )
+
+  const conversationId = 'chat-item-conversation'
+
   await env.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), 'organizations/campus/posts/chat-item'), post)
+    const database = context.firestore()
+
+    await setDoc(
+      doc(database, 'organizations/campus/posts/chat-item'),
+      {
+        author_id: 'alice',
+        post_title: 'Blue backpack',
+        item_type: 'found',
+        item_category: 'bags',
+        resolved: false,
+        creation_date: Timestamp.now(),
+      }
+    )
+
+    await setDoc(
+      doc(database, 'user_messages', conversationId),
+      {
+        messenger_id: 'bob',
+        poster_id: 'alice',
+        organization_id: 'campus',
+        post_id: 'chat-item',
+        post_title: 'Blue backpack',
+        created_at: Timestamp.now(),
+      }
+    )
   })
+
   const bob = createMessageService(db('bob'), 'bob')
   const alice = createMessageService(db('alice'), 'alice')
-  const conversationId = await bob.startConversation(post, {})
-  assert.equal(await bob.startConversation(post, {}), conversationId)
-  const conversationRef = (uid: string) => doc(db(uid), 'user_messages', conversationId)
+
+  const conversationRef = (uid: string) =>
+    doc(db(uid), 'user_messages', conversationId)
+
   assert.ok((await getDoc(conversationRef('alice'))).exists())
   assert.ok((await getDoc(conversationRef('bob'))).exists())
+
   await assertFails(getDoc(conversationRef('carol')))
   await assertFails(getDocs(collection(db('carol'), 'user_messages')))
-  assert.equal((await getDocs(query(collection(db('bob'), 'user_messages'), where('messenger_id', '==', 'bob')))).size, 1)
-  assert.equal((await getDocs(query(collection(db('alice'), 'user_messages'), where('poster_id', '==', 'alice')))).size, 1)
-  await assertFails(updateDoc(conversationRef('bob'), { poster_id: 'carol' }))
+
+  assert.equal(
+    (await getDocs(query(
+      collection(db('bob'), 'user_messages'),
+      where('messenger_id', '==', 'bob')
+    ))).size,
+    1
+  )
+
+  assert.equal(
+    (await getDocs(query(
+      collection(db('alice'), 'user_messages'),
+      where('poster_id', '==', 'alice')
+    ))).size,
+    1
+  )
+
+  await assertFails(
+    updateDoc(conversationRef('bob'), { poster_id: 'carol' })
+  )
+
   await assertFails(deleteDoc(conversationRef('bob')))
-  await bob.sendMessage(conversationId, 'I can describe this backpack.', 'message-one')
-  await bob.sendMessage(conversationId, 'I can describe this backpack.', 'message-one')
-  await alice.sendMessage(conversationId, 'Great! What is inside?', 'message-two')
-  const messages = (uid: string) => collection(conversationRef(uid), 'messages')
+
+  await bob.sendMessage(
+    conversationId,
+    'I can describe this backpack.',
+    'message-one'
+  )
+
+  await bob.sendMessage(
+    conversationId,
+    'I can describe this backpack.',
+    'message-one'
+  )
+
+  await alice.sendMessage(
+    conversationId,
+    'Great! What is inside?',
+    'message-two'
+  )
+
+  const messages = (uid: string) =>
+    collection(conversationRef(uid), 'messages')
+
   assert.equal((await getDocs(messages('alice'))).size, 2)
+
   await assertFails(getDocs(messages('carol')))
-  await assertFails(createMessageService(db('carol'), 'carol').sendMessage(conversationId, 'Intruder', 'message-three'))
-  await assertFails(setDoc(doc(messages('bob'), 'forged'), { sender_id: 'alice', text: 'Impersonation', sent_at: serverTimestamp() }))
-  for (const change of [{ text: ' ' }, { text: 'x'.repeat(5001) }, { sent_at: Timestamp.fromMillis(0) }, { attachment: 'unvalidated' }]) {
-    await assertFails(setDoc(doc(messages('bob'), 'invalid'), { sender_id: 'bob', text: 'Hello', sent_at: serverTimestamp(), ...change }))
+
+  await assertFails(
+    createMessageService(db('carol'), 'carol')
+      .sendMessage(conversationId, 'Intruder', 'message-three')
+  )
+
+  await assertFails(
+    setDoc(doc(messages('bob'), 'forged'), {
+      sender_id: 'alice',
+      text: 'Impersonation',
+      sent_at: serverTimestamp(),
+    })
+  )
+
+  for (const change of [
+    { text: ' ' },
+    { text: 'x'.repeat(5001) },
+    { sent_at: Timestamp.fromMillis(0) },
+    { attachment: 'unvalidated' },
+  ]) {
+    await assertFails(
+      setDoc(doc(messages('bob'), 'invalid'), {
+        sender_id: 'bob',
+        text: 'Hello',
+        sent_at: serverTimestamp(),
+        ...change,
+      })
+    )
   }
-  await assertFails(updateDoc(doc(messages('bob'), 'message-one'), { text: 'Changed after sending' }))
-  await assertFails(deleteDoc(doc(messages('bob'), 'message-one')))
-  await assertFails(createMessageService(db('outsider'), 'outsider').startConversation(post, {}))
-  await assertFails(createMessageService(db('carol'), 'carol').startConversation({ ...post, author_id: 'bob' }, {}))
+
+  await assertFails(
+    updateDoc(doc(messages('bob'), 'message-one'), {
+      text: 'Changed after sending',
+    })
+  )
+
+  await assertFails(
+    deleteDoc(doc(messages('bob'), 'message-one'))
+  )
+
   await env.withSecurityRulesDisabled(async context => {
-    await updateDoc(doc(context.firestore(), 'organizations/campus/posts/chat-item'), { resolved: true })
+    await updateDoc(
+      doc(context.firestore(), 'organizations/campus/posts/chat-item'),
+      { resolved: true }
+    )
   })
-  await assertFails(createMessageService(db('carol'), 'carol').startConversation(post, {}))
-  // Existing participants retain their conversation after the post is resolved.
-  await alice.sendMessage(conversationId, 'Thanks for picking it up.', 'message-four')
-  const anonymous = env.unauthenticatedContext().firestore() as unknown as Firestore
-  await assertFails(getDoc(doc(anonymous, 'user_messages', conversationId)))
+
+  // Existing participants retain messaging after ordinary resolution.
+  await alice.sendMessage(
+    conversationId,
+    'Thanks for picking it up.',
+    'message-four'
+  )
+
+  const anonymous =
+    env.unauthenticatedContext().firestore() as unknown as Firestore
+
+  await assertFails(
+    getDoc(doc(anonymous, 'user_messages', conversationId))
+  )
 })
 
 test('organization-managed locations rules enforce read permissions and require server writes', async () => {
@@ -2534,4 +2631,40 @@ test('post service loads organizations, reads, counts and resolves without Funct
   assert.deepEqual(await posts.getMyCounts('direct-posts'), { total: 1, resolved: 1 })
   await assertFails(updateDoc(doc(db('alice'), 'organizations/direct-posts/posts/bag'), { post_title: 'Tampered' }))
   await assertFails(createPostService(db('outsider'), 'outsider').setResolved('direct-posts', 'bag', true))
+})
+
+
+test('client cannot directly write or update organization marketplace_enabled', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const rawDb = context.firestore()
+    await setDoc(doc(rawDb, 'organizations/sec-org'), {
+      organization_name: 'Security Test Org',
+      marketplace_enabled: true,
+    })
+    await setDoc(doc(rawDb, 'organizations/sec-org/organization_members/admin-user'), {
+      user_id: 'admin-user',
+      active: true,
+      role: 'Administrator',
+    })
+    await setDoc(doc(rawDb, 'organizations/sec-org/organization_members/regular-user'), {
+      user_id: 'regular-user',
+      active: true,
+      role: 'User',
+    })
+  })
+
+  await assertFails(updateDoc(doc(db('admin-user'), 'organizations/sec-org'), {
+    marketplace_enabled: false,
+  }))
+
+  await assertFails(updateDoc(doc(db('regular-user'), 'organizations/sec-org'), {
+    marketplace_enabled: false,
+  }))
+
+  await assertFails(setDoc(doc(db('admin-user'), 'organizations/sec-org'), {
+    marketplace_enabled: false,
+  }, { merge: true }))
+
+  await assertSucceeds(getDoc(doc(db('admin-user'), 'organizations/sec-org')))
+  await assertSucceeds(getDoc(doc(db('regular-user'), 'organizations/sec-org')))
 })

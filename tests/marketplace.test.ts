@@ -13,6 +13,7 @@ import {
   getDoc,
   setDoc,
   updateDoc,
+  deleteDoc, collection, getDocs, serverTimestamp,
   type Firestore,
 } from 'firebase/firestore'
 
@@ -122,4 +123,44 @@ test('clients cannot create posts or assign marketplace eligibility', async () =
     })
   })
   await assertFails(updateDoc(ref, { marketplace_state: 'eligible' }))
+})
+
+test('interest is private, tied to an accessible post generation and removable', async () => {
+  const path = source().path + '/interests/bob'
+  const fields = { created_at: serverTimestamp(), source_created_at: created.toDate() }
+  const bob = doc(client('bob'), path)
+  await setDoc(bob, fields)
+  assert.ok((await getDoc(doc(client('bob'), path))).exists())
+  await assertFails(setDoc(bob, fields))
+  await assertFails(getDoc(doc(client('alice'), path)))
+  await assertFails(getDocs(collection(client('bob'), source().path + '/interests')))
+  await assertFails(deleteDoc(doc(client('alice'), path)))
+  await assertFails(setDoc(doc(client('alice'), source().path + '/interests/alice'), fields))
+  await assertFails(setDoc(doc(client('outsider'), source().path + '/interests/outsider'), fields))
+  await deleteDoc(bob)
+  await source().update({ item_type: 'lost' })
+  await setDoc(bob, fields)
+  await deleteDoc(bob)
+  const member = admin.doc('organizations/campus/organization_members/bob')
+  await member.update({ suspended_until: Timestamp.fromMillis(Date.now() + 60000) })
+  await assertFails(setDoc(bob, fields))
+  await member.update({ suspended_until: Timestamp.fromMillis(1) })
+  await setDoc(bob, fields)
+  await deleteDoc(bob)
+  await source().update({ resolved: true })
+  await assertFails(setDoc(bob, fields))
+  await assertFails(setDoc(doc(client('bob'), 'users/alice/notifications/fake'), { read: false }))
+})
+
+test('only active members read aggregate impact; private reports and totals cannot be written by clients', async () => {
+  const reportPath = 'organizations/campus/marketplace_reports/found'
+  const impactPath = 'organizations/campus/marketplace_stats/impact'
+  await admin.doc(reportPath).set({ seller_id: 'alice', notes: 'Private' })
+  await admin.doc(impactPath).set({ items_sold: 1 })
+  assert.equal((await getDoc(doc(client('bob'), impactPath))).get('items_sold'), 1)
+  await assertFails(getDoc(doc(client('bob'), reportPath)))
+  await assertFails(setDoc(doc(client('alice'), reportPath), { sale_amount_minor: 100 }))
+  await assertFails(setDoc(doc(client('alice'), impactPath), { items_sold: 5 }))
+  await assertFails(getDoc(doc(client('outsider'), impactPath)))
+  await assertFails(setDoc(doc(client('alice'), 'marketplace_interest_jobs/anything'), { cursor: null }))
 })
