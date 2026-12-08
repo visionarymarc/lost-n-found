@@ -34,7 +34,6 @@ export default function Account() {
   return (
     <StandaloneLayout className="account-page">
       <div className="page-heading"><div>
-        <p className="eyebrow mb-2">Your account</p>
         <h1>Account & security</h1>
         <p>Manage your email verification and password.</p>
       </div></div>

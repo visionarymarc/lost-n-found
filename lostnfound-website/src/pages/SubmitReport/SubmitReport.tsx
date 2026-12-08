@@ -266,11 +266,7 @@ export default function SubmitReport() {
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl">
-        <p className="eyebrow mb-2">A small post. A big difference.</p>
         <h1 className="text-3xl text-primary">Post a {type} item</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Share a few details to help reconnect an item with its owner.
-        </p>
         <Card className="mt-6 p-5 sm:p-8">
           <p
             id="post-preview-note"
@@ -697,8 +693,7 @@ export default function SubmitReport() {
               )}
               {checked && (
                 <p role="status" className="notice-success">
-                  Your post is live in your community. One step closer to a
-                  happy reunion.
+                  Your post has been published.
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-4">

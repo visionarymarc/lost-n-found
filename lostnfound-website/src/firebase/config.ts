@@ -12,7 +12,7 @@ const firebaseConfig = {
   authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'demo.firebaseapp.com',
   projectId: env.VITE_FIREBASE_PROJECTID || 'demo-lost-n-found',
   storageBucket:
-    env.VITE_FIREBASE_STORAGE_BUCKET || 'lostnfound-website.firebasestorage.app',
+    env.VITE_FIREBASE_STORAGE_BUCKET || 'demo-lostnfound-website.firebasestorage.app',
   messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDERID || '',
   appId: env.VITE_FIREBASE_APPID || 'demo-app-id',
   measurementId: env.VITE_FIREBASE_MEASUREMENTID || '',

@@ -29,7 +29,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <AppHeader />
       <div className="app-layout">
         <aside className="app-sidebar">
-          <p className="eyebrow mb-5 px-3">Your corner</p>
           <nav aria-label="Main navigation" className="space-y-1.5">
             {navigation.map((item) => {
               if (item.to === '/marketplace' && !isMarketplaceEnabled) {
@@ -78,8 +77,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </button>
           </nav>
           <p className="mt-8 px-3 text-[10px] leading-5 text-muted-foreground">
-            A little community goes a long way.
-            <br />© {new Date().getFullYear()} Lost&Found
+            © {new Date().getFullYear()} Lost&Found
           </p>
         </aside>
         <motion.main

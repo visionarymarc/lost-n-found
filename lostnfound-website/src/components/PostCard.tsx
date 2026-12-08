@@ -231,7 +231,7 @@ export default function PostCard({
                 name={post.resolved ? 'shield' : 'check'}
                 className="size-4"
               />
-              {post.resolved ? 'A happy reunion' : 'Mark resolved'}
+              {post.resolved ? 'Resolved' : 'Mark resolved'}
             </button>
           ) : (
             <button
@@ -244,7 +244,7 @@ export default function PostCard({
                 className="size-4"
               />
               {post.resolved
-                ? 'A happy reunion'
+                ? 'Resolved'
                 : busy
                   ? 'Opening chat…'
                   : 'Message about this item'}
@@ -287,7 +287,7 @@ export default function PostCard({
           title={
             post.resolved
               ? 'Reopen this post?'
-              : 'One step closer to a happy reunion.'
+              : 'Mark this item as resolved?'
           }
           onClose={() => {
             if (!busy) setConfirm(false)
@@ -339,7 +339,7 @@ export default function PostCard({
                         </p>
 
                         <p className="mt-2 text-sm text-muted-foreground">
-                            Thank you for helping keep your community safe.
+                            Your report has been submitted.
                         </p>
 
                         <button

@@ -10,6 +10,7 @@ import {
 import AppShell from '../../components/AppShell'
 import FeedbackState from '../../components/FeedbackState'
 import Icon from '../../components/Icon'
+import OrganizationAvatar from '../../components/OrganizationAvatar'
 import { isLocationManager } from '../../services/locations'
 import Modal from '../../components/Modal'
 import { useOrganizationFeed } from '../../hooks/useOrganizationFeed'
@@ -73,9 +74,7 @@ export default function Community() {
     <AppShell>
       <div className="page-heading">
         <div>
-          <p className="eyebrow mb-2">FAMILIAR PLACES. HELPFUL PEOPLE.</p>
           <h1>My communities</h1>
-          <p>A shared space for the places you belong.</p>
         </div>
         <div className="flex gap-4">
           {organizations.length !== 0 ?
@@ -98,7 +97,7 @@ export default function Community() {
           Finding your communities…
         </p>
       ) : error ? (
-        <FeedbackState error title="Let's try that again" description={error}>
+        <FeedbackState error title="Unable to load communities" description={error}>
           <button
             className="button-primary"
             onClick={() => {
@@ -112,7 +111,7 @@ export default function Community() {
         </FeedbackState>
       ) : organizations.length === 0 ? (
         <FeedbackState
-          title="Let's get you connected"
+          title="No communities joined"
           description="Press Join an Organization to see a list of public organization communities to join. Once you join an organization, its contact information will appear here and you will be able to see its posts."
           icon="building"
         >
@@ -130,9 +129,7 @@ export default function Community() {
           {organizations.filter((org) => !selectedId || org.id === selectedId).map((org) => (
             <section key={org.id} className="surface overflow-hidden">
               <div className="community-cover">
-                <span className="rounded-2xl bg-white/15 p-4">
-                  <Icon name="building" className="size-8" />
-                </span>
+                <OrganizationAvatar name={org.organization_name} photo={org.logoURL} className="organization-avatar-large" />
                 <span className="member-chip bg-white/15! text-white!">
                   Active member
                 </span>

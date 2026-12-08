@@ -7,6 +7,7 @@ export default function Modal({
   title,
   onClose,
   children,
+  className = '',
   wide = false,
   onArrow,
 }: {
@@ -15,6 +16,7 @@ export default function Modal({
   wide?: boolean
   onArrow?: (offset: number) => void
   children: ReactNode
+  className?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
@@ -35,7 +37,7 @@ export default function Modal({
       initial={reduced ? false : { opacity: 0, scale: 0.97, y: 10 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ duration: reduced ? 0 : 0.2 }}
-      className="app-dialog"
+      className={`app-dialog ${className}`}
       style={wide ? { maxWidth: 'min(96vw, 1100px)' } : undefined}
       onKeyDown={(event) => {
         if (onArrow && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {

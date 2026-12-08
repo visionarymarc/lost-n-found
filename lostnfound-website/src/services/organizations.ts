@@ -15,6 +15,7 @@ import { db, functions } from '../firebase/config'
 export interface JoinableOrganization {
   id: string
   name: string
+  logoURL?: string
 }
 
 export function createOrganizationService(userId: string) {
@@ -58,6 +59,7 @@ export function createOrganizationService(userId: string) {
       .map((organization) => ({
         id: organization.id,
         name: organization.data().organization_name as string,
+        logoURL: organization.data().logoURL as string | undefined,
       }))
       .sort((a, b) => a.name.localeCompare(b.name))
   }

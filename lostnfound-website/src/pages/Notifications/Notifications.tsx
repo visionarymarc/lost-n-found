@@ -196,9 +196,6 @@ export default function Notifications() {
     <AppShell>
       <div className="page-heading">
         <div>
-          <p className="eyebrow mb-2">
-            GOOD THINGS, RIGHT ON TIME
-          </p>
           <h1>Notifications</h1>
           <p>
             Possible matches, moderator alerts, and community updates.
@@ -231,7 +228,7 @@ export default function Notifications() {
       {!loading &&
         notifications.length === 0 && (
           <FeedbackState
-            title="You're all caught up"
+            title="No notifications"
             description="Possible matches, moderator alerts, and community notifications will appear here."
             icon="bell"
           >

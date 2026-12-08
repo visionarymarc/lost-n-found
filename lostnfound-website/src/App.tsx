@@ -163,8 +163,8 @@ export default function App() {
                 <AppHeader />
                 <main className="mx-auto max-w-2xl px-5 py-20">
                   <FeedbackState
-                    title="A little lost? Let's get you home."
-                    description="We couldn't find this page. Your next happy reunion might be just around the corner."
+                    title="Page not found"
+                    description="Check the address or return to the home page."
                     icon="compass"
                   >
                     <Link to="/" className="button-primary">

@@ -94,9 +94,8 @@ export default function SavedPosts() {
     <AppShell>
       <div className="page-heading">
         <div>
-          <p className="eyebrow mb-2">Worth another look</p>
           <h1>Saved posts</h1>
-          <p>Keep possible matches close. Only you can see your saved list.</p>
+          <p>Only you can see your saved posts.</p>
         </div>
         <Link to="/loggedin" className="button-secondary"><Icon name="compass" className="size-4" />Browse posts</Link>
       </div>
@@ -108,8 +107,8 @@ export default function SavedPosts() {
           <button type="button" className="button-primary" onClick={saved.retry}>Try again</button>
         </FeedbackState>
       ) : saved.posts.length === 0 ? (
-        <FeedbackState icon="bookmark" title="Keep a possible match for later" description="Tap Save post on anything worth another look. Your bookmarks will be waiting here.">
-          <Link to="/loggedin" className="button-primary">Explore your community<Icon name="arrow" className="size-4" /></Link>
+        <FeedbackState icon="bookmark" title="No saved posts" description="Select “Save post” on an item to bookmark it here.">
+          <Link to="/loggedin" className="button-primary">Browse items<Icon name="arrow" className="size-4" /></Link>
         </FeedbackState>
       ) : (
         <>

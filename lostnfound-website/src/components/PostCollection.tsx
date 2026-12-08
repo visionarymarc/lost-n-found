@@ -184,7 +184,7 @@ export default function PostCollection({
                 : 'Search loaded community posts'
             }
             type="search"
-            placeholder="Search items, places, or a little clue…"
+            placeholder="Search items or locations…"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -335,7 +335,7 @@ export default function PostCollection({
       ) : feed.error && feed.posts.length === 0 ? (
         <FeedbackState
           error
-          title="Let's try that again"
+          title="Unable to load posts"
           description={feed.error}
           icon="refresh"
         >
@@ -345,7 +345,7 @@ export default function PostCollection({
         </FeedbackState>
       ) : feed.organizations.length === 0 ? (
         <FeedbackState
-          title="Your community is waiting"
+          title="No communities available"
           description="Your account needs an active organization membership to see and create posts. Contact your campus or workplace administrator to get connected."
           icon="building"
         />
@@ -356,14 +356,14 @@ export default function PostCollection({
               ? 'No matches just yet'
               : mine
                 ? 'Your first post starts here'
-                : 'A fresh start for your community'
+                : 'No posts yet'
           }
           description={
             filtered
               ? 'Try another keyword or filter. If more posts are available, load them below to widen your search.'
               : mine
-                ? 'Lost something? Found something? Share a few details and let your community lend a hand.'
-                : 'No items have been posted yet. Be the first to help something find its way home.'
+                ? 'Create a lost or found item post to get started.'
+                : 'No items have been posted in this community yet.'
           }
           icon={filtered ? 'search' : 'plus'}
         />

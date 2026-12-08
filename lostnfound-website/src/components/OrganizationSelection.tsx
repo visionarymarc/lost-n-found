@@ -9,10 +9,12 @@ import {
 import { db } from '../firebase/config'
 import { useAuth } from '../context/auth'
 import Modal from './Modal'
+import OrganizationAvatar from './OrganizationAvatar'
 
 interface Organization {
   id: string
   name: string
+  logoURL: string
 }
 
 interface OrganizationSelectionProps {
@@ -59,6 +61,7 @@ export default function OrganizationSelection({ onClose, onSelect }: Organizatio
             if (!organizationSnapshot.exists()) return null
             return {
               id: organizationSnapshot.id,
+              logoURL: organizationSnapshot.data().logoURL ?? '',
               name:
                 organizationSnapshot.data().organization_name ??
                 'Unnamed organization',
@@ -108,7 +111,7 @@ export default function OrganizationSelection({ onClose, onSelect }: Organizatio
               className="organization-option"
               onClick={() => onSelect(organization.id)}
             >
-              <span>{organization.name}</span>
+              <span className="flex items-center gap-3"><OrganizationAvatar name={organization.name} photo={organization.logoURL} />{organization.name}</span>
               <span aria-hidden="true">→</span>
             </button>
           ))}

@@ -78,32 +78,10 @@ export default function Login() {
     <div className="auth-page">
       <AppHeader />
       <main className="auth-layout">
-        <section className="auth-story">
-          <p className="eyebrow mb-5!">WELCOME BACK TO YOUR PEOPLE</p>
-          <h1>
-            A little lost.
-            <br />A little found.
-            <br />
-            <em>All connected.</em>
-          </h1>
-          <p>
-            Your community is right here. Pick up a conversation, follow a clue,
-            or help something find its way home.
-          </p>
-          <div className="mt-9 flex items-center gap-3">
-            <span className="rounded-xl bg-[#eee6d7] p-3 text-accent">
-              <Icon name="heart" />
-            </span>
-            <span className="text-xs text-muted-foreground">
-              Good things happen when we look out for each other.
-            </span>
-          </div>
-        </section>
         <section className="auth-panel">
-          <p className="eyebrow mb-2">MAKE YOURSELF AT HOME</p>
-          <h2 className="text-3xl text-primary">Welcome back.</h2>
+          <h1 className="text-3xl text-primary">Log in</h1>
           <p className="mt-3 text-sm text-muted-foreground">
-            New around here?{' '}
+            Need an account?{' '}
             <Link
               to="/signup"
               className="font-semibold text-primary hover:underline"
@@ -187,16 +165,12 @@ export default function Login() {
               </button>
             </fieldset>
           </form>
-          <p className="mt-7 flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
-            <Icon name="shield" className="size-3.5" />
-            Your community. Your own little corner.
-          </p>
         </section>
       </main>
       <Footer />
       {reset && (
         <Modal
-          title="Let's get you back in."
+          title="Reset password"
           onClose={() => {
             if (!resetBusy) setReset(false)
           }}

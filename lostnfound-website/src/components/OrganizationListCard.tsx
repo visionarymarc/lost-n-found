@@ -1,8 +1,9 @@
-import Icon from './Icon'
+import OrganizationAvatar from './OrganizationAvatar'
 
 type Organization = {
   id: string
   name: string
+  logoURL?: string
 }
 
 export default function OrganizationListCard({
@@ -15,9 +16,7 @@ export default function OrganizationListCard({
   return (
     <article className="post-card flex items-center justify-between gap-4 p-4">
       <div className="flex items-center gap-3">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Icon name="building" className="size-5" />
-        </div>
+        <OrganizationAvatar name={organization.name} photo={organization.logoURL} />
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold text-foreground">
             {organization.name}

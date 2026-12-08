@@ -23,9 +23,47 @@ service cloud.firestore {
         && request.resource.data.read is bool;
     }
 
-    match /public_profiles/{userId} {
-  allow read: if request.auth != null;
-}
+    function optionalText(value, maxLength) {
+      return value is string && value.size() <= maxLength;
+    }
+
+    function validAvatar(value) {
+      return value is string && value.size() <= 160000
+        && (value == '' || value.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+'));
+    }
+
+    function validBanner(value) {
+      return value is string && value.size() <= 480000
+        && (value == '' || value.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+'));
+    }
+
+    match /profiles/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['displayName', 'bio', 'workplace', 'school', 'location', 'photoURL', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'bio', 'workplace', 'school', 'location', 'photoURL', 'bannerURL', 'ambientColor', 'updatedAt'])
+        && text(request.resource.data.displayName, 80)
+        && optionalText(request.resource.data.bio, 500)
+        && optionalText(request.resource.data.workplace, 120)
+        && optionalText(request.resource.data.school, 120)
+        && optionalText(request.resource.data.location, 120)
+        && validBanner(request.resource.data.get('bannerURL', ''))
+        && request.resource.data.get('ambientColor', '#6497b1') is string
+        && request.resource.data.get('ambientColor', '#6497b1').matches('#[0-9a-fA-F]{6}')
+        && validAvatar(request.resource.data.photoURL)
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    match /public_profiles/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['displayName', 'photoURL', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+        && text(request.resource.data.displayName, 80)
+        && validAvatar(request.resource.data.photoURL)
+        && request.resource.data.updatedAt == request.time;
+    }
+
 
      match /user_messages/{conversationId} {  
       // Existing non-marketplace chat access is preserved. Marketplace chat
@@ -156,6 +194,11 @@ service cloud.firestore {
       allow list: if request.auth != null && resource.data.allow_external_email == true;
       
       allow update: if isOrgAdmin(orgId)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['logoURL'])
+          || (postMember(orgId)
+            && (get(/databases/$(database)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid)).data.get('suspended_until', null) == null
+              || get(/databases/$(database)/documents/organizations/$(orgId)/organization_members/$(request.auth.uid)).data.suspended_until <= request.time)
+            && validAvatar(request.resource.data.logoURL)));
 
       match /organization_members/{uid} {
         allow get: if request.auth != null

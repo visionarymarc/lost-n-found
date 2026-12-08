@@ -78,12 +78,7 @@ export function OrgLayout({
 
           {children}
 
-          <footer className="app-footer">
-            Lost items. Found connections.
-            <span>
-              Lost<span className="text-accent">&</span>Found
-            </span>
-          </footer>
+  
         </main>
       </div>
     </div>
