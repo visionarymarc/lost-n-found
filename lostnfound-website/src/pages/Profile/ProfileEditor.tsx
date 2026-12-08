@@ -8,6 +8,8 @@ import Avatar from '../../components/Avatar'
 import Icon from '../../components/Icon'
 import Modal from '../../components/Modal'
 import ProfileCover from './ProfileCover'
+import { deleteObject, getDownloadURL, ref, uploadString } from 'firebase/storage'
+import { storage } from '../../firebase/config'
 
 export default function ProfileEditor({ initial, onClose, onSaved }: {
   initial: UserProfile
@@ -56,36 +58,143 @@ export default function ProfileEditor({ initial, onClose, onSaved }: {
   }
   async function upload(field: 'photoURL' | 'bannerURL', file?: File) {
     if (!file || locked || imageInFlight.current) return
+
     imageInFlight.current = true
     setUploading(field)
     setError('')
+
     try {
-      update(field, await (field === 'photoURL' ? prepareProfilePhoto(file) : prepareProfileBanner(file)))
+      const prepared = await (
+        field === 'photoURL'
+          ? prepareProfilePhoto(file)
+          : prepareProfileBanner(file)
+      )
+
+      // Keep the prepared image as a draft.
+      // It will be uploaded when the user saves the profile.
+      update(field, prepared)
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'This image could not be opened.')
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'This image could not be opened.'
+      )
     } finally {
       imageInFlight.current = false
       setUploading(null)
     }
   }
+
   async function save(event: FormEvent) {
-    event.preventDefault()
-    if (!user || inFlight.current || imageInFlight.current || !dirty) return
-    if (!navigator.onLine) { setError('You’re offline. Reconnect to save your changes.'); return }
-    if (!form.displayName.trim()) { setError('Please enter your display name.'); return }
-    inFlight.current = true
-    setBusy(true)
-    setError('')
-    try {
-      await createProfileService(db, user.uid).saveProfile(form)
-      onSaved()
-    } catch {
-      setError('Your changes could not be saved. Check your connection and try again. Your edits are still here.')
-    } finally {
-      inFlight.current = false
-      setBusy(false)
-    }
+  event.preventDefault()
+
+  if (!user || inFlight.current || imageInFlight.current || !dirty) return
+
+  if (!navigator.onLine) {
+    setError('You’re offline. Reconnect to save your changes.')
+    return
   }
+
+  if (!form.displayName.trim()) {
+    setError('Please enter your display name.')
+    return
+  }
+
+  inFlight.current = true
+  setBusy(true)
+  setError('')
+
+  // Keep track of newly uploaded files in case saving Firestore fails.
+  const uploadedRefs: ReturnType<typeof ref>[] = []
+
+  try {
+    const updatedForm = { ...form }
+
+    // Upload only images that have been newly selected.
+    const imageFields = [
+      {
+        field: 'photoURL' as const,
+        filename: 'profile',
+      },
+      {
+        field: 'bannerURL' as const,
+        filename: 'banner',
+      },
+    ]
+
+    for (const { field, filename } of imageFields) {
+      const value = updatedForm[field]
+
+      // Only upload prepared Base64 data URLs.
+      // Existing download URLs and empty values are left unchanged.
+      if (value.startsWith('data:image/')) {
+        const imageRef = ref(
+          storage,
+          `users/${user.uid}/${filename}-${crypto.randomUUID()}.webp`
+        )
+
+        const upload = await uploadString(
+          imageRef,
+          value,
+          'data_url',
+          {
+            contentType: 'image/webp',
+            cacheControl: 'public, max-age=300',
+          }
+        )
+
+        uploadedRefs.push(upload.ref)
+
+        updatedForm[field] = await getDownloadURL(upload.ref)
+      }
+    }
+
+    // Save the profile with the new download URLs.
+    await createProfileService(db, user.uid).saveProfile(updatedForm)
+
+    // Delete previous Storage images only after Firestore succeeds.
+    const previousImages = [
+      { oldURL: baseline.photoURL, newURL: updatedForm.photoURL },
+      { oldURL: baseline.bannerURL, newURL: updatedForm.bannerURL },
+    ]
+
+    for (const { oldURL, newURL } of previousImages) {
+      if (
+        oldURL &&
+        oldURL !== newURL &&
+        oldURL.startsWith('https://firebasestorage.googleapis.com/')
+      ) {
+        try {
+          await deleteObject(ref(storage, oldURL))
+        } catch (error) {
+          console.error('Could not delete previous profile image:', error)
+        }
+      }
+    }
+
+    onSaved()
+  } catch (error) {
+    console.error('Profile save failed:', error)
+
+    // Clean up any newly uploaded images if the profile save failed.
+    await Promise.all(
+      uploadedRefs.map(async imageRef => {
+        try {
+          await deleteObject(imageRef)
+        } catch (cleanupError) {
+          console.error('Could not clean up uploaded image:', cleanupError)
+        }
+      })
+    )
+
+    setError(
+      'Your changes could not be saved. Check your connection and try again. Your edits are still here.'
+    )
+  } finally {
+    inFlight.current = false
+    setBusy(false)
+  }
+}
 
   return <Modal title="Edit profile" onClose={close} className="simple-profile-editor">
     <form onSubmit={save}>

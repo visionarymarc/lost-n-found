@@ -57,7 +57,13 @@ export function validateProfile(input: UserProfile): UserProfile {
     throw new Error('Choose a valid ambient lighting color.')
   }
   for (const image of [profile.photoURL, profile.bannerURL]) {
-    if (image && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) {
+    if (
+      image &&
+      !(
+        /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image) ||
+        image.startsWith('https://firebasestorage.googleapis.com/v0/b/')
+      )
+    ) {
       throw new Error('Please upload a JPG, PNG, or WebP photo.')
     }
   }
@@ -87,6 +93,15 @@ export function createProfileService(db: Firestore, uid: string) {
         photoURL: profile.photoURL,
         updatedAt: serverTimestamp(),
       })
+
+      // Legacy user document: store the profile picture URL.
+      batch.set(
+        doc(db, 'users', uid),
+        {
+          profile_picture: profile.photoURL,
+        },
+        { merge: true }
+      )
       await batch.commit()
       return profile
     },

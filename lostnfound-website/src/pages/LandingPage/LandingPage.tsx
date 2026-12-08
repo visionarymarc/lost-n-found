@@ -20,7 +20,7 @@ export default function Welcome() {
         <section className="landing-hero">
           <motion.div className="hero-copy" initial={reduced ? false : { opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduced ? 0 : 0.4 }}>
             <span className="welcome-kicker"><Icon name="building" className="size-4" />For campuses & workplaces</span>
-            <h1>Campus <br /><em>lost & found.</em></h1>
+            <h1>Your organization's <br /><em>lost & found.</em></h1>
             <p className="hero-description">Report lost or found items and contact members of your organization.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to={user ? '/loggedin' : '/signup'} className="button-primary !px-6 !py-4">

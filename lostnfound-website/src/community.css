@@ -1101,14 +1101,18 @@
     color: #ffffffa0;
   }
   .auth-page {
-    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
     background: #fcfbf7;
   }
   .auth-layout {
     display: grid;
     grid-template-columns: 1fr;
+    flex: 1;
+    width: 100%;
     max-width: 1120px;
-    margin: auto;
+    margin: 0 auto;
     gap: 70px;
     align-items: center;
     padding: 65px 24px;
