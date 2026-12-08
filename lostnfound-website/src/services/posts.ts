@@ -18,17 +18,16 @@ import {
 } from 'firebase/firestore'
 import { createLostFoundService, type ItemInput } from './lostFound'
 
-import type { PostMedia } from './postMediaTypes'
+import type { PostMedia, MediaSource } from './postMediaTypes'
 import { httpsCallable } from 'firebase/functions';
 
 export interface PostOrganization {
   id: string
   name: string
   logoURL?: string
+  marketplace_enabled?: boolean
 }
-export interface Post {
-  item_media?: PostMedia[]
-  item_images?: string[]
+export interface Post extends MediaSource {
   id: string
   organizationId: string
   organizationName: string
@@ -132,6 +131,9 @@ export function createPostService(db: Firestore, userId: string) {
         id: org.id,
         name: org.organization_name,
         logoURL: org.logoURL,
+        ...(org.marketplace_enabled !== undefined
+          ? { marketplace_enabled: org.marketplace_enabled }
+          : {}),
       }))
     },
     async createPost(
@@ -142,7 +144,9 @@ export function createPostService(db: Firestore, userId: string) {
     ): Promise<string> {
       const { functions } = await import('../firebase/config')
       const result = await httpsCallable<unknown, string>(functions, 'createPost')({
-        organizationUid, postId, media,
+        organizationUid,
+        postId,
+        media,
         input: { ...input, occurredAt: input.occurredAt.toISOString() },
       })
       return result.data

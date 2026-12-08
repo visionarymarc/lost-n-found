@@ -8,9 +8,13 @@ export default function Modal({
   onClose,
   children,
   className = '',
+  wide = false,
+  onArrow,
 }: {
   title: string
   onClose: () => void
+  wide?: boolean
+  onArrow?: (offset: number) => void
   children: ReactNode
   className?: string
 }) {
@@ -34,6 +38,13 @@ export default function Modal({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ duration: reduced ? 0 : 0.2 }}
       className={`app-dialog ${className}`}
+      style={wide ? { maxWidth: 'min(96vw, 1100px)' } : undefined}
+      onKeyDown={(event) => {
+        if (onArrow && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+          event.preventDefault()
+          onArrow(event.key === 'ArrowLeft' ? -1 : 1)
+        }
+      }}
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault()

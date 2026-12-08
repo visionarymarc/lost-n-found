@@ -2632,3 +2632,39 @@ test('post service loads organizations, reads, counts and resolves without Funct
   await assertFails(updateDoc(doc(db('alice'), 'organizations/direct-posts/posts/bag'), { post_title: 'Tampered' }))
   await assertFails(createPostService(db('outsider'), 'outsider').setResolved('direct-posts', 'bag', true))
 })
+
+
+test('client cannot directly write or update organization marketplace_enabled', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const rawDb = context.firestore()
+    await setDoc(doc(rawDb, 'organizations/sec-org'), {
+      organization_name: 'Security Test Org',
+      marketplace_enabled: true,
+    })
+    await setDoc(doc(rawDb, 'organizations/sec-org/organization_members/admin-user'), {
+      user_id: 'admin-user',
+      active: true,
+      role: 'Administrator',
+    })
+    await setDoc(doc(rawDb, 'organizations/sec-org/organization_members/regular-user'), {
+      user_id: 'regular-user',
+      active: true,
+      role: 'User',
+    })
+  })
+
+  await assertFails(updateDoc(doc(db('admin-user'), 'organizations/sec-org'), {
+    marketplace_enabled: false,
+  }))
+
+  await assertFails(updateDoc(doc(db('regular-user'), 'organizations/sec-org'), {
+    marketplace_enabled: false,
+  }))
+
+  await assertFails(setDoc(doc(db('admin-user'), 'organizations/sec-org'), {
+    marketplace_enabled: false,
+  }, { merge: true }))
+
+  await assertSucceeds(getDoc(doc(db('admin-user'), 'organizations/sec-org')))
+  await assertSucceeds(getDoc(doc(db('regular-user'), 'organizations/sec-org')))
+})

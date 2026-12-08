@@ -4,21 +4,24 @@ import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions'
 import { connectStorageEmulator, getStorage } from 'firebase/storage'
 
+const env: Record<string, string | undefined> =
+  (typeof import.meta !== 'undefined' && import.meta.env) || {}
+
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_APIKEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECTID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'lostnfound-website.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDERID,
-  appId: import.meta.env.VITE_FIREBASE_APPID,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENTID,
+  apiKey: env.VITE_FIREBASE_APIKEY || 'demo-key',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'demo.firebaseapp.com',
+  projectId: env.VITE_FIREBASE_PROJECTID || 'demo-lost-n-found',
+  storageBucket:
+    env.VITE_FIREBASE_STORAGE_BUCKET || 'lostnfound-website.firebasestorage.app',
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDERID || '',
+  appId: env.VITE_FIREBASE_APPID || 'demo-app-id',
+  measurementId: env.VITE_FIREBASE_MEASUREMENTID || '',
 }
 
 console.log(
   "Firebase API key loaded:",
-  Boolean(import.meta.env.VITE_FIREBASE_APIKEY)
+  Boolean(env.VITE_FIREBASE_APIKEY)
 );
-
 
 const app = initializeApp(firebaseConfig)
 
@@ -29,7 +32,7 @@ const db = getFirestore(app)
 const functions = getFunctions(app)
 const storage = getStorage(app)
 
-if (import.meta.env.VITE_FIREBASE_USE_EMULATORS === 'true') {
+if (env.VITE_FIREBASE_USE_EMULATORS === 'true') {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
   connectFirestoreEmulator(db, '127.0.0.1', 8080)
   connectFunctionsEmulator(functions, '127.0.0.1', 5001)

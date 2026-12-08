@@ -39,6 +39,19 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
   const bottom = useRef<HTMLDivElement>(null)
   const latest = useRef('')
 
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null)
+  const [editDraft, setEditDraft] = useState('')
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [currentTime, setCurrentTime] = useState(Date.now())
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setCurrentTime(Date.now())
+    }, 1000)
+
+    return () => window.clearInterval(interval)
+  }, [])
+
   useEffect(() => {
     let alive = true
     let unsubscribeMessages: (() => void) | undefined
@@ -120,21 +133,58 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
     setSendError('')
 
     try {
-      await createMessageService(db, user.uid).sendMessage(
-        conversationId,
-        draft,
-        messageId.current,
-      )
+      if (editingMessageId) {
+        await createMessageService(db, user.uid).editMessage(
+          conversationId,
+          editingMessageId,
+          draft
+        )
 
-      setDraft('')
-      messageId.current = crypto.randomUUID()
+        setEditingMessageId(null)
+        setDraft('')
+      } else {
+        await createMessageService(db, user.uid).sendMessage(
+          conversationId,
+          draft,
+          messageId.current
+        )
+
+        setDraft('')
+        messageId.current = crypto.randomUUID()
+      }
     } catch {
       setSendError(
-        'Your message could not be confirmed. Your draft is kept below; retry to confirm delivery without sending a duplicate.',
+        editingMessageId
+          ? 'Your message could not be edited. Please try again.'
+          : 'Your message could not be confirmed. Your draft is kept below; retry to confirm delivery without sending a duplicate.'
       )
     } finally {
       inFlight.current = false
       setSending(false)
+    }
+  }
+
+  async function editMessage(message: ChatMessage) {
+    if (!user || !editingMessageId || savingEdit) return
+
+    setSavingEdit(true)
+    setSendError('')
+
+    try {
+      await createMessageService(db, user.uid).editMessage(
+        conversationId,
+        message.id,
+        editDraft
+      )
+
+      setEditingMessageId(null)
+      setEditDraft('')
+    } catch {
+      setSendError(
+        'Your message could not be edited. Please try again.'
+      )
+    } finally {
+      setSavingEdit(false)
     }
   }
 
@@ -149,15 +199,15 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
   const otherIdentity = conversation
     ? isMessenger
       ? {
-          firstName: conversation.poster_first_name,
-          lastName: conversation.poster_last_name,
-          profilePicture: conversation.poster_profile_picture,
-        }
+        firstName: conversation.poster_first_name,
+        lastName: conversation.poster_last_name,
+        profilePicture: conversation.poster_profile_picture,
+      }
       : {
-          firstName: conversation.messenger_first_name,
-          lastName: conversation.messenger_last_name,
-          profilePicture: conversation.messenger_profile_picture,
-        }
+        firstName: conversation.messenger_first_name,
+        lastName: conversation.messenger_last_name,
+        profilePicture: conversation.messenger_profile_picture,
+      }
     : undefined
 
   return (
@@ -269,6 +319,14 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
             {messages.map((message, index) => {
               const own = message.sender_id === user?.uid
 
+              const sentAt = message.sent_at?.toMillis()
+
+              const canEdit =
+                own &&
+                sentAt !== undefined &&
+                currentTime - sentAt < 2 * 60 * 1000 &&
+                currentTime >= sentAt
+
               const date = message.sent_at
                 ?.toDate()
                 .toLocaleDateString(undefined, {
@@ -296,15 +354,33 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
                       <p className="whitespace-pre-wrap wrap-break-word text-sm leading-6">
                         {message.text}
                       </p>
-                      <p className="mt-1.5 text-[10px] opacity-65">
-                        {own ? 'You · ' : ''}
-                        {message.sent_at
-                          ?.toDate()
-                          .toLocaleTimeString(undefined, {
-                            hour: 'numeric',
-                            minute: '2-digit',
-                          }) ?? 'Sending…'}
-                      </p>
+
+                      <div className="mt-1.5 flex items-center justify-between gap-3">
+                        <p className="text-[10px] opacity-65">
+                          {own ? 'You · ' : ''}
+                          {message.sent_at
+                            ?.toDate()
+                            .toLocaleTimeString(undefined, {
+                              hour: 'numeric',
+                              minute: '2-digit',
+                            }) ?? 'Sending…'}
+                          {message.edited && ' · Edited'}
+                        </p>
+
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className="text-[10px] font-semibold underline"
+                            onClick={() => {
+                              setEditingMessageId(message.id)
+                              setDraft(message.text)
+                              setSendError('')
+                            }}
+                          >
+                            Edit
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -328,6 +404,26 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
           </p>
         )}
 
+        {editingMessageId && (
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-xs font-semibold text-primary">
+              Editing message
+            </p>
+
+            <button
+              type="button"
+              className="text-xs text-muted-foreground underline"
+              onClick={() => {
+                setEditingMessageId(null)
+                setDraft('')
+                setSendError('')
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+
         <form onSubmit={send} className="flex items-end gap-3">
           <label className="min-w-0 flex-1">
             <span className="sr-only">Your message</span>
@@ -335,24 +431,41 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
               rows={2}
               maxLength={5000}
               value={draft}
-              disabled={sending || loading || !!loadError}
+              disabled={sending || savingEdit || loading || !!loadError}
               onChange={(event) => {
                 setDraft(event.target.value)
                 setSendError('')
-                messageId.current = crypto.randomUUID()
+                if (!editingMessageId) {
+                  messageId.current = crypto.randomUUID()
+                }
               }}
               className="form-input mt-0! resize-none"
-              placeholder="Write a message…"
+              placeholder={
+                editingMessageId
+                  ? 'Edit your message…'
+                  : 'Write a little hello…'
+              }
             />
           </label>
 
           <button
             type="submit"
-            disabled={sending || loading || !!loadError || !draft.trim()}
+            disabled={
+              sending ||
+              savingEdit ||
+              loading ||
+              !!loadError ||
+              !draft.trim()
+            }
             className="button-primary px-4!"
-            aria-label={sending ? 'Sending message' : 'Send message'}
+            aria-label={
+              editingMessageId ? 'Save edited message' : 'Send message'
+            }
           >
-            <Icon name="send" className="size-5" />
+            <Icon
+              name={editingMessageId ? 'check' : 'send'}
+              className="size-5"
+            />
           </button>
         </form>
 
@@ -388,7 +501,7 @@ export default function Messages() {
         query(
           collection(db, 'user_messages'),
           where(field, '==', user.uid),
-          orderBy('created_at', 'desc'),
+          orderBy('last_updated_at', 'desc'),
           limit(pageSize),
         ),
         (snapshot) => {
@@ -409,9 +522,13 @@ export default function Messages() {
               ).values(),
             ].sort(
               (a, b) =>
-                (b.created_at?.toMillis() ?? 0) -
-                (a.created_at?.toMillis() ?? 0),
-            ),
+                (b.last_updated_at?.toMillis() ??
+                  b.created_at?.toMillis() ??
+                  0) -
+                (a.last_updated_at?.toMillis() ??
+                  a.created_at?.toMillis() ??
+                  0),
+            )
           )
 
           setHasMore(batches.some((batch) => batch.length === pageSize))
@@ -543,15 +660,15 @@ export default function Messages() {
 
               const otherIdentity = isMessenger
                 ? {
-                    firstName: conversation.poster_first_name,
-                    lastName: conversation.poster_last_name,
-                    profilePicture: conversation.poster_profile_picture,
-                  }
+                  firstName: conversation.poster_first_name,
+                  lastName: conversation.poster_last_name,
+                  profilePicture: conversation.poster_profile_picture,
+                }
                 : {
-                    firstName: conversation.messenger_first_name,
-                    lastName: conversation.messenger_last_name,
-                    profilePicture: conversation.messenger_profile_picture,
-                  }
+                  firstName: conversation.messenger_first_name,
+                  lastName: conversation.messenger_last_name,
+                  profilePicture: conversation.messenger_profile_picture,
+                }
 
               return (
                 <Link
@@ -569,8 +686,19 @@ export default function Messages() {
                     profilePicture={otherIdentity.profilePicture}
                   />
 
-                  <p className="mt-3 truncate text-xs text-muted-foreground">
+                  <p className="mt-3 truncate text-xs text-muted-foreground font-bold">
                     {conversation.post_title || 'Direct conversation'}
+                  </p>
+                  <p className="mt-3 truncate text-xs text-muted-foreground">
+                    {conversation.last_updated_at?.toDate().toLocaleDateString(
+                      undefined,
+                      {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      },
+                    ) ?? ''}
                   </p>
                 </Link>
               )

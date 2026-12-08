@@ -97,7 +97,7 @@ export default function ItemDetail() {
             </button>
           </FeedbackState>
         ) : post ? (
-          <PostCard post={post} onUpdate={setPost} />
+          <PostCard key={post.organizationId + post.id} detail post={post} onUpdate={setPost} />
         ) : (
           <FeedbackState
             title="We couldn't find that item"

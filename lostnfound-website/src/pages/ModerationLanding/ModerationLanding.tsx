@@ -31,6 +31,7 @@ interface OrganizationMember {
 interface Report {
     id: string;
     post_id: string;
+    offender_id: string;
     reporter_id: string;
     reporter_first_name: string;
     reporter_last_name: string;

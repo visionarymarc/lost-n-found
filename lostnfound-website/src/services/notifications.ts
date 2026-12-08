@@ -50,6 +50,13 @@ export interface ModerationHighValueNotification extends NotificationBase {
   post_title: string
 }
 
+export interface MarketplaceInterestNotification extends NotificationBase {
+  type: 'marketplace_interest'
+  post_id: string
+  listing_id: string
+  post_title: string
+}
+
 export interface PostRemovedNotification extends NotificationBase {
   type: 'post_removed'
   report_id: string
@@ -67,6 +74,7 @@ export interface UserSuspendedNotification extends NotificationBase {
 }
 
 export type AppNotification =
+  | MarketplaceInterestNotification
   | MatchNotification
   | MarketplaceNotification
   | ModerationReportNotification
