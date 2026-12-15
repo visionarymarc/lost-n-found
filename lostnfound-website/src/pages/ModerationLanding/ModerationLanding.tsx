@@ -522,7 +522,7 @@ export default function ModerationLanding() {
                                     }}
                                     tabIndex={0}
                                     role="button"
-                                    className="cursor-pointer transition-colors hover:bg-gray-100 focus:bg-gray-100"
+                                    className="cursor-pointer transition-colors hover:bg-gray-100/60 focus:bg-gray-100/60"
                                 >
                                     <td className="p-3">{report.id}</td>
                                     <td className="p-3">{report.reason}</td>
@@ -704,7 +704,8 @@ export default function ModerationLanding() {
                                         <p className="text-muted-foreground">
                                             Moderator Explanation
                                         </p>
-                                        <p className="rounded-lg bg-gray-50 p-3">
+                                        
+                                        <p className="flex items-center px-4 bg-card border border-border rounded-[7px] h-10">
                                             {selectedReport.moderator_reason ||
                                                 'No explanation provided.'}
                                         </p>

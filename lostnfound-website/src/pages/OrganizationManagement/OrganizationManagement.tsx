@@ -917,7 +917,6 @@ export default function OrganizationManagement(props: OrganizationManagementProp
                           >
                             <option value="Administrator">Administrator</option>
                             <option value="Moderator">Moderator</option>
-                            <option value="Manager">Manager</option>
                             <option value="User">User</option>
                           </select>
                         )}
