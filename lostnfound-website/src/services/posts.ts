@@ -45,6 +45,7 @@ export interface Post extends MediaSource {
   item_category: string
   item_type: 'lost' | 'found'
   item_location: string
+  drop_off_location?: string
   location_id?: string
   occurred_at: Timestamp | null
 }
@@ -138,7 +139,10 @@ export function createPostService(db: Firestore, userId: string) {
     },
     async createPost(
       organizationUid: string,
-      input: ItemInput & { locationId?: string },
+      input: ItemInput & {
+        locationId?: string
+        dropOffLocation?: string
+      },
       postId: string,
       media: PostMedia[] = [],
     ): Promise<string> {
