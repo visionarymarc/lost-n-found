@@ -32,6 +32,9 @@ function notificationTitle(notification: AppNotification) {
     case 'user_suspended':
       return 'Your membership has been temporarily suspended'
 
+    case 'role_changed':
+      return 'Organization role updated'
+
     default:
       return 'Possible match found'
   }
@@ -57,6 +60,9 @@ function notificationDescription(notification: AppNotification) {
       return `Your organization membership has been suspended for ${notification.duration_hours} ${
         notification.duration_hours === 1 ? 'hour' : 'hours'
       }. Reason: ${notification.reason}`
+
+    case 'role_changed':
+      return `Your role in ${notification.organization_name} has been changed to ${notification.new_role}.`
 
     default:
       return `We found a possible match for your post: ${notification.matched_post_title}.`
@@ -85,6 +91,9 @@ function notificationMeta(notification: AppNotification) {
 
     case 'user_suspended':
       return `Suspension ends: ${notification.suspended_until.toDate().toLocaleString()}`
+    
+    case 'role_changed':
+      return 'Your organization permissions may have changed.'
 
     default:
       return `Match score: ${notification.match_score}/100`
@@ -108,6 +117,9 @@ function notificationLink(notification: AppNotification) {
 
     case 'post_removed':
     case 'user_suspended':
+      return null
+
+    case 'role_changed':
       return null
 
     default:
@@ -134,6 +146,9 @@ function notificationAction(notification: AppNotification) {
     case 'user_suspended':
       return 'Mark as read'
 
+    case 'role_changed':
+      return 'Mark as read'
+
     default:
       return 'View possible match'
   }
@@ -147,27 +162,31 @@ export default function Notifications() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!user) return
+  if (!user) {
+    setNotifications([])
+    setLoading(false)
+    return
+  }
 
-    let active = true
+  setLoading(true)
+  setError('')
 
-    createNotificationService(db, user.uid)
-      .listNotifications()
-      .then((items) => {
-        if (active) setNotifications(items)
-      })
-      .catch(() => {
-        if (active)
-          setError('Could not load notifications.')
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
+  const unsubscribe = createNotificationService(
+    db,
+    user.uid,
+  ).subscribeToNotifications(
+    (items) => {
+      setNotifications(items)
+      setLoading(false)
+    },
+    () => {
+      setError('Could not load notifications.')
+      setLoading(false)
+    },
+  )
 
-    return () => {
-      active = false
-    }
-  }, [user])
+  return unsubscribe
+}, [user])
 
   async function openNotification(
     notification: AppNotification,
@@ -266,8 +285,10 @@ export default function Notifications() {
                         name={
                           notification.type.startsWith('moderation_') ||
                               notification.type === 'post_removed' ||
-                              notification.type === 'user_suspended'                            ? 'shield'
-                            : 'bell'
+                              notification.type === 'user_suspended' ||
+                              notification.type === 'role_changed'                           
+                              ? 'shield'
+                              : 'bell'
                         }                      />
                     </span>
 

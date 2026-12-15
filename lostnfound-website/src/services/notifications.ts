@@ -73,6 +73,12 @@ export interface UserSuspendedNotification extends NotificationBase {
   suspended_until: Timestamp
 }
 
+export interface RoleChangedNotification extends NotificationBase {
+  type: 'role_changed'
+  organization_name: string
+  new_role: string
+}
+
 export type AppNotification =
   | MarketplaceInterestNotification
   | MatchNotification
@@ -81,6 +87,7 @@ export type AppNotification =
   | ModerationHighValueNotification
   | PostRemovedNotification
   | UserSuspendedNotification
+  | RoleChangedNotification
 
 export function createNotificationService(
   db: Firestore,
@@ -114,6 +121,34 @@ export function createNotificationService(
           }) as AppNotification,
       )
     },
+subscribeToNotifications(
+  callback: (notifications: AppNotification[]) => void,
+  onError?: (error: Error) => void,
+) {
+  const notificationsQuery = query(
+    notifications,
+    orderBy('created_at', 'desc'),
+    limit(50),
+  )
+
+  return onSnapshot(
+    notificationsQuery,
+    (snapshot) => {
+      const items = snapshot.docs.map(
+        (document) =>
+          ({
+            ...document.data(),
+            id: document.id,
+          }) as AppNotification,
+      )
+
+      callback(items)
+    },
+    (error) => {
+      onError?.(error)
+    },
+  )
+},    
 subscribeToUnreadCount(callback: (count: number) => void) {
   const unreadQuery = query(
     notifications,
