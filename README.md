@@ -1,150 +1,180 @@
 <div align="center">
 
-# 🔎 Lost n Found
+# Lost n Found
+
 ### Lost items. Found connections.
 
-A community-focused lost and found web application for campuses and organizations.
+A lost and found application for campuses and workplaces.
 
 **Farmingdale State College · CSC 490 Senior Project · Fall 2026**
 
-[Project overview](#-project-overview) · [Planned features](#-planned-features) · [Team](#-our-team) · [Project hub](#-project-hub) · [Contributing](#-working-together)
+[Features](#features) · [Architecture](#architecture) · [Local setup](#local-setup) · [Checks](#checks) · [Documentation](#documentation) · [Team](#team)
 
 </div>
 
----
+## Overview
 
-## 📌 At a glance
+Lost n Found helps members of an organization report missing belongings, find potential matches, and arrange returns through private conversations. Community membership controls access to posts. Eligible unclaimed found items can move to a community marketplace for sale or free donation.
 
-| Detail | Information |
+This repository contains the React application, its Firebase client services, security rules, indexes, automated checks, and the user-directory Cloud Function. Registration, post creation, matching, moderation, and marketplace operations integrate with the separate [Cloud Functions backend](https://github.com/josedherna/lostnfound-cloudfunctions).
+
+The project was developed for **CSC 490 with Dr. Mary Villani** using Agile/Scrum. The default branch is `main`.
+
+## Features
+
+| Area | Application behavior |
 | --- | --- |
-| Course | CSC 490 — Senior Project |
-| Institution | Farmingdale State College |
-| Instructor | Dr. Mary Villani |
-| Semester | Fall 2026 |
-| Current stage | Integrated community UI, profiles, item posts, and chats; launch validation |
-| Development approach | Agile / Scrum |
-| Default branch | `main` |
-| Technology stack | React / TypeScript / Vite, Firebase Auth, Cloud Firestore |
+| Sign-in and accounts | Email/password login, registration screens, password reset, email verification, and a personalized “Welcome back” greeting on Discover. |
+| Lost and found reports | Organization-specific posts with descriptions, categories, locations, dates, up to five image/video attachments, item details, and resolution controls. |
+| Discovery and search | Community selection, post filters, pagination, personal post history, and search across shared user names, organizations, and accessible items. |
+| Saved posts | Private bookmarks that persist across sign-ins, with live updates and handling for posts that become unavailable. |
+| Profiles | Editable display names, bios, school/workplace details, profile photos, cover images, ambient colors, and activity filters. |
+| Private chats | Conversations linked to items or marketplace listings, realtime messages, and earlier-message loading. |
+| Notifications | An unread count and inbox for possible matches, marketplace eligibility and interest alerts, and moderation updates. |
+| Organization tools | Organization registration/joining, community details, administrator and moderator screens, member roles, suspensions, locations, organization photos, and marketplace access settings. |
+| Marketplace | Listing search and filters, sale/free-donation options, eligible-post transfer, owner completion/withdrawal, transaction reports, and community impact totals. |
+| Presentation and accessibility | Responsive layouts, mobile navigation, light/dark themes, keyboard navigation, reduced-motion support, and loading/error states. |
 
-## 💡 Project overview
+The screens and client integrations above require the corresponding Firebase services and backend functions. See [local setup](#local-setup) for what the standalone demo supports.
 
-Lost n Found aims to make it easier for people to report missing belongings, discover found items, and reconnect those items with their owners.
+### Marketplace behavior
 
-The application is planned around individual campuses and organizations, helping users find listings relevant to where an item was lost. An organizational system and a marketplace for eligible unclaimed items are also part of the proposed scope.
+Unresolved found posts become eligible after a **90-day holding period**, measured from the server-stamped post creation time. Only the author can transfer an eligible item; identification documents are excluded. Organizations can disable marketplace access.
 
-This repository is the team's official home for source code, technical documentation, and implementation history throughout the semester.
+Users arrange price, payment, and collection in chat. The app does not process payments or automatically sell or donate items. Completing a listing records a transaction report; charitable contributions and community totals are self-reported, not payment-verified. See the [marketplace design](docs/marketplace-v1.md) and [media, interest alerts, and transaction reporting](docs/sprint5-media-marketplace.md).
 
-> **Project status:** The app includes editable profiles with photos, real community posts, personal post history, item details, and a dedicated private chats inbox. Legacy reports and recovery claims remain supported by the backend. See the [local preview and launch guide](docs/launch.md) for setup, data access, checks, and the Firebase configuration required before live launch. Marketplace policy and implementation remain future work.
+## Architecture
 
-## ✨ Planned features
-
-| Area | Intended purpose |
+| Layer | Implementation |
 | --- | --- |
-| Lost item reports | Let users describe belongings they are trying to recover. |
-| Found item listings | Let users share information about items they have found. |
-| Organization-based access | Direct users to the appropriate campus or organization's lost and found space. |
-| Item recovery | Support identifying an item's owner and coordinating its return. |
-| Unclaimed-item marketplace | Make eligible items available for sale after an agreed holding period. |
+| Web application | React, TypeScript, Vite, React Router, Tailwind CSS, and Motion |
+| Authentication | Firebase Authentication |
+| Data and subscriptions | Cloud Firestore |
+| Uploads | Firebase Storage for post attachments, profile/cover images, and organization photos |
+| Server operations | Firebase callable functions and triggers; most application functions live in the separate backend repository |
+| Verification | Firebase emulators, TypeScript/Node service and rules tests, ESLint, and Playwright browser tests |
 
-**Marketplace considerations:** Identification documents are excluded from resale and should be handed to the appropriate authorities. Proceeds from organization-run sales are planned for donation. Holding periods, eligibility, and handling procedures still need to be defined.
+```text
+lostnfound-website/        React application and Firebase client services
+functions/user-directory/ Shared-name directory synchronization trigger
+scripts/                  Local preview, seeding, and integration runners
+tests/                    Service, rules, and browser checks
+docs/                     Feature designs and integration/deployment notes
+firestore.rules           Local Firestore access rules
+firestore.indexes.json    Query index definitions
+storage.rules             Post-media Storage access rules
+firebase.json             Emulator, Functions, and Hosting configuration
+```
 
-## 👥 Our team
+The root `package-lock.json` manages both npm workspaces. The legacy item/claim service remains available alongside the current organization-post workflow; its API is documented in [docs/backend.md](docs/backend.md).
 
-| Team member |
-| --- |
-| Marcus |
-| Anthony |
-| Fabian |
-| Michael |
-| Jose |
-| Misha |
+## Local setup
 
-Task ownership will be recorded with the team's user stories and sprint assignments. GitHub profiles can be linked here once everyone shares their username.
+### Prerequisites
 
-## 🗂 Project hub
+- **Node.js 24**, matching `.nvmrc` and the user-directory Functions runtime.
+- **Java 21 or newer** for the Firestore emulator.
+- npm and Git.
 
-| Resource | Location / status |
-| --- | --- |
-| User stories and product backlog | [Shared user stories document](https://docs.google.com/document/d/1Pkf53AdiRHcagt7msJhLY1yK90DWrgri55s7Cg7tT8o) |
-| Context diagram | Team working diagram — link to be added |
-| Sprint tracking and burndown | Team tracking file — link to be added |
-| Implementation tasks and bugs | [GitHub Issues](https://github.com/visionarymarc/lost-n-found/issues) |
-| Code review | [Pull requests](https://github.com/visionarymarc/lost-n-found/pulls) |
-| Setup and technical documentation | [Backend setup, data model, and service API](docs/backend.md) |
-
-Access to shared documents is managed separately from repository access.
-
-## 🧭 Semester roadmap
-
-These are broad work areas, not fixed sprint commitments or completion claims.
-
-| Phase | Focus |
-| --- | --- |
-| Planning and requirements | Refine user stories, scope, and the product backlog. |
-| System design | Develop diagrams, data models, and implementation decisions. |
-| Iterative development | Build and review features through agreed sprint goals. |
-| Testing and refinement | Verify acceptance criteria and address defects and usability feedback. |
-| Final delivery | Prepare the working application, documentation, and presentation. |
-
-Specific dates and sprint commitments will be maintained in the team's planning materials.
-
-## 🤝 Working together
-
-1. Select an agreed task and identify its owner before beginning.
-2. Pull the latest `main` and create a descriptive branch, such as `feature/item-listings`, `fix/search-filter`, or `docs/context-diagram`.
-3. Keep commits focused and use clear messages.
-4. Open a pull request explaining what changed, its related task, and how it was checked.
-5. Ask a teammate to review before merging into `main`.
-
-**Suggested review checklist**
-- The change addresses its user story or agreed task.
-- Relevant behavior has been checked.
-- Setup instructions or documentation are updated when needed.
-- Passwords, tokens, personal data, and local environment files are not included.
-
-## 🛠 Getting started
-
-Team members with repository access can clone the project:
+Clone and install from the repository root:
 
 ```bash
 git clone https://github.com/visionarymarc/lost-n-found.git
 cd lost-n-found
+npm ci
 ```
 
-Use Node.js 22.12+ or 24 LTS and Java 21+ for the Firestore emulator. Install from the repository root:
+### Preview with local demo accounts
+
+In one terminal, start the Auth, Firestore, and user-directory Functions emulators:
 
 ```bash
-npm ci
-# For a new local setup only; preserve an existing .env:
-cp -n lostnfound-website/.env.example lostnfound-website/.env
-npm test
-npm run build
-npm run lint
+npm run emulators
 ```
 
-Start local Firebase services with `npm run emulators`. In another terminal, run
-`npm run seed:emulators`, then `npm run dev:demo` and open `http://localhost:5174`.
-The demo command uses emulator settings without changing an existing `.env`.
-Use `npm --workspace lostnfound-website run dev` to run with your existing environment instead.
-The example environment uses emulators; real Firebase settings belong in the
-ignored local `.env`. The root lockfile manages both npm workspaces and tests.
+After the emulators are ready, open a second terminal in the repository root:
 
-Implemented backend features:
+```bash
+npm run seed:emulators
+npm run dev:demo
+```
 
-- Organization membership checks enforced by Firestore security rules.
-- Validated lost/found reports with author-only editing and archiving.
-- Newest-first listings with type/status filters and cursor pagination.
-- Private recovery claims, withdrawal/rejection, and atomic acceptance.
-- Local emulator setup, demo seeding, integration tests, and deployable indexes.
-- Persistent private profiles with a separately shared display name/photo.
-- Real post browsing, search and filters, personal history, and author-controlled resolution.
-- Participant-only conversations and realtime messages linked to organization posts.
-- Browser tests for the complete profile, posting, and two-account messaging flows.
+Open **http://localhost:5174** and sign in:
 
-See [docs/backend.md](docs/backend.md) for the service API, membership provisioning,
-real-project deployment, and the remaining scope. Pushing this code does not deploy
-Firebase rules or indexes; those must be deployed before using the live backend.
+| Email | Password |
+| --- | --- |
+| `alice@example.test` | `LocalDemo123!` |
+| `bob@example.test` | `LocalDemo123!` |
 
----
+These credentials work only with the local demo. Seeding creates Demo Campus, two profiles, memberships, and four sample posts. Reseeding overwrites those fixtures; emulator data is temporary and is lost when the services stop.
 
-*Built collaboratively for CSC 490 · Fall 2026*
+`dev:demo` supplies its own emulator configuration without creating or changing `.env`. Use it to inspect the greeting, seeded posts, search, saved posts, text-profile editing, and navigation.
+
+### Full application integration
+
+The demo starts only this repository's **user-directory** Functions codebase. New-account registration, organization registration/joining, post creation, starting new item chats, and server-backed administration and marketplace actions need the corresponding functions from [lostnfound-cloudfunctions](https://github.com/josedherna/lostnfound-cloudfunctions). Matching and marketplace notifications also depend on that backend's triggers and scheduled work.
+
+Uploads need Firebase Storage as well. `npm run emulators` does **not** start Storage. For the combined post-media/backend test setup, install the separate backend's dependencies and use the runner documented in [docs/sprint5-media-marketplace.md](docs/sprint5-media-marketplace.md). It starts Auth, Firestore, Functions, and Storage together. Do not run multiple emulator stacks on the same ports.
+
+Profile/cover and organization-photo uploads currently use Storage, but the checked-in Storage rules cover only post media, and the Firestore avatar/banner validators still accept embedded image data rather than Storage download URLs. These rules need to be aligned with the upload implementation before those photo-save flows work with the repository's local rules.
+
+### Use an existing Firebase project
+
+Copy `lostnfound-website/.env.example` to `lostnfound-website/.env` only if an environment file does not already exist. Enter the project's Firebase web configuration and Storage bucket, set `VITE_FIREBASE_USE_EMULATORS=false`, then run:
+
+```bash
+npm --workspace lostnfound-website run dev
+```
+
+Vite normally serves this mode at **http://localhost:5173**; use the address printed in the terminal. Restart it after changing environment values. The frontend, Storage bucket, and deployed backend must use the same Firebase project.
+
+`VITE_*` values are embedded in the browser bundle. Keep service-account credentials out of frontend configuration and keep `.env` untracked. Git pushes do not deploy Hosting, rules, indexes, or Cloud Functions. Coordinate deployment with the backend owner: the local root rules and recorded production rules differ, so review and reconcile them before deployment.
+
+## Checks
+
+Run commands from the repository root. Stop preview emulators and the preview server before running emulator-based checks; run those checks sequentially because they share ports.
+
+```bash
+npm test                  # Service and Firestore-rule tests
+npm run test:directory    # User-directory trigger integration
+npm run test:marketplace  # Marketplace rules/service fixtures
+npm run build             # TypeScript check and production bundle
+npm run lint              # Frontend ESLint checks
+
+npx playwright install chromium
+npm run test:browser      # Seeded browser checks with Auth/Firestore emulators
+```
+
+The basic browser command does not supply the separate backend's functions or Storage. Full post-media and marketplace flow checks use the combined runner described above.
+
+**Known check failures:** `npm run build` currently reports an unused `editMessage` function in `lostnfound-website/src/pages/Messages/Messages.tsx`. `npm run lint` reports existing unused-code and React Hooks findings.
+
+## Documentation
+
+| Guide | Contents |
+| --- | --- |
+| [Application and launch notes](docs/launch.md) | Navigation, community features, preview setup, and integration notes |
+| [Media and marketplace integration](docs/sprint5-media-marketplace.md) | Multiple attachments, interest alerts, transaction reports, and combined backend checks |
+| [Marketplace design](docs/marketplace-v1.md) | Eligibility, listing lifecycle, backend ownership, and local fixtures |
+| [Saved posts](docs/saved-posts.md) | Bookmark behavior, access rules, and verification |
+| [User search](docs/user-search.md) | Shared-name directory, synchronization, and deployment |
+| [Post media](docs/post-media.md) | Upload contracts and backend integration |
+| [Legacy backend API](docs/backend.md) | Item reports, private recovery claims, and service methods |
+| [Terms of service](docs/terms-of-service.md) | Community and marketplace terms |
+
+Feature and deployment notes include historical branch details and validation results. The current source, package scripts, and integration limits above describe the repository as it stands; historical deployment notes are not confirmation of the live project's current configuration.
+
+## Contributing
+
+1. Pull the latest `main` and create a focused feature, fix, or documentation branch.
+2. Coordinate changes to shared routes, Firebase rules, and callable contracts with the team.
+3. Run the relevant checks and describe both passing checks and known failures in the pull request.
+4. Request teammate review before merging; coordinate any required Firebase deployment separately.
+
+Track work through [GitHub Issues](https://github.com/visionarymarc/lost-n-found/issues) and [pull requests](https://github.com/visionarymarc/lost-n-found/pulls).
+
+## Team
+
+**Marcus · Anthony · Fabian · Michael · Jose · Misha**
+
+Built collaboratively for CSC 490 at Farmingdale State College, Fall 2026.

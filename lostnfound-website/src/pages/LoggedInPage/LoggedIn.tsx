@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { usePostFeed } from '../../hooks/usePostFeed'
 import { useOrganization } from '../../context/organization'
+import { useProfile } from '../../context/profile'
 import AppShell from '../../components/AppShell'
 import Icon from '../../components/Icon'
 import PostCollection from '../../components/PostCollection'
@@ -13,6 +14,9 @@ interface HomeNavigationState {
 
 export default function Home() {
   const location = useLocation()
+  const { profile, loading: profileLoading } = useProfile()
+  const displayName = profile.displayName.trim()
+  const greetingName = !profileLoading && displayName !== 'Your profile' ? displayName : ''
 
   const navigationState =
     location.state as HomeNavigationState | null
@@ -73,7 +77,7 @@ export default function Home() {
   return (
     <AppShell>
       <div className="page-heading">
-        <h1>Discover</h1>
+        <h1 className="min-w-0 [overflow-wrap:anywhere]">Welcome back{greetingName ? `, ${greetingName}` : ''}</h1>
         <div className="flex flex-wrap gap-3">
           <Link to="/report/new?type=lost" className="button-primary">
             <Icon name="search" className="size-4" />I lost something
