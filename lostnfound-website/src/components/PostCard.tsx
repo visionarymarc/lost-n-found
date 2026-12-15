@@ -13,7 +13,7 @@ import PostAttachment from './PostAttachment'
 import InterestButton from './InterestButton'
 import SavePostButton from './SavePostButton'
 import { motion } from 'motion/react'
-import {addDoc, collection, doc, getDoc, serverTimestamp} from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, serverTimestamp } from "firebase/firestore";
 
 const categoryIcons: Record<string, IconName> = {
   electronics: 'headphones',
@@ -41,12 +41,12 @@ export default function PostCard({
   const hasMedia = displayAttachments(post).length > 0
   const mine = user?.uid === post.author_id
   const reduced = useReducedMotion()
-    const [reportOpen, setReportOpen] = useState(false)
-    const [reportReason, setReportReason] = useState('')
-    const [reportDescription, setReportDescription] = useState('')
-    const [reportBusy, setReportBusy] = useState(false)
-    const [reportError, setReportError] = useState('')
-    const [reportSuccess, setReportSuccess] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportReason, setReportReason] = useState('')
+  const [reportDescription, setReportDescription] = useState('')
+  const [reportBusy, setReportBusy] = useState(false)
+  const [reportError, setReportError] = useState('')
+  const [reportSuccess, setReportSuccess] = useState(false)
   async function resolve() {
     if (!user || busy) return
     setBusy(true)
@@ -84,41 +84,41 @@ export default function PostCard({
     }
   }
   async function submitReport() {
-        if (!user || mine || reportBusy || !reportReason) return
+    if (!user || mine || reportBusy || !reportReason) return
 
-        setReportBusy(true)
-        setReportError('')
+    setReportBusy(true)
+    setReportError('')
 
-        const userRef = doc(db, 'users', user.uid);
-        const userSnapshot = await getDoc(userRef);
-        if (!userSnapshot.exists()) {
-            throw new Error('Unable to retrieve your user profile.');
-        }
-        const userData = userSnapshot.data();
-        try {
-            await addDoc(collection(db, 'organizations', post.organizationId, 'reports'), {
-                post_id: post.id,
-                offender_id: post.author_id,
-                reporter_id: user.uid,
-                reporter_first_name: userData.first_name ?? '',
-                reporter_last_name: userData.last_name ?? '',
-                reason: reportReason,
-                description: reportDescription.trim(),
-                status: 'Pending',
-                reported_at: serverTimestamp()
-            })
-
-            setReportSuccess(true)
-
-        } catch (error) {
-            console.error('Error submitting report:', error)
-            setReportError(
-                'Your report could not be submitted. Please try again.'
-            )
-        } finally {
-            setReportBusy(false)
-        }
+    const userRef = doc(db, 'users', user.uid);
+    const userSnapshot = await getDoc(userRef);
+    if (!userSnapshot.exists()) {
+      throw new Error('Unable to retrieve your user profile.');
     }
+    const userData = userSnapshot.data();
+    try {
+      await addDoc(collection(db, 'organizations', post.organizationId, 'reports'), {
+        post_id: post.id,
+        offender_id: post.author_id,
+        reporter_id: user.uid,
+        reporter_first_name: userData.first_name ?? '',
+        reporter_last_name: userData.last_name ?? '',
+        reason: reportReason,
+        description: reportDescription.trim(),
+        status: 'Pending',
+        reported_at: serverTimestamp()
+      })
+
+      setReportSuccess(true)
+
+    } catch (error) {
+      console.error('Error submitting report:', error)
+      setReportError(
+        'Your report could not be submitted. Please try again.'
+      )
+    } finally {
+      setReportBusy(false)
+    }
+  }
   return (
     <motion.article className="post-card"
       initial={reduced ? false : { opacity: 0, y: 14 }}
@@ -187,6 +187,13 @@ export default function PostCard({
               {post.item_location}
             </span>
           )}
+          {post.item_type === 'found' &&
+            post.drop_off_location?.trim() && (
+              <span className="flex items-center gap-1.5">
+                <Icon name="pin" className="size-3.5" />
+                Left at: {post.drop_off_location}
+              </span>
+            )}
           {post.occurred_at && (
             <span className="flex items-center gap-1.5">
               <Icon name="clock" className="size-3.5" />
@@ -210,7 +217,7 @@ export default function PostCard({
             profilePicture={post.profile_picture}
             subtitle={
               post.creation_date
-                ? `Posted ${post.creation_date.toDate().toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'  })}`
+                ? `Posted ${post.creation_date.toDate().toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`
                 : 'Just posted'
             }
           />
@@ -252,24 +259,24 @@ export default function PostCard({
           )}
         </div>
         <SavePostButton organizationId={post.organizationId} postId={post.id} />
-          {!mine && (
-              <div className="mt-3 flex justify-end">
-                  <button
-                      type="button"
-                      className="text-xs font-medium text-muted-foreground hover:text-red-700 transition-colors"
-                      onClick={() => {
-                          setReportReason('')
-                          setReportDescription('')
-                          setReportError('')
-                          setReportSuccess(false)
-                          setReportOpen(true)
-                      }}
-                  >
-                      <Icon name="flag" className="mr-1 inline size-3.5" />
-                      Report post
-                  </button>
-              </div>
-          )}
+        {!mine && (
+          <div className="mt-3 flex justify-end">
+            <button
+              type="button"
+              className="text-xs font-medium text-muted-foreground hover:text-red-700 transition-colors"
+              onClick={() => {
+                setReportReason('')
+                setReportDescription('')
+                setReportError('')
+                setReportSuccess(false)
+                setReportOpen(true)
+              }}
+            >
+              <Icon name="flag" className="mr-1 inline size-3.5" />
+              Report post
+            </button>
+          </div>
+        )}
         {mine && post.item_type === 'found' && post.item_category !== 'identification' && !post.resolved && !post.marketplace_listing_id && (
           <div className="mt-4 text-sm">
             <p className="text-muted-foreground">{post.marketplace_expires_at ? `Marketplace eligibility: ${post.marketplace_expires_at.toDate().toLocaleDateString()}` : 'Marketplace eligibility is assigned by the server, 90 days after posting.'}</p>
@@ -325,128 +332,128 @@ export default function PostCard({
           </div>
         </Modal>
       )}
-        {reportOpen && (
-            <Modal
-                title="Report this post"
-                onClose={() => {
-                    if (!reportBusy) setReportOpen(false)
-                }}
-            >
-                {reportSuccess ? (
-                    <div className="text-center">
-                        <p className="font-semibold text-green-700">
-                            Report submitted successfully.
-                        </p>
+      {reportOpen && (
+        <Modal
+          title="Report this post"
+          onClose={() => {
+            if (!reportBusy) setReportOpen(false)
+          }}
+        >
+          {reportSuccess ? (
+            <div className="text-center">
+              <p className="font-semibold text-green-700">
+                Report submitted successfully.
+              </p>
 
-                        <p className="mt-2 text-sm text-muted-foreground">
-                            Your report has been submitted.
-                        </p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Your report has been submitted.
+              </p>
 
-                        <button
-                            type="button"
-                            className="button-primary mt-6 w-full"
-                            onClick={() => setReportOpen(false)}
-                        >
-                            Close
-                        </button>
-                    </div>
-                ) : (
-                    <>
-                        <p className="text-sm leading-6 text-muted-foreground">
-                            Please select a reason for reporting this post.
-                            You can also provide additional details below.
-                        </p>
+              <button
+                type="button"
+                className="button-primary mt-6 w-full"
+                onClick={() => setReportOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm leading-6 text-muted-foreground">
+                Please select a reason for reporting this post.
+                You can also provide additional details below.
+              </p>
 
-                        <div className="mt-5">
-                            <label
-                                htmlFor="report-reason"
-                                className="mb-2 block text-sm font-semibold"
-                            >
-                                Report reason
-                            </label>
+              <div className="mt-5">
+                <label
+                  htmlFor="report-reason"
+                  className="mb-2 block text-sm font-semibold"
+                >
+                  Report reason
+                </label>
 
-                            <select
-                                id="report-reason"
-                                value={reportReason}
-                                onChange={(e) => setReportReason(e.target.value)}
-                                className="w-full rounded-lg border border-border bg-white p-3 text-sm"
-                                disabled={reportBusy}
-                            >
-                                <option value="">Select a reason</option>
-                                <option value="Inappropriate content">
-                                    Inappropriate content
-                                </option>
-                                <option value="Spam or misleading information">
-                                    Spam or misleading information
-                                </option>
-                                <option value="Harassment or suspicious behavior">
-                                    Harassment or suspicious behavior
-                                </option>
-                                <option value="Fraudulent or false listing">
-                                    Fraudulent or false listing
-                                </option>
-                                <option value="Other">
-                                    Other
-                                </option>
-                            </select>
-                        </div>
+                <select
+                  id="report-reason"
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-white p-3 text-sm"
+                  disabled={reportBusy}
+                >
+                  <option value="">Select a reason</option>
+                  <option value="Inappropriate content">
+                    Inappropriate content
+                  </option>
+                  <option value="Spam or misleading information">
+                    Spam or misleading information
+                  </option>
+                  <option value="Harassment or suspicious behavior">
+                    Harassment or suspicious behavior
+                  </option>
+                  <option value="Fraudulent or false listing">
+                    Fraudulent or false listing
+                  </option>
+                  <option value="Other">
+                    Other
+                  </option>
+                </select>
+              </div>
 
-                        <div className="mt-5">
-                            <label
-                                htmlFor="report-description"
-                                className="mb-2 block text-sm font-semibold"
-                            >
-                                Additional details
-                                <span className="font-normal text-muted-foreground">
-                            {' '}(optional)
-                        </span>
-                            </label>
+              <div className="mt-5">
+                <label
+                  htmlFor="report-description"
+                  className="mb-2 block text-sm font-semibold"
+                >
+                  Additional details
+                  <span className="font-normal text-muted-foreground">
+                    {' '}(optional)
+                  </span>
+                </label>
 
-                            <textarea
-                                id="report-description"
-                                value={reportDescription}
-                                onChange={(e) => setReportDescription(e.target.value)}
-                                placeholder="Explain why you are reporting this post..."
-                                rows={4}
-                                maxLength={1000}
-                                disabled={reportBusy}
-                                className="w-full resize-y rounded-lg border border-border bg-white p-3 text-sm"
-                            />
+                <textarea
+                  id="report-description"
+                  value={reportDescription}
+                  onChange={(e) => setReportDescription(e.target.value)}
+                  placeholder="Explain why you are reporting this post..."
+                  rows={4}
+                  maxLength={1000}
+                  disabled={reportBusy}
+                  className="w-full resize-y rounded-lg border border-border bg-white p-3 text-sm"
+                />
 
-                            <p className="mt-1 text-right text-xs text-muted-foreground">
-                                {reportDescription.length}/1000
-                            </p>
-                        </div>
+                <p className="mt-1 text-right text-xs text-muted-foreground">
+                  {reportDescription.length}/1000
+                </p>
+              </div>
 
-                        {reportError && (
-                            <p role="alert" className="mt-4 text-sm text-red-700">
-                                {reportError}
-                            </p>
-                        )}
+              {reportError && (
+                <p role="alert" className="mt-4 text-sm text-red-700">
+                  {reportError}
+                </p>
+              )}
 
-                        <div className="mt-7 flex justify-end gap-3">
-                            <button
-                                type="button"
-                                disabled={reportBusy}
-                                onClick={() => setReportOpen(false)}
-                                className="button-secondary"
-                            >
-                                Cancel
-                            </button>
+              <div className="mt-7 flex justify-end gap-3">
+                <button
+                  type="button"
+                  disabled={reportBusy}
+                  onClick={() => setReportOpen(false)}
+                  className="button-secondary"
+                >
+                  Cancel
+                </button>
 
-                            <button
-                                type="button"
-                                disabled={reportBusy || !reportReason}
-                                onClick={submitReport}
-                                className="button-primary"
-                            >
-                                {reportBusy ? 'Submitting...' : 'Submit Report'}
-                            </button>
-                        </div>
-                    </>
-                )}
-            </Modal>
-        )}
+                <button
+                  type="button"
+                  disabled={reportBusy || !reportReason}
+                  onClick={submitReport}
+                  className="button-primary"
+                >
+                  {reportBusy ? 'Submitting...' : 'Submit Report'}
+                </button>
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
     </motion.article>
   )
 }

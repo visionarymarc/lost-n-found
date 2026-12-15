@@ -32,6 +32,7 @@ export interface ItemInput {
   description: string
   category: ItemCategory
   location: string
+  dropOffLocation?: string
   occurredAt: Date
 }
 

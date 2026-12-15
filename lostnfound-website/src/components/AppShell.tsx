@@ -19,7 +19,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     { to: '/saved-posts', icon: 'bookmark', label: 'Saved posts', short: 'Saved' },
     { to: '/messages', icon: 'chat', label: 'Chats', short: 'Chats' },
     { to: '/info', icon: 'building', label: 'My communities', short: 'Communities' },
-    { to: '/help', icon: 'help', label: 'Help & tips', short: 'Help' },
+    //{ to: '/help', icon: 'help', label: 'Help & tips', short: 'Help' },
   ] as const
   return (
     <div className="app-experience min-h-screen">
@@ -71,7 +71,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               className="sidebar-link organization-management-link"
               onClick={() => setShowOrganizationSelection(true)}
             >
-              <Icon name="settings" />
+              <Icon name="settings"/>
               <span>Organization Management</span>
               <Icon name="chevron" className="ml-auto size-3.5 opacity-40" />
             </button>

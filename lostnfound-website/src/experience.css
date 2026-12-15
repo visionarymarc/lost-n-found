@@ -32,7 +32,43 @@
 
 @layer components {
   .app-header { box-shadow: 0 4px 24px #162c4c03; }
-  .header-content { min-height: 86px; max-width: none; }
+  .header-content {
+    min-height: 86px;
+    max-width: none;
+    flex-wrap: wrap;
+    row-gap: 12px;
+    padding-block: 12px;
+  }
+  @media (max-width: 650px) {
+    .header-content {
+      min-height: auto;
+      justify-content: space-between;
+    }
+
+    .header-logo {
+      order: 1;
+    }
+
+    .header-actions {
+      order: 2;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    }
+
+    .header-actions > * {
+      display: inline-flex !important;
+    }
+
+    .header-search {
+      order: 3;
+      flex: 1 1 100%;
+      width: 100%;
+    }
+  }
   .header-logo .font-serif { font-family: var(--font-editorial); letter-spacing: -0.045em; }
   .header-search { border-radius: 13px; border-color: color-mix(in srgb, var(--border) 80%, transparent); transition: border-color 0.2s, box-shadow 0.2s; }
   .header-search:focus-within { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 12%, transparent); }

@@ -33,6 +33,7 @@ export default function SubmitReport() {
     description: '',
     category: '',
     location: '',
+    dropOffLocation: '',
     occurredAt: '',
     organizationId: '',
   })
@@ -47,6 +48,7 @@ export default function SubmitReport() {
   const [locations, setLocations] = useState<OrgLocation[]>([])
   const [locationsLoading, setLocationsLoading] = useState(false)
   const [selectedLocationId, setSelectedLocationId] = useState('')
+  const [selectedDropOffLocationId, setSelectedDropOffLocationId] = useState('')
   const [foundLocationMode, setFoundLocationMode] = useState<
     'none' | 'custom' | 'organization'
   >('none')
@@ -56,17 +58,19 @@ export default function SubmitReport() {
   ) {
     setFoundLocationMode(mode)
     setError('')
+
     if (mode === 'none') {
-      setSelectedLocationId('')
-      update('location', '')
+      setSelectedDropOffLocationId('')
+      update('dropOffLocation', '')
     } else if (mode === 'custom') {
-      setSelectedLocationId('__custom__')
-      update('location', '')
-    } else if (mode === 'organization') {
-      setSelectedLocationId('')
-      update('location', '')
+      setSelectedDropOffLocationId('__custom__')
+      update('dropOffLocation', '')
+    } else {
+      setSelectedDropOffLocationId('')
+      update('dropOffLocation', '')
     }
   }
+
   const [submitting, setSubmitting] = useState(false)
   const [retry, setRetry] = useState(0)
   const inFlight = useRef(false)
@@ -147,47 +151,50 @@ export default function SubmitReport() {
 
     let finalLocation = ''
     let finalLocationId: string | undefined = undefined
+    let finalDropOffLocation = ''
 
-    if (type === 'lost') {
-      if (!form.location.trim() || form.location.trim().length > 200) {
-        setError('Location must contain 1–200 characters.')
-        return
-      }
-      finalLocation = form.location.trim()
-      const isManaged = Boolean(
-        selectedLocationId &&
-          selectedLocationId !== '__custom__' &&
-          locations.some(
-            (loc) => loc.id === selectedLocationId && loc.name === finalLocation,
-          ),
+    const trimmedLocation = form.location.trim()
+    if (!trimmedLocation || trimmedLocation.length > 200) {
+      setError(
+        type === 'lost'
+          ? 'Last seen location must contain 1–200 characters.'
+          : 'Location found must contain 1–200 characters.',
       )
-      if (isManaged) {
-        finalLocationId = selectedLocationId
-      }
-    } else {
+      return
+    }
+
+    finalLocation = trimmedLocation
+
+    const isManagedLocation = Boolean(
+      selectedLocationId &&
+        selectedLocationId !== '__custom__' &&
+        locations.some(
+          (loc) =>
+            loc.id === selectedLocationId &&
+            loc.name === finalLocation,
+        ),
+    )
+
+    if (isManagedLocation) {
+      finalLocationId = selectedLocationId
+    }
+
+    if (type === 'found') {
       if (foundLocationMode === 'custom') {
-        const trimmed = form.location.trim()
-        if (!trimmed || trimmed.length > 200) {
-          setError('Custom location must contain 1–200 characters.')
+        finalDropOffLocation = form.dropOffLocation.trim()
+        if (finalDropOffLocation.length > 200) {
+          setError('Drop-off location cannot exceed 200 characters.')
           return
         }
-        finalLocation = trimmed
-        finalLocationId = undefined
       } else if (foundLocationMode === 'organization') {
-        if (!selectedLocationId || selectedLocationId === '__custom__') {
-          setError('Please select an organization location or choose another option.')
+        const matchedDropOffLocation = locations.find(
+          (loc) => loc.id === selectedDropOffLocationId,
+        )
+        if (!matchedDropOffLocation) {
+          setError('Please select a valid organization drop-off location.')
           return
         }
-        const matched = locations.find((loc) => loc.id === selectedLocationId)
-        if (!matched) {
-          setError('Selected organization location is invalid.')
-          return
-        }
-        finalLocation = matched.name
-        finalLocationId = matched.id
-      } else {
-        finalLocation = ''
-        finalLocationId = undefined
+        finalDropOffLocation = matchedDropOffLocation.name
       }
     }
 
@@ -228,6 +235,8 @@ export default function SubmitReport() {
           description: form.description.trim(),
           category: form.category as ItemCategory,
           location: finalLocation,
+          dropOffLocation:
+            type === 'found' ? finalDropOffLocation : '',
           occurredAt,
           locationId: finalLocationId,
         },
@@ -242,7 +251,7 @@ export default function SubmitReport() {
       setError(
         !publishing ? 'An attachment could not be uploaded. Your post has not been published. Retry or remove the file.' :
           rejected && error instanceof Error ? error.message :
-          'The post could not be confirmed. Check your connection and retry. Retrying this submission will not create a duplicate.',
+            'The post could not be confirmed. Check your connection and retry. Retrying this submission will not create a duplicate.',
       )
       console.error('Error creating post:', error)
     } finally {
@@ -289,401 +298,391 @@ export default function SubmitReport() {
               className="flex flex-col gap-5"
             >
               <fieldset disabled={saveAttempted} className="contents">
-              <fieldset>
-                <legend className="mb-2 text-sm font-medium">Post type</legend>
-                <div className="flex flex-wrap gap-4">
-                  {(['lost', 'found'] as const).map((option) => (
-                    <label
-                      key={option}
-                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-4 py-3 text-sm"
-                    >
-                      <input
-                        type="radio"
-                        name="post-type"
-                        value={option}
-                        checked={type === option}
-                        onChange={() => {
-                          setSearchParams(
-                            (previous) => {
-                              const next = new URLSearchParams(previous)
-                              next.set('type', option)
-                              return next
-                            },
-                            { replace: true },
-                          )
-                          setChecked(false)
-                          setError('')
-                          setSelectedLocationId('')
-                          update('location', '')
-                          setFoundLocationMode('none')
-                        }}
-                        className="accent-primary"
-                      />
-                      {option === 'lost'
-                        ? 'I lost something'
-                        : 'I found something'}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="post-organization"
-                  className="text-sm font-medium"
-                >
-                  Organization
-                </label>
-                <select
-                  id="post-organization"
-                  required
-                  disabled={orgLoading || !!orgError}
-                  value={form.organizationId}
-                  onChange={(event) => {
-                    const newOrgId = event.target.value
-                    update('organizationId', newOrgId)
-                    setSelectedLocationId('')
-                    update('location', '')
-                    setFoundLocationMode('none')
-                    if (!newOrgId) {
-                      setLocations([])
-                    } else {
-                      setLocationsLoading(true)
-                    }
-                  }}
-                  className={controlClass}
-                  aria-describedby="organization-help"
-                >
-                  <option value="" disabled>
-                    {orgLoading
-                      ? 'Loading organizations…'
-                      : 'Select an organization'}
-                  </option>
-                  {organizations.map((org) => (
-                    <option key={org.id} value={org.id}>
-                      {org.name}
-                    </option>
-                  ))}
-                </select>
-                <p
-                  id="organization-help"
-                  className="text-sm text-muted-foreground"
-                >
-                  Choose an organization where you are an active member.
-                </p>
-                {orgError && (
-                  <div role="alert" className="text-sm text-red-700">
-                    {orgError}{' '}
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => {
-                        setOrgError('')
-                        setOrgLoading(true)
-                        setRetry((value) => value + 1)
-                      }}
-                    >
-                      Retry
-                    </button>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-medium">Post type</legend>
+                  <div className="flex flex-wrap gap-4">
+                    {(['lost', 'found'] as const).map((option) => (
+                      <label
+                        key={option}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-4 py-3 text-sm"
+                      >
+                        <input
+                          type="radio"
+                          name="post-type"
+                          value={option}
+                          checked={type === option}
+                          onChange={() => {
+                            setSearchParams(
+                              (previous) => {
+                                const next = new URLSearchParams(previous)
+                                next.set('type', option)
+                                return next
+                              },
+                              { replace: true },
+                            )
+                            setChecked(false)
+                            setError('')
+                            setSelectedLocationId('')
+                            update('location', '')
+                            setSelectedDropOffLocationId('')
+                            update('dropOffLocation', '')
+                            setFoundLocationMode('none')
+                          }}
+                          className="accent-primary"
+                        />
+                        {option === 'lost'
+                          ? 'I lost something'
+                          : 'I found something'}
+                      </label>
+                    ))}
                   </div>
-                )}
-                {!orgLoading && !orgError && organizations.length === 0 && (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    You have no eligible organizations. Join an organization or
-                    contact its administrator before posting.
-                  </p>
-                )}
-              </div>
-              <FormField
-                id="post-title"
-                label="Item title"
-                placeholder="e.g. Blue backpack"
-                value={form.title}
-                onChange={(value) => update('title', value)}
-              />
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="post-description"
-                  className="text-sm font-medium"
-                >
-                  Description
-                </label>
-                <textarea
-                  id="post-description"
-                  required
-                  rows={5}
-                  maxLength={2000}
-                  value={form.description}
-                  onChange={(event) =>
-                    update('description', event.target.value)
-                  }
-                  placeholder="Describe the item. Keep a unique detail private to help verify ownership."
-                  className={controlClass}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="post-category" className="text-sm font-medium">
-                  Category
-                </label>
-                <select
-                  id="post-category"
-                  required
-                  value={form.category}
-                  onChange={(event) => update('category', event.target.value)}
-                  className={controlClass}
-                >
-                  <option value="" disabled>
-                    Select a category
-                  </option>
-                  {categories.map((category) => (
-                    <option key={category.value} value={category.value}>
-                      {category.label}
+                </fieldset>
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="post-organization"
+                    className="text-sm font-medium"
+                  >
+                    Organization
+                  </label>
+                  <select
+                    id="post-organization"
+                    required
+                    disabled={orgLoading || !!orgError}
+                    value={form.organizationId}
+                    onChange={(event) => {
+                      const newOrgId = event.target.value
+                      update('organizationId', newOrgId)
+                      setSelectedLocationId('')
+                      update('location', '')
+                      setSelectedDropOffLocationId('')
+                      update('dropOffLocation', '')
+                      setFoundLocationMode('none')
+                      if (!newOrgId) {
+                        setLocations([])
+                        setLocationsLoading(false)
+                      } else {
+                        setLocations([])
+                        setLocationsLoading(true)
+                      }
+                    }}
+                    className={controlClass}
+                    aria-describedby="organization-help"
+                  >
+                    <option value="" disabled>
+                      {orgLoading
+                        ? 'Loading organizations…'
+                        : 'Select an organization'}
                     </option>
-                  ))}
-                </select>
-              </div>
-              {type === 'lost' ? (
-                locations.length > 0 ? (
-                  <div className="flex flex-col gap-1.5">
-                    <label
-                      htmlFor="post-location-select"
-                      className="text-sm font-medium"
-                    >
-                      Last seen location
-                    </label>
-                    <select
-                      id="post-location-select"
-                      value={selectedLocationId}
-                      onChange={(event) => {
-                        const val = event.target.value
-                        setSelectedLocationId(val)
-                        if (val === '__custom__') {
-                          update('location', '')
-                        } else if (val) {
-                          const matched = locations.find((l) => l.id === val)
-                          if (matched) update('location', matched.name)
-                        } else {
-                          update('location', '')
-                        }
-                      }}
-                      className={controlClass}
-                    >
-                      <option value="">
-                        {locationsLoading
-                          ? 'Loading locations…'
-                          : 'Select an organization location'}
+                    {organizations.map((org) => (
+                      <option key={org.id} value={org.id}>
+                        {org.name}
                       </option>
-                      {locations.map((loc) => (
-                        <option key={loc.id} value={loc.id}>
-                          {loc.name}
+                    ))}
+                  </select>
+                  <p
+                    id="organization-help"
+                    className="text-sm text-muted-foreground"
+                  >
+                    Choose an organization where you are an active member.
+                  </p>
+                  {orgError && (
+                    <div role="alert" className="text-sm text-red-700">
+                      {orgError}{' '}
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => {
+                          setOrgError('')
+                          setOrgLoading(true)
+                          setRetry((value) => value + 1)
+                        }}
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
+                  {!orgLoading && !orgError && organizations.length === 0 && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      You have no eligible organizations. Join an organization or
+                      contact its administrator before posting.
+                    </p>
+                  )}
+                </div>
+                <FormField
+                  id="post-title"
+                  label="Item title"
+                  placeholder="e.g. Blue backpack"
+                  value={form.title}
+                  onChange={(value) => update('title', value)}
+                />
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="post-description"
+                    className="text-sm font-medium"
+                  >
+                    Description
+                  </label>
+                  <textarea
+                    id="post-description"
+                    required
+                    rows={5}
+                    maxLength={2000}
+                    value={form.description}
+                    onChange={(event) =>
+                      update('description', event.target.value)
+                    }
+                    placeholder="Describe the item. Keep a unique detail private to help verify ownership."
+                    className={controlClass}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="post-category" className="text-sm font-medium">
+                    Category
+                  </label>
+                  <select
+                    id="post-category"
+                    required
+                    value={form.category}
+                    onChange={(event) => update('category', event.target.value)}
+                    className={controlClass}
+                  >
+                    <option value="" disabled>
+                      Select a category
+                    </option>
+                    {categories.map((category) => (
+                      <option key={category.value} value={category.value}>
+                        {category.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {locations.length > 0 ? (
+                    <>
+                      <label
+                        htmlFor="post-item-location-select"
+                        className="text-sm font-medium"
+                      >
+                        {type === 'lost' ? 'Last seen location' : 'Location found'}
+                      </label>
+                      <select
+                        id="post-item-location-select"
+                        required
+                        value={selectedLocationId}
+                        onChange={(event) => {
+                          const value = event.target.value
+                          setSelectedLocationId(value)
+                          if (value === '__custom__') {
+                            update('location', '')
+                          } else if (value) {
+                            const matched = locations.find(
+                              (location) => location.id === value,
+                            )
+                            update('location', matched?.name ?? '')
+                          } else {
+                            update('location', '')
+                          }
+                        }}
+                        className={controlClass}
+                      >
+                        <option value="">
+                          {locationsLoading
+                            ? 'Loading locations…'
+                            : 'Select an organization location'}
                         </option>
-                      ))}
-                      <option value="__custom__">
-                        Other / Enter custom location…
-                      </option>
-                    </select>
-
-                    {selectedLocationId === '__custom__' ? (
-                      <div className="mt-1">
+                        {locations.map((location) => (
+                          <option key={location.id} value={location.id}>
+                            {location.name}
+                          </option>
+                        ))}
+                        <option value="__custom__">
+                          Other / Enter custom location…
+                        </option>
+                      </select>
+                      {selectedLocationId === '__custom__' ? (
                         <FormField
-                          id="post-location-custom"
+                          id="post-item-location-custom"
                           label="Custom location details"
-                          placeholder="e.g. Near west entrance, second bench"
+                          placeholder="e.g. Library, second floor"
                           value={form.location}
                           onChange={(value) => update('location', value)}
                         />
-                      </div>
-                    ) : selectedLocationId ? (
-                      <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/50 px-3.5 py-2 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1.5">
-                          <Icon name="pin" className="size-3.5 text-primary" />
-                          Selected location:{' '}
-                          <strong className="text-foreground">{form.location}</strong>
-                        </span>
-                        <button
-                          type="button"
-                          className="font-medium text-primary underline hover:opacity-80"
-                          onClick={() => {
-                            setSelectedLocationId('__custom__')
-                            update('location', '')
-                          }}
-                        >
-                          Enter custom instead
-                        </button>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">
-                        Pick a location added by your community leaders, or choose &ldquo;Other&rdquo; to type your own.
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <FormField
-                    id="post-location"
-                    label="Last seen location"
-                    placeholder="e.g. Library, second floor"
-                    value={form.location}
-                    onChange={(value) => update('location', value)}
-                  />
-                )
-              ) : (
-                <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/60 p-4">
-                  <div className="flex items-baseline justify-between">
-                    <label className="text-sm font-medium text-foreground">
-                      Where did you leave the item?
-                    </label>
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Optional
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Indicate where you left the item so the owner has an easier time retrieving it, or leave blank if you have it with you.
-                  </p>
-
-                  <div
-                    className="mt-2 flex flex-wrap gap-2.5"
-                    role="radiogroup"
-                    aria-label="Where did you leave the item?"
-                  >
-                    <label
-                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium transition-colors ${
-                        foundLocationMode === 'none'
-                          ? 'border-primary bg-secondary text-primary'
-                          : 'border-border bg-card text-muted-foreground hover:bg-secondary/50'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="found-location-mode"
-                        value="none"
-                        checked={foundLocationMode === 'none'}
-                        onChange={() => handleFoundLocationModeChange('none')}
-                        className="accent-primary"
-                      />
-                      No location
-                    </label>
-
-                    <label
-                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium transition-colors ${
-                        foundLocationMode === 'custom'
-                          ? 'border-primary bg-secondary text-primary'
-                          : 'border-border bg-card text-muted-foreground hover:bg-secondary/50'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="found-location-mode"
-                        value="custom"
-                        checked={foundLocationMode === 'custom'}
-                        onChange={() => handleFoundLocationModeChange('custom')}
-                        className="accent-primary"
-                      />
-                      Custom location
-                    </label>
-
-                    <label
-                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium transition-colors ${
-                        foundLocationMode === 'organization'
-                          ? 'border-primary bg-secondary text-primary'
-                          : 'border-border bg-card text-muted-foreground hover:bg-secondary/50'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="found-location-mode"
-                        value="organization"
-                        checked={foundLocationMode === 'organization'}
-                        onChange={() => handleFoundLocationModeChange('organization')}
-                        className="accent-primary"
-                      />
-                      Organization location
-                    </label>
-                  </div>
-
-                  {foundLocationMode === 'none' && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      No drop-off location will be attached to this post.
-                    </p>
-                  )}
-
-                  {foundLocationMode === 'custom' && (
-                    <div className="mt-2">
-                      <FormField
-                        id="post-found-location-custom"
-                        label="Custom drop-off location"
-                        placeholder="e.g. Handed to front desk attendant at Campus Center"
-                        value={form.location}
-                        onChange={(value) => update('location', value)}
-                        required={false}
-                      />
-                    </div>
-                  )}
-
-                  {foundLocationMode === 'organization' && (
-                    <div className="mt-2 flex flex-col gap-1.5">
-                      {locationsLoading ? (
-                        <p className="text-xs text-muted-foreground">
-                          Loading organization locations…
-                        </p>
-                      ) : locations.length === 0 ? (
-                        <div className="rounded-lg border border-border bg-secondary/50 p-3 text-xs text-muted-foreground">
-                          No predefined organization locations available. You can enter a custom location or leave this field blank.
+                      ) : selectedLocationId ? (
+                        <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/50 px-3.5 py-2 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1.5">
+                            <Icon name="pin" className="size-3.5 text-primary" />
+                            Selected location:{' '}
+                            <strong className="text-foreground">
+                              {form.location}
+                            </strong>
+                          </span>
+                          <button
+                            type="button"
+                            className="font-medium text-primary underline hover:opacity-80"
+                            onClick={() => {
+                              setSelectedLocationId('__custom__')
+                              update('location', '')
+                            }}
+                          >
+                            Enter custom instead
+                          </button>
                         </div>
                       ) : (
-                        <>
-                          <label
-                            htmlFor="post-found-location-select"
-                            className="text-xs font-medium text-muted-foreground"
-                          >
-                            Select an organization location
-                          </label>
-                          <select
-                            id="post-found-location-select"
-                            value={selectedLocationId}
-                            onChange={(event) => {
-                              const val = event.target.value
-                              setSelectedLocationId(val)
-                              const matched = locations.find((l) => l.id === val)
-                              if (matched) {
-                                update('location', matched.name)
-                              } else {
-                                update('location', '')
-                              }
-                            }}
-                            className={controlClass}
-                          >
-                            <option value="">Choose a location</option>
-                            {locations.map((loc) => (
-                              <option key={loc.id} value={loc.id}>
-                                {loc.name}
-                              </option>
-                            ))}
-                          </select>
-                          {selectedLocationId && form.location && (
-                            <div className="flex items-center gap-1.5 rounded-lg border border-border bg-secondary/50 px-3 py-2 text-xs text-muted-foreground">
-                              <Icon name="pin" className="size-3.5 text-primary" />
-                              Selected drop-off location:{' '}
-                              <strong className="text-foreground">
-                                {form.location}
-                              </strong>
-                            </div>
-                          )}
-                        </>
+                        <p className="text-xs text-muted-foreground">
+                          Choose where the item was last seen or found. You can
+                          select a community location or enter a custom one.
+                        </p>
                       )}
-                    </div>
+                    </>
+                  ) : (
+                    <FormField
+                      id="post-item-location"
+                      label={type === 'lost' ? 'Last seen location' : 'Location found'}
+                      placeholder="e.g. Library, second floor"
+                      value={form.location}
+                      onChange={(value) => {
+                        setSelectedLocationId('__custom__')
+                        update('location', value)
+                      }}
+                    />
                   )}
                 </div>
-              )}
-              <FormField
-                id="post-date"
-                label={type === 'lost' ? 'Date & time lost' : 'Date & time found'}
-                type="datetime-local"
-                value={form.occurredAt}
-                onChange={(value) => update('occurredAt', value)}
-              />
-              <PostImagePicker attachments={attachments} onChange={(next) => {
-                setAttachments(next)
-                setError('')
-              }} />
+
+                {type === 'found' && (
+                  <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/60 p-4">
+                    <div className="flex items-baseline justify-between">
+                      <label className="text-sm font-medium text-foreground">
+                        Where did you leave the item?
+                      </label>
+                      <span className="text-xs font-medium text-muted-foreground">
+                        Optional
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Indicate where you left the item so the owner has an
+                      easier time retrieving it, or leave blank if you still
+                      have it with you.
+                    </p>
+
+                    <div
+                      className="mt-2 flex flex-wrap gap-2.5"
+                      role="radiogroup"
+                      aria-label="Where did you leave the item?"
+                    >
+                      {([
+                        ['none', 'No location'],
+                        ['custom', 'Custom location'],
+                        ['organization', 'Organization location'],
+                      ] as const).map(([mode, label]) => (
+                        <label
+                          key={mode}
+                          className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium transition-colors ${
+                            foundLocationMode === mode
+                              ? 'border-primary bg-secondary text-primary'
+                              : 'border-border bg-card text-muted-foreground hover:bg-secondary/50'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="found-location-mode"
+                            value={mode}
+                            checked={foundLocationMode === mode}
+                            onChange={() => handleFoundLocationModeChange(mode)}
+                            className="accent-primary"
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+
+                    {foundLocationMode === 'none' && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        No drop-off location will be attached to this post.
+                      </p>
+                    )}
+
+                    {foundLocationMode === 'custom' && (
+                      <div className="mt-2">
+                        <FormField
+                          id="post-drop-off-location-custom"
+                          label="Custom drop-off location"
+                          placeholder="e.g. Handed to the front desk attendant"
+                          value={form.dropOffLocation}
+                          onChange={(value) => update('dropOffLocation', value)}
+                          required={false}
+                        />
+                      </div>
+                    )}
+
+                    {foundLocationMode === 'organization' && (
+                      <div className="mt-2 flex flex-col gap-1.5">
+                        {locationsLoading ? (
+                          <p className="text-xs text-muted-foreground">
+                            Loading organization locations…
+                          </p>
+                        ) : locations.length === 0 ? (
+                          <div className="rounded-lg border border-border bg-secondary/50 p-3 text-xs text-muted-foreground">
+                            No predefined organization locations are available.
+                            Choose a custom location or leave this field blank.
+                          </div>
+                        ) : (
+                          <>
+                            <label
+                              htmlFor="post-drop-off-location-select"
+                              className="text-xs font-medium text-muted-foreground"
+                            >
+                              Select an organization drop-off location
+                            </label>
+                            <select
+                              id="post-drop-off-location-select"
+                              value={selectedDropOffLocationId}
+                              onChange={(event) => {
+                                const value = event.target.value
+                                setSelectedDropOffLocationId(value)
+                                const matched = locations.find(
+                                  (location) => location.id === value,
+                                )
+                                update('dropOffLocation', matched?.name ?? '')
+                              }}
+                              className={controlClass}
+                            >
+                              <option value="">Choose a location</option>
+                              {locations.map((location) => (
+                                <option key={location.id} value={location.id}>
+                                  {location.name}
+                                </option>
+                              ))}
+                            </select>
+                            {selectedDropOffLocationId &&
+                              form.dropOffLocation && (
+                                <div className="flex items-center gap-1.5 rounded-lg border border-border bg-secondary/50 px-3 py-2 text-xs text-muted-foreground">
+                                  <Icon
+                                    name="pin"
+                                    className="size-3.5 text-primary"
+                                  />
+                                  Selected drop-off location:{' '}
+                                  <strong className="text-foreground">
+                                    {form.dropOffLocation}
+                                  </strong>
+                                </div>
+                              )}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <FormField
+                  id="post-date"
+                  label={type === 'lost' ? 'Date & time lost' : 'Date & time found'}
+                  type="datetime-local"
+                  value={form.occurredAt}
+                  onChange={(value) => update('occurredAt', value)}
+                />
+                <PostImagePicker attachments={attachments} onChange={(next) => {
+                  setAttachments(next)
+                  setError('')
+                }} />
               </fieldset>
               {saveAttempted && !checked && <p className="text-sm text-muted-foreground">Your submission is kept unchanged so retrying cannot create a duplicate post.</p>}
               {error && (
