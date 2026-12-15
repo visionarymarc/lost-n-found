@@ -233,6 +233,12 @@
       justify-content: flex-start;
       text-align: left;
   }
+  .sidebar-link > svg,
+  .sidebar-link > .icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+  }
   .sidebar-link {
     display: flex;
     align-items: center;
